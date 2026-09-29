@@ -18,7 +18,8 @@ export default function LoginForm() {
         const confirmPassword = formData.get('confirmPassword') as string
 
         if (mode === 'signup' && password !== confirmPassword) {
-            return toast.error("Parollar mos kelmadi!")
+            toast.error("Parollar mos kelmadi!")
+            return
         }
 
         setLoading(true)
