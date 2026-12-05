@@ -1,0 +1,61 @@
+# Sellera — AI agentlar uchun loyiha qoidalari
+
+Bu fayl Antigravity, Claude Code yoki boshqa har qanday AI agent uchun. Har bir vazifadan oldin shu faylni va `docs/MVP.md` ni o'qi.
+
+## Loyiha nima
+Sellera.uz — Meta (Facebook/Instagram) reklamasidan kelgan xaridorni 2 bosqichli voronka orqali to'liq to'lov yoki predoplataga undaydigan, to'lamaganlarni esa 3 daqiqada sotuv bo'limiga (Telegram guruh + CRM) uzatadigan platforma. MVP — 3–5 pilot sotuvchi uchun, sotuvchi paneli yo'q (asoschi voronkalarni o'zi sozlaydi).
+
+## Manba
+- `docs/MVP.md` — MVP spetsifikatsiyasi, modullar, qabul mezonlari. Asosiy hujjat.
+- `supabase/migrations/0001_mvp_schema.sql` — DB sxemasi. O'zgartirish faqat yangi migratsiya orqali.
+- Spetsifikatsiyaga zid kod yozma. Zid bo'lsa yoki noaniq bo'lsa — TO'XTA va so'ra.
+
+## Stack
+Next.js 16 (App Router, TypeScript strict) · Tailwind v4 · shadcn/ui · Supabase (Postgres, Auth, Storage, Vault, pg_cron) · Zod · Vitest · Playwright · Vercel (fra1). Paket menejeri: npm.
+
+## Qat'iy qoidalar
+1. **Pul** faqat `bigint`, tiyinda (1 so'm = 100 tiyin). Float/numeric so'm ishlatma. Hammasi `src/lib/money.ts` orqali.
+2. **Telefon** faqat `src/lib/phone.ts` orqali, bazada `998901234567` (12 raqam, plyussiz).
+3. **Buyurtma holati** faqat `src/lib/orders/transitions.ts` orqali o'zgaradi. Boshqa joyda `orders.stage/payment_status/fulfillment_status` ga to'g'ridan-to'g'ri yozish TAQIQLANGAN.
+4. **Tashqi HTTP** (Telegram, Meta, CRM, Atmos'dan tashqari to'lov holati so'rovlari) faqat outbox handler ichida: `src/lib/outbox/handlers/*`. Foydalanuvchi so'rovi ichida tashqi API chaqirma (Atmos create transaction bundan mustasno).
+5. **Xaridor tomoni** (`/shop/*`, `/api/v1/*`) bazaga faqat server kodi orqali, `service_role` kalit bilan kiradi (`src/lib/db/admin.ts`). Brauzerga `service_role` hech qachon chiqmaydi. Har bir so'rovda `workspace_id` filtri majburiy.
+6. **Sirlar** (Atmos kalitlari, Meta token, Telegram bot token, CRM kalit) faqat Supabase Vault'da. Jadvalda faqat `secret_id`. Loglarga sir yozma.
+7. **Idempotency**: buyurtma yaratish `idempotency_key` bilan; to'lov callback'i `provider_txn_id` unique bilan; outbox `dedupe_key` bilan.
+8. **Har bir kiruvchi webhook** avval `webhook_logs` ga xom yoziladi, keyin qayta ishlanadi. Imzo noto'g'ri bo'lsa holat o'zgarmaydi.
+9. **UI matnlari** `messages/uz.json` da (MVP faqat o'zbek tili, lekin kalitlar orqali — keyin ru/en qo'shiladi).
+10. **Testlar**: pul hisobi, holat o'tishlari, webhook imzosi — unit test majburiy. Har modulda kamida bitta Playwright e2e.
+11. **Migratsiya**: `supabase/migrations/` da, bitta modul = ko'pi bilan bitta yangi migratsiya.
+12. **Commit**: har modul alohida branch (`mvp/m2-lead` va h.k.) va alohida PR. PR tavsifida qabul mezonlari jadvali (✅/❌).
+
+## Papka tuzilmasi
+```
+src/
+  app/
+    shop/[slug]/page.tsx            # landing
+    shop/[slug]/checkout/page.tsx   # to'lov tanlash
+    shop/[slug]/result/page.tsx     # natija
+    api/v1/visits/route.ts
+    api/v1/orders/route.ts
+    api/v1/orders/[token]/checkout-opened/route.ts
+    api/v1/orders/[token]/pay/route.ts
+    api/v1/orders/[token]/status/route.ts
+    api/webhooks/atmos/[workspaceId]/route.ts
+    api/webhooks/telegram/route.ts
+    api/cron/[job]/route.ts
+  components/shop/                  # landing bloklari, checkout
+  lib/
+    db/admin.ts                     # service_role client
+    money.ts  phone.ts  errors.ts  rate-limit.ts
+    orders/create.ts  orders/transitions.ts  orders/pricing.ts  orders/abandon.ts
+    payments/types.ts  payments/atmos.ts
+    outbox/enqueue.ts  outbox/worker.ts  outbox/handlers/{telegram,capi,crm}.ts
+    integrations/telegram.ts  integrations/meta-capi.ts  integrations/crm/five-crm.ts
+    secrets/vault.ts
+messages/uz.json
+supabase/migrations/
+tests/{unit,e2e}/
+docs/MVP.md
+```
+
+## Eski kod
+Repo'dagi birinchi commit (`safia-sales` asosi) MVP spetsifikatsiyasiga mos emas: DB sxemasi kod bilan to'qnashadi, to'lov havolalarida demo ID'lar, webhook yo'q. M0 modulida eski kod `legacy/` papkasiga ko'chiriladi. Qayta ishlatish mumkin bo'lganlar: `legacy/src/utils/security.ts` (telefon tekshiruvi g'oyasi), `legacy/src/utils/capi.ts` (hash, fbc formati), `legacy/src/utils/telegram.ts` (xabar matnlari), shadcn komponentlari.

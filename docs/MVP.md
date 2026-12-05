@@ -1,0 +1,501 @@
+# Sellera.uz — MVP spetsifikatsiyasi (v1.0, 2026-12-05)
+
+> Bu hujjat AI agent (Antigravity, Claude Code) va dasturchi uchun yagona manba. Avval `AGENTS.md` ni o'qing.
+> To'liq arxitektura (v3.0, keyingi bosqichlar bilan): https://claude.ai/artifact/AcwaXroCtDFKyH2Q1VcHoD
+> Ekran maketlari: https://claude.ai/artifact/FNSci3G94k9nE9KME9v9hR
+
+---
+
+## 1. MVP nima va nima uchun
+
+**Maqsad:** 3–5 pilot sotuvchi bilan bitta narsani isbotlash — Meta reklamasidan kelgan xaridor 2 bosqichli voronkada onlayn to'laydimi yoki predoplata qiladimi, to'lamagan lid esa sotuv bo'limiga 3 daqiqada yetib boradimi.
+
+**Muddat:** 10 ish kuni (M0–M9), har kuni 4–6 soat AI bilan.
+
+**Muvaffaqiyat mezoni (pilot, 2 hafta):**
+- reklamadan kelgan barcha lidlar bazada va Telegram guruhda (0 ta yo'qolgan lid);
+- buyurtmalarning ≥15% onlayn yoki predoplata bilan to'langan;
+- tashlab ketilgan lid Telegram'ga ≤4 daqiqada keladi;
+- kamida 3 ta sotuvchi oyiga to'lashga rozi.
+
+### 1.1. Kiradi
+
+| # | Funksiya |
+| --- | --- |
+| 1 | Bitta tayyor voronka shabloni (mobil, `/shop/{slug}`), mazmun JSON'dan |
+| 2 | Paketlar (1 dona / 2 dona / 2+1) |
+| 3 | 1-bosqich: ism + telefon → lid saqlanadi |
+| 4 | 2-bosqich: to'liq onlayn to'lov (chegirma bilan), predoplata, yetkazganda to'lash (COD) |
+| 5 | Onlayn to'lov: Atmos (Uzcard, Humo, Visa, Mastercard) — tayyor to'lov sahifasi + callback |
+| 6 | Telegram guruh: yangi lid, to'landi, predoplata, COD, tashlab ketilgan, kech to'lov; tugmalar |
+| 7 | 3 daqiqalik abandoned qoidasi + kech to'lov ("qo'ng'iroq qilmang") |
+| 8 | Meta Pixel + Conversions API: Lead, InitiateCheckout, Prepaid, Purchase |
+| 9 | 5crm'ga lid yuborish (bir tomonlama) |
+| 10 | UTM va reklama ID'larini saqlash (keyingi analitika uchun) |
+
+### 1.2. Kirmaydi (keyingi bosqich)
+
+Sotuvchi paneli va ro'yxatdan o'tish · voronka muharriri · Click/Payme to'g'ridan-to'g'ri · Oson Pochta · Exit-intent oynasi · A/B test · ROAS analitikasi · amoCRM/Bitrix24 · obuna to'lovi · ru/en tillar · o'z domeni · SMS.
+
+**Pilot qanday boshqariladi:** asoschi har bir sotuvchi uchun workspace, mahsulot va voronkani `scripts/seed-pilot.ts` (M0) yoki Supabase Studio orqali yaratadi. Sotuvchi ishni Telegram guruh va 5crm'da ko'radi.
+
+---
+
+## 2. Xaridor yo'li
+
+```
+Reklama (UTM + fbclid)
+   │
+   ▼
+/shop/{slug}                         ← landing, ISR kesh
+   │  ism + telefon
+   ▼
+POST /api/v1/orders                  → orders.stage = lead_captured
+   │                                   outbox: telegram 🟡, capi Lead, crm.upsert
+   ▼
+/shop/{slug}/checkout?t={token}      → stage = checkout_opened, capi InitiateCheckout
+   │
+   ├── To'liq to'lash (−10%) ──┐
+   ├── Oldindan to'lash ───────┤→ POST /pay → payments(created) → stage = payment_started
+   │                           │   → Atmos to'lov sahifasi → callback → paid
+   │                           │   → stage = placed, payment_status = paid | partially_paid
+   │                           │   → telegram ✅/💳, capi Purchase | Prepaid
+   │
+   └── Yetkazganda to'lash ────→ manzil formasi → stage = placed (COD), telegram 📦
+   ▼
+/shop/{slug}/result?t={token}        ← "Rahmat, #1042" yoki "Kutilmoqda" yoki "Qayta urinish"
+
+Parallel: cron har daqiqada → 3 daq (yoki to'lov sahifasida 15 daq) → stage = abandoned → telegram 🔴
+          abandoned buyurtmaga to'lov kelsa → placed + telegram 🚨 "qo'ng'iroq qilmang"
+```
+
+---
+
+## 3. Ma'lumotlar bazasi
+
+To'liq SQL: `supabase/migrations/0001_mvp_schema.sql`. Asosiy jadvallar:
+
+| Jadval | Vazifasi |
+| --- | --- |
+| `workspaces` | Do'kon (sotuvchi). Telegram guruh ID, Pixel ID |
+| `products`, `funnels`, `funnel_offers` | Mahsulot, voronka (mazmun JSON), paketlar |
+| `customers` | Xaridor, workspace + telefon bo'yicha unikal |
+| `orders` | Lid ham, buyurtma ham. 3 ta holat: `stage`, `payment_status`, `fulfillment_status` |
+| `order_events` | Har bir o'zgarish tarixi (audit + analitika) |
+| `payments` | Har bir to'lov urinishi (Atmos), `provider_txn_id` unique |
+| `integrations` | Atmos, Meta CAPI, 5crm sozlamalari; sir — Vault'da |
+| `outbox` | Tashqi so'rovlar navbati (retry bilan) |
+| `capi_events` | Meta'ga yuborilgan hodisalar (dublikatsiz) |
+| `webhook_logs` | Kiruvchi webhook'lar xom holda |
+| `visits` | Landing tashriflari |
+
+### 3.1. Voronka `content` JSON sxemasi (Zod: `src/lib/funnel/schema.ts`)
+
+```json
+{
+  "shopName": "TechMarket",
+  "headline": "Ultra Watch 9 — qo'ng'iroq, puls va 7 kunlik batareya",
+  "subheadline": "Butun O'zbekiston bo'ylab yetkazish",
+  "images": ["https://<supabase>/storage/v1/object/public/funnels/<id>/1.jpg"],
+  "videoUrl": null,
+  "countdown": { "enabled": true, "endsAt": "2026-12-31T23:59:00+05:00" },
+  "stockBadge": { "enabled": true },
+  "benefits": [{ "title": "Ko'rib to'lash", "text": "Kuryerdan olib, tekshirib to'laysiz" }],
+  "reviews": [{ "name": "Dilshod", "text": "...", "image": null }],
+  "faq": [{ "q": "Yetkazish qancha vaqt?", "a": "Toshkent 1 kun, viloyatlar 1–3 kun" }],
+  "ctaText": "Buyurtma berish",
+  "deliveryInfo": "Toshkent bo'ylab bepul, viloyatlarga 25 000 so'm",
+  "privacyUrl": "/maxfiylik"
+}
+```
+
+Qoidalar: `countdown.endsAt` haqiqiy sana bo'lishi kerak (soxta qayta boshlanadigan taymer yo'q); `stockBadge` faqat `products.stock_qty` bo'lsa ko'rinadi.
+
+### 3.2. `payment_settings` JSON
+
+```json
+{
+  "methods": ["atmos", "cod"],
+  "prepay": { "enabled": true, "type": "fixed", "value": 5000000 },
+  "online_incentive": { "type": "percent", "value": 10 }
+}
+```
+`prepay.type`: `fixed` (tiyin) | `percent`. `online_incentive.type`: `percent` | `fixed` | `free_delivery` | `none`. Rag'bat faqat to'liq onlayn to'lovga qo'llanadi.
+
+---
+
+## 4. Narx hisobi (`src/lib/orders/pricing.ts`)
+
+Kirish: tanlangan paket (`price_tiyin`, `quantity`), `delivery_fee_tiyin`, `payment_settings`, tanlangan usul.
+
+```
+subtotal   = offer.price_tiyin                     (paket narxi, dona narxi emas)
+delivery   = funnel.delivery_fee_tiyin             (free_delivery rag'batida va to'liq onlayn to'lovda 0)
+discount   = to'liq onlayn bo'lsa: percent → round(subtotal * value / 100, 100 tiyinga) | fixed → value
+total      = subtotal + delivery − discount
+prepay     = predoplata bo'lsa: fixed → min(value, total) | percent → round(total * value / 100, 100 tiyinga)
+to'lanadi  = to'liq: total | predoplata: prepay | COD: 0
+cod_tiyin  = total − paid_tiyin                     (bazada generated column)
+```
+
+Yaxlitlash: so'mga (100 tiyin) qadar, `Math.round`. Barcha hisob `bigint`.
+
+**Majburiy unit testlar:** 1 dona COD · 2+1 paket to'liq onlayn −10% · qat'iy predoplata 50 000 · foizli predoplata 20% · bepul yetkazish rag'bati · predoplata jamidan katta bo'lsa jamiga tenglashadi.
+
+---
+
+## 5. Holat mashinasi (`src/lib/orders/transitions.ts`)
+
+### 5.1. Ruxsat etilgan o'tishlar
+
+| Maydon | Dan | Ga | Kim |
+| --- | --- | --- | --- |
+| stage | lead_captured | checkout_opened | xaridor |
+| stage | lead_captured, checkout_opened | payment_started | xaridor (Atmos tanladi) |
+| stage | lead_captured, checkout_opened, payment_started | placed | COD tanlandi yoki to'lov `paid` |
+| stage | lead_captured, checkout_opened | abandoned | cron (abandon_after_sec) |
+| stage | payment_started | abandoned | cron (payment_wait_sec) |
+| stage | abandoned | placed | kech to'lov yoki operator COD'ni tasdiqladi |
+| stage | abandoned, payment_started | checkout_opened | xaridor qaytib keldi |
+| payment_status | unpaid | paid | to'liq to'lov keldi |
+| payment_status | unpaid | partially_paid | predoplata keldi |
+| fulfillment_status | new | confirmed | Telegram "Tasdiqlash" |
+| fulfillment_status | new, confirmed | cancelled | Telegram "Bekor" |
+
+Boshqa barcha o'tishlar `InvalidTransitionError` beradi.
+
+### 5.2. Yon ta'sirlar (bitta DB tranzaksiyasida)
+
+| Hodisa | Outbox yozuvlari (`dedupe_key`) |
+| --- | --- |
+| yangi lid | `telegram.send` (`tg:new:<id>`), `capi.send` Lead (`capi:Lead:<id>`), `crm.upsert` (`crm:up:<id>`) |
+| checkout_opened (birinchi marta) | `capi.send` InitiateCheckout |
+| abandoned | `telegram.edit` 🔴, `crm.update` teg "Tashlab ketilgan" |
+| placed + paid | `telegram.edit` ✅, `capi.send` Purchase, `crm.update` |
+| placed + partially_paid | `telegram.edit` 💳, `capi.send` Prepaid, `crm.update` |
+| placed (COD) | `telegram.edit` 📦, `crm.update` |
+| abandoned → placed (to'lov) | yuqoridagilar + `telegram.reply` 🚨 |
+| confirmed / cancelled | `telegram.edit` |
+
+Har bir o'tish `order_events` ga yoziladi.
+
+---
+
+## 6. API shartnomalari
+
+Barcha javoblar: `{ "ok": true, "data": ... }` yoki `{ "ok": false, "error": { "code": "...", "message": "..." } }`. Xato kodlari `src/lib/errors.ts`.
+
+### `POST /api/v1/visits`
+Body: `{ funnelId, visitorId, utm?: {...}, fbAdId? }` → `204`. Rate limit: IP bo'yicha 60/daq. `navigator.sendBeacon` orqali.
+
+### `POST /api/v1/orders`
+```json
+{
+  "funnelId": "uuid", "idempotencyKey": "uuid", "offerId": "uuid",
+  "name": "Alisher", "phone": "+998 90 123 45 67",
+  "utm": { "source": "fb", "medium": "paid", "campaign": "...", "content": "...", "term": "..." },
+  "fb": { "campaignId": "...", "adsetId": "...", "adId": "...", "fbclid": "...", "fbc": "...", "fbp": "..." },
+  "landingUrl": "https://sellera.uz/shop/watch?...",
+  "turnstileToken": "..."
+}
+```
+→ `{ orderToken, orderNumber, eventId }` (`eventId = "<order_id>:Lead"`).
+
+Server: Turnstile → rate limit (IP 5/daq, telefon 3/soat) → Zod → telefon normalizatsiya → **dublikat**: shu workspace'da shu telefondan oxirgi 30 daqiqada `stage != placed` buyurtma bo'lsa, o'shani qaytaradi → bitta tranzaksiyada `customers` upsert + `orders` insert + `order_events` + outbox. Bir xil `idempotencyKey` → avvalgi javob.
+
+### `POST /api/v1/orders/{token}/checkout-opened` → `{ eventId }` (`<id>:InitiateCheckout`)
+
+### `POST /api/v1/orders/{token}/pay`
+```json
+{ "method": "atmos_full" | "atmos_prepay" | "cod",
+  "address": { "region": "...", "district": "...", "address": "...", "comment": "..." } }
+```
+- `cod` va `atmos_prepay` uchun `address` majburiy; `atmos_full` uchun ixtiyoriy.
+- Narx serverda qayta hisoblanadi (brauzer summasiga ishonilmaydi).
+- `cod` → `{ placed: true }`.
+- `atmos_*` → `payments` (`created`) → Atmos `merchant/pay/create` → `{ redirectUrl }`.
+
+### `GET /api/v1/orders/{token}/status` → `{ stage, paymentStatus, paidTiyin, totalTiyin, number }`
+
+### `POST /api/webhooks/atmos/{workspaceId}` — 7-bo'lim
+### `POST /api/webhooks/telegram` — 8-bo'lim
+### `POST /api/cron/{outbox|abandon|payment-poll}` — `Authorization: Bearer ${CRON_SECRET}`
+
+---
+
+## 7. To'lov: Atmos
+
+Rasmiy hujjat: https://docs.atmos.uz/uz/ — agent har bir maydon va imzo algoritmini shu hujjatdan tekshiradi. Quyidagi qisqacha tavsif.
+
+**Provayder interfeysi** (`src/lib/payments/types.ts`) — keyin Click/Payme qo'shish uchun:
+```ts
+export interface PaymentProvider {
+  createPayment(ctx: ProviderCtx, p: { paymentId: string; amountTiyin: bigint; locale: 'uz'|'ru'|'en';
+    returnUrl: string; ofdItems: OfdItem[] }): Promise<{ providerTxnId: string; redirectUrl: string }>;
+  handleCallback(ctx: ProviderCtx, req: Request): Promise<CallbackResult>;
+  getStatus(ctx: ProviderCtx, providerTxnId: string): Promise<'pending'|'paid'|'cancelled'|'failed'>;
+}
+```
+
+**Oqim:**
+1. Token: `POST https://apigw.atmos.uz/token?grant_type=client_credentials`, `Authorization: Basic base64(consumer_key:consumer_secret)`. Tokenni `expires_in` dan 60 s oldin yangilab, xotirada keshlash.
+2. `POST /merchant/pay/create`: `amount` (tiyin), `account` = `payments.id`, `store_id`, `lang`, `ofd_items` (`ofd_code` = `products.mxik_code`, `name`, `amount`, `details`: quantity, package_code). Javob → `transaction_id` → `payments.provider_txn_id`, `state = pending`, `orders.stage = payment_started`.
+3. Xaridor tayyor to'lov sahifasiga: `https://checkout.pays.uz/invoice/get?storeId=...&transactionId=...&redirectLink=<result_url>` (sandbox: `https://test-checkout.pays.uz/invoice/get`).
+4. **Callback**: Atmos to'lovni tasdiqlashdan oldin merchant URL'ga JSON yuboradi: `store_id`, `transaction_id`, `transaction_time`, `amount`, `invoice`, `sign`. `sign` = hujjatdagi algoritm bo'yicha `store_id + transaction_id + invoice + amount + api_key` (ajratuvchisiz) xeshi.
+   - Avval `webhook_logs`.
+   - Tekshiruv: IP `92.63.207.0/24` dan (env `ATMOS_ALLOWED_CIDR`, sandbox'da o'chiriladi), imzo, `invoice` = mavjud `payments.id`, `amount` = `payments.amount_tiyin`, to'lov `cancelled/failed` emas.
+   - Hammasi to'g'ri → bitta tranzaksiyada: `payments.state = paid`, `orders.paid_tiyin += amount`, `payment_status` (`paid` yoki `partially_paid`), `stage = placed` (transitions orqali) → javob `HTTP 200 {"status": 1, "message": "Success"}`.
+   - Takroriy callback (allaqachon `paid`) → yana `status: 1`, hech narsa o'zgarmaydi.
+   - Xato → `{"status": 0, "message": "<sabab>"}`, holat o'zgarmaydi.
+5. **Zaxira**: cron `payment-poll` har 5 daqiqada `pending` va 10 daqiqadan eski to'lovlar holatini Atmos'dan so'raydi; 24 soatdan keyin `failed`.
+
+**Sozlama** (`integrations` provider=`atmos`): `config = { store_id, test_mode }`, Vault'da `{ consumer_key, consumer_secret, api_key }`.
+
+**Test**: sandbox kartalari hujjatda (masalan `9860090101014364`, 02/28, OTP `111111`). Test to'lovlari `config.test_mode = true` bo'lgan workspace'da.
+
+> Atmos bilan shartnoma hali yo'q. Shartnoma kechiksa, M5 sandbox'da yakunlanadi, pilot dastlab COD + predoplata (qo'lda karta havolasi) bilan boshlanadi — interfeys tufayli keyin Atmos yoki Click/Payme ulanadi.
+
+---
+
+## 8. Telegram
+
+- Bitta platforma boti, token `TELEGRAM_BOT_TOKEN`. Webhook: `POST /api/webhooks/telegram`, sarlavha `X-Telegram-Bot-Api-Secret-Token` = `TELEGRAM_WEBHOOK_SECRET`.
+- **Guruhni ulash**: asoschi workspace uchun `telegram_connect_code` yaratadi → sotuvchiga havola `https://t.me/<bot>?startgroup=<code>` → bot guruhga qo'shilganda `my_chat_member` yoki `/start <code>` dan `chat_id` → `workspaces.telegram_chat_id`.
+- **Bitta buyurtma = bitta xabar**: yangi lid `sendMessage`, keyingi holatlar `editMessageText` (`orders.telegram_message_id`), kech to'lov — `reply_to_message_id` bilan alohida xabar.
+- **Tugmalar** (`callback_data`): `call:<orderId>` 📞 Qo'ng'iroq qildim · `confirm:<orderId>` ✅ Tasdiqlash · `cancel:<orderId>` ❌ Bekor. Bosgan odamning ismi xabar oxiriga va `order_events` ga yoziladi.
+- 429 → `retry_after` qadar kutish, urinish soni oshmaydi.
+- Matnda HTML escaping majburiy (mijoz ismi orqali inyeksiya bo'lmasin).
+
+Xabar shabloni:
+```
+🟡 Yangi lid #1042
+👤 Alisher Karimov
+📞 +998 90 123 45 67
+📦 Ultra Watch 9 · 2 + 1 sovg'a
+💰 398 000 so'm
+📊 fb / Watch_Dekabr / video_3
+⏰ 14:35
+```
+Holat emojilari: 🟡 lid · 🧾 to'lov sahifasida · 🔴 tashlab ketilgan · ✅ to'langan · 💳 predoplata · 📦 COD · 🚨 kech to'lov.
+
+---
+
+## 9. Meta Pixel + Conversions API
+
+- Pixel: `workspaces.meta_pixel_id` bo'lsa landing va checkout'da yuklanadi.
+- CAPI token: `integrations` provider=`meta_capi`, Vault'da. Graph API versiyasi `META_GRAPH_VERSION` env'dan.
+- `event_id = "<order_id>:<EventName>"` — brauzer va server bir xil yuboradi.
+
+| Event | Qachon | Brauzer | Server | value |
+| --- | --- | --- | --- | --- |
+| PageView, ViewContent | landing | ✅ | — | — |
+| Lead | lid yaratildi | ✅ | ✅ | paket narxi |
+| InitiateCheckout | checkout ochildi | ✅ | ✅ | paket narxi |
+| Prepaid (custom) | predoplata to'landi | — | ✅ | predoplata |
+| Purchase | to'liq onlayn to'lov | ✅ (result sahifasi) | ✅ | jami |
+
+COD buyurtma uchun Purchase **yuborilmaydi** (yetkazish natijasi keyingi bosqichda Oson Pochta orqali).
+
+`user_data`: `ph` = sha256('998901234567'), `fn` = sha256(ism, kichik harf), `external_id` = sha256(customer_id), `country` = sha256('uz'), `client_ip_address`, `client_user_agent`, `fbc`, `fbp`. `fbc` bo'lmasa va `fbclid` bo'lsa: `fb.1.<ms>.<fbclid>`. `event_time` — hodisa haqiqiy vaqti; 7 kundan eski bo'lsa yuborilmaydi (`skipped`). `test_event_code` env orqali.
+
+---
+
+## 10. 5crm
+
+- `src/lib/integrations/crm/types.ts` — `CrmAdapter` interfeysi (`upsertLead`, `updateLead`, `testConnection`).
+- `five-crm.ts` — 5crm API hujjati asosida (asoschi 5crm'dan oladi; API kalit: 5crm Sozlamalar → Integratsiya → API).
+- MVP: lid yaratilganda yuboriladi (ism, telefon, mahsulot, paket, summa, UTM izohda); holat o'zgarganda teg/izoh yangilanadi. 5crm'dan qaytish (webhook) — keyingi bosqich.
+- `integrations.config.stage_map` — Sellera holati → 5crm bosqichi/tegi.
+
+---
+
+## 11. Outbox va cron
+
+- Yozish: `enqueue(tx, { workspaceId, topic, orderId, payload, dedupeKey })` — biznes o'zgarishi bilan bitta tranzaksiyada. `dedupe_key` takrorlansa e'tiborsiz.
+- Tez yo'l: so'rov tugagach `after()` ichida shu yozuvni bir marta sinash.
+- Worker (`/api/cron/outbox`, har daqiqa, 50 soniya ishlaydi): `select ... where status='pending' and next_attempt_at<=now() order by id limit 50 for update skip locked` → `processing` → handler → `done` | xato: `attempts+1`, `next_attempt_at = now() + min(2^attempts, 60) daqiqa`; 8 urinishdan keyin `dead`.
+- `pg_cron` (`supabase/cron.sql`): har daqiqa `outbox` va `abandon`, har 5 daqiqa `payment-poll` — `net.http_post` bilan Vercel URL'ga.
+
+**Abandon cron**: `stage in (lead_captured, checkout_opened)` va `created_at < now() - abandon_after_sec` yoki `stage = payment_started` va `payment_started_at < now() - payment_wait_sec` → `abandoned` (transitions orqali, `for update skip locked`).
+
+---
+
+## 12. Muhit o'zgaruvchilari (`.env.example`)
+
+```
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+NEXT_PUBLIC_SITE_URL=https://sellera.uz
+CRON_SECRET=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_BOT_USERNAME=
+TELEGRAM_WEBHOOK_SECRET=
+NEXT_PUBLIC_TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+META_GRAPH_VERSION=v22.0
+META_TEST_EVENT_CODE=
+ATMOS_API_BASE=https://apigw.atmos.uz
+ATMOS_CHECKOUT_BASE=https://test-checkout.pays.uz
+ATMOS_ALLOWED_CIDR=92.63.207.0/24
+SENTRY_DSN=
+```
+
+---
+
+## 13. Modullar va Antigravity promptlari
+
+Har modul: alohida branch → PR → tekshiruv (pastda 14-bo'lim) → merge. Promptni Antigravity'ga to'g'ridan-to'g'ri nusxalang.
+
+### M0 — Asos (1-kun)
+**Prompt:**
+```
+AGENTS.md va docs/MVP.md (1, 3, 12-bo'limlar) ni o'qi.
+Vazifa M0: 1) eski kodni legacy/ papkasiga ko'chir (git mv), ildizda toza Next.js 16 + TypeScript strict loyihasini yarat (Tailwind v4, shadcn/ui, Zod, Vitest, Playwright, ESLint);
+2) supabase/migrations/0001_mvp_schema.sql ni ishlat (o'zgartirma);
+3) src/lib/money.ts (bigint tiyin: parse, format "398 000 so'm"), src/lib/phone.ts (normalize → '998XXXXXXXXX', operator kodlari config/phone-prefixes.ts dan), src/lib/errors.ts, src/lib/db/admin.ts (service_role), src/lib/secrets/vault.ts;
+4) messages/uz.json va oddiy t() helper;
+5) scripts/seed-pilot.ts: workspace + product + funnel (content JSON) + 3 ta offer yaratadi, argumentlar CLI'dan;
+6) .env.example, GitHub Actions (lint, typecheck, test).
+Avval reja yoz, men tasdiqlagach kod yoz. Oxirida qabul mezonlarini jadval qilib tekshir.
+```
+**Qabul mezonlari:**
+- [ ] `npm run dev`, `npm run build`, `npm test` xatosiz; CI yashil.
+- [ ] Migratsiya toza bazada xatosiz ishlaydi.
+- [ ] `money.format(39800000n) === "398 000 so'm"`; `phone.normalize('+998 (90) 123-45-67') === '998901234567'`; `phone.normalize('+998 12 345 67 89')` xato (noto'g'ri kod).
+- [ ] `seed-pilot` bitta buyruq bilan ishlaydigan voronka yaratadi.
+
+### M1 — Landing (2-kun)
+**Prompt:**
+```
+AGENTS.md, docs/MVP.md (2, 3.1, 6 "visits", 9-bo'lim Pixel qismi) ni o'qi. Maket: https://claude.ai/artifact/FNSci3G94k9nE9KME9v9hR ("1. Landing").
+Vazifa M1: /shop/[slug] sahifasi — funnels.content dan render (galereya, sarlavha, narx/eski narx/chegirma %, taymer, ombor qoldig'i, paketlar, lid formasi, afzalliklar, sharhlar, FAQ, yetkazish ma'lumoti, footer "Sellera bilan yaratilgan").
+ISR (revalidate + revalidateTag). UTM, fbclid, fb_* parametrlarini o'qib sessionStorage'ga saqla; _fbp/_fbc cookie. visitor_id cookie (30 kun). POST /api/v1/visits (sendBeacon). Pixel PageView + ViewContent (pixel ID bo'lsa).
+Mobil birinchi: 390px. Lighthouse mobil Performance ≥ 90.
+```
+**Qabul mezonlari:**
+- [ ] Seed voronka `/shop/{slug}` da ochiladi; `status != active` bo'lsa 404.
+- [ ] Lighthouse mobil: Performance ≥ 90, LCP < 1.5 s.
+- [ ] UTM va `fb_ad_id` keyingi qadamga yetib boradi.
+- [ ] `visits` ga yozuv tushadi.
+
+### M2 — Lid (3-kun)
+**Prompt:**
+```
+AGENTS.md, docs/MVP.md (5, 6 "POST /api/v1/orders", 11-bo'lim enqueue) ni o'qi.
+Vazifa M2: lid formasi → POST /api/v1/orders. src/lib/orders/create.ts: Turnstile, rate limit (src/lib/rate-limit.ts, Postgres asosida), Zod, telefon normalizatsiya, 30 daqiqalik dublikat, idempotency, bitta tranzaksiyada customers upsert + orders insert (public_token 32 bayt) + order_events + outbox (telegram.send, capi.send Lead, crm.upsert) — handler'lar hali yo'q, faqat navbatga yoziladi.
+src/lib/orders/transitions.ts ni 5.1-jadval bo'yicha to'liq yoz va unit testlar bilan qopla.
+Javobdan keyin brauzer Pixel Lead (eventID bilan) va /shop/[slug]/checkout?t=token ga SPA o'tish.
+```
+**Qabul mezonlari:**
+- [ ] Tugma 5 marta tez bosilsa — bazada 1 ta buyurtma.
+- [ ] 30 daqiqa ichida shu raqamdan ikkinchi lid — yangi buyurtma yaratilmaydi.
+- [ ] Bitta IP'dan 6-so'rov daqiqa ichida — 429.
+- [ ] Ruxsat etilmagan o'tish testlari (`placed → lead_captured` va h.k.) yashil.
+- [ ] Outbox'da 3 ta yozuv paydo bo'ladi.
+
+### M3 — Checkout va COD (4-kun)
+**Prompt:**
+```
+AGENTS.md, docs/MVP.md (3.2, 4, 6 "checkout-opened", "pay" (faqat cod), "status") ni o'qi. Maket: "2. To'lov tanlash".
+Vazifa M3: src/lib/orders/pricing.ts (4-bo'lim, barcha unit testlar bilan). /shop/[slug]/checkout sahifasi: paket xulosasi, 3 kartochka (to'liq −X%, predoplata, COD), viloyat→tuman tanlovi (config/regions.ts), manzil. checkout-opened endpoint (birinchi ochilishda outbox capi InitiateCheckout). POST /pay method=cod → stage=placed. /shop/[slug]/result sahifasi (status polling 3 s, 60 s gacha).
+Atmos tugmalari hozircha "Tez orada" holatida — M5 da ulanadi.
+```
+**Qabul mezonlari:**
+- [ ] `pricing.ts` testlari (4-bo'limdagi 6 holat) yashil.
+- [ ] COD → `stage=placed`, `payment_status=unpaid`, `cod_tiyin=total_tiyin`.
+- [ ] Brauzer yuborgan summa e'tiborsiz, server qayta hisoblaydi.
+- [ ] Sotuvchi o'chirgan usul ko'rinmaydi.
+
+### M4 — Outbox va Telegram (5-kun)
+**Prompt:**
+```
+AGENTS.md, docs/MVP.md (5.2, 8, 11-bo'lim) ni o'qi. Maket: "4. Telegram guruh xabarlari".
+Vazifa M4: src/lib/outbox/worker.ts + /api/cron/outbox (CRON_SECRET), handlers/telegram.ts (send/edit/reply, HTML escape, 429 retry_after). Guruhni ulash (/start <code> va my_chat_member). /api/webhooks/telegram: secret token tekshiruvi, callback tugmalari (call/confirm/cancel) → transitions + xabarni yangilash. supabase/cron.sql (pg_cron + pg_net).
+```
+**Qabul mezonlari:**
+- [ ] Lid yaratilgandan ≤3 soniyada guruhga xabar.
+- [ ] Telegram API 500 qaytarsa (mock) — lid saqlanadi, xabar keyinroq yetadi; 8 urinishdan keyin `dead`.
+- [ ] Holat o'zgarganda yangi xabar emas, eski xabar tahrirlanadi.
+- [ ] "Tasdiqlash" bosilganda `fulfillment_status=confirmed`, bosgan odam ismi xabarda.
+- [ ] Mijoz ismida `<b>` bo'lsa ham xabar buzilmaydi.
+
+### M5 — Atmos (6–7-kunlar)
+**Prompt:**
+```
+AGENTS.md, docs/MVP.md (6 "pay", 7-bo'lim) va https://docs.atmos.uz/uz/ (token, merchant/pay/create, Hosted checkout, Callback API, Sandbox) ni o'qi. Imzo algoritmini rasmiy hujjatdan ol.
+Vazifa M5: src/lib/payments/types.ts (PaymentProvider), atmos.ts (token kesh, createPayment ofd_items bilan, handleCallback, getStatus). POST /pay method=atmos_full|atmos_prepay → payments + redirectUrl. /api/webhooks/atmos/[workspaceId] — 7-bo'lim 4-qadam qoidalari. /api/cron/payment-poll. Vault'dan kalit o'qish. Unit testlar: to'g'ri imzo, noto'g'ri imzo, noto'g'ri summa, takroriy callback, bekor qilingan to'lov.
+```
+**Qabul mezonlari:**
+- [ ] Sandbox kartasi bilan to'liq to'lov → `paid`, `stage=placed`, Telegram ✅, outbox capi Purchase.
+- [ ] Predoplata → `partially_paid`, `paid_tiyin = prepay`, `cod_tiyin = total − prepay`, Telegram 💳.
+- [ ] Noto'g'ri imzo yoki summa → `status: 0`, holat o'zgarmaydi, `webhook_logs` da yozuv.
+- [ ] Bir xil callback ikki marta → to'lov bir marta hisoblanadi.
+
+### M6 — Abandoned va kech to'lov (8-kun)
+**Prompt:**
+```
+AGENTS.md, docs/MVP.md (5, 11 "Abandon cron") ni o'qi.
+Vazifa M6: src/lib/orders/abandon.ts + /api/cron/abandon. 3 daqiqa (lead/checkout) va 15 daqiqa (payment_started) qoidalari, for update skip locked. abandoned → placed (kech to'lov) yon ta'sirlari: telegram.edit + telegram.reply 🚨 "qo'ng'iroq qilmang". Vaqtni testda boshqarish uchun clock injection.
+```
+**Qabul mezonlari:**
+- [ ] 3 daqiqada to'lov sahifasini ochmagan lid → `abandoned`, xabar 🔴 ga tahrirlanadi.
+- [ ] Atmos sahifasida turgan mijoz 15 daqiqagacha `abandoned` bo'lmaydi.
+- [ ] Abandoned buyurtmaga to'lov kelsa → `placed`, 🚨 javob xabari.
+- [ ] Cron ketma-ket 2 marta ishlasa dublikat xabar yo'q.
+
+### M7 — Meta CAPI (9-kun)
+**Prompt:**
+```
+AGENTS.md, docs/MVP.md (9-bo'lim) ni o'qi. legacy/src/utils/capi.ts dagi hash va fbc mantiqidan foydalan.
+Vazifa M7: handlers/capi.ts — capi_events (unique order_id+event_name), 7 kunlik chegara, test_event_code, Graph API versiyasi env'dan. Brauzer Pixel eventlari bir xil eventID bilan (Lead, InitiateCheckout, Purchase result sahifasida).
+```
+**Qabul mezonlari:**
+- [ ] Events Manager → Test events: Lead va Purchase brauzer + server, "Deduplicated".
+- [ ] COD buyurtma uchun Purchase yuborilmaydi.
+- [ ] Event Match Quality ≥ 6.0.
+
+### M8 — 5crm (10-kun, 1-yarmi)
+**Prompt:**
+```
+AGENTS.md, docs/MVP.md (10-bo'lim) va ilova qilingan 5crm API hujjatini o'qi.
+Vazifa M8: src/lib/integrations/crm/types.ts (CrmAdapter), five-crm.ts, handlers/crm.ts (crm.upsert, crm.update), stage_map. testConnection skripti.
+```
+**Qabul mezonlari:**
+- [ ] Lid ≤5 soniyada 5crm'da paydo bo'ladi, UTM izohda.
+- [ ] To'langanda 5crm'dagi lid tegi/izohi yangilanadi.
+- [ ] 5crm ishlamasa outbox qayta urinadi.
+
+### M9 — Ishga tushirish (10-kun, 2-yarmi)
+**Prompt:**
+```
+AGENTS.md, docs/MVP.md (12-bo'lim) ni o'qi.
+Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), env'lar, Telegram webhook o'rnatish skripti, pg_cron yoqish, Sentry, /maxfiylik va /oferta sahifalari (legacy'dan), docs/RUNBOOK.md (yangi sotuvchini ulash, xatoni tekshirish, outbox dead yozuvlarni qayta yuborish).
+```
+**Qabul mezonlari:**
+- [ ] Production'da to'liq oqim: reklama havolasi → lid → Telegram → COD va sandbox to'lov.
+- [ ] RUNBOOK bo'yicha yangi pilot sotuvchi 30 daqiqada ulanadi.
+- [ ] Birinchi pilot reklamasi ishga tushdi.
+
+---
+
+## 14. Ish jarayoni: Antigravity yozadi, Claude tekshiradi
+
+1. Antigravity'ga modul promptini bering. U reja yozadi → siz tasdiqlaysiz → kod + testlar → `mvp/mN-nomi` branch → PR.
+2. PR tavsifida qabul mezonlari jadvali bo'lsin.
+3. Claude'ga yozing: "M2 PR tayyor: <havola>". Claude repo'ni o'qiydi, testlarni ishga tushiradi, kodni shu hujjat va AGENTS.md bilan solishtiradi va xulosa beradi: ✅ merge mumkin yoki ❌ tuzatish kerak (aniq fayl va qator bilan).
+4. Xulosani Antigravity'ga bering → tuzatadi → qayta tekshiruv → siz merge qilasiz.
+5. Pul bilan bog'liq modullar (M3, M5) uchun haqiqiy pul bilan ishlashdan oldin inson dasturchi tekshiruvi tavsiya etiladi.
+
+**Javobgarlik:** kod va qarorlar egasi — asoschi. AI'lar xato qilishi mumkin; production'ga chiqarishdan oldin qabul mezonlarini o'zingiz bosib tekshiring.
+
+---
+
+## 15. Ochiq savollar (kim, qachongacha)
+
+- [ ] Atmos: shartnoma, platforma modeli (bitta shartnoma + har sotuvchiga store_id?), komissiya — asoschi, M5 dan oldin.
+- [ ] 5crm API hujjati va kaliti — asoschi, M8 dan oldin.
+- [ ] Domen `sellera.uz` DNS va Vercel'ga ulash — M9 dan oldin.
+- [ ] Telegram bot nomi (`@SelleraUzBot` band emasmi) — M4 dan oldin.
+- [ ] 3 ta pilot sotuvchi va ularning mahsulot rasmlari/matnlari — M9 dan oldin.
+- [ ] Sellera "elektron tijorat operatori" toifasiga kiradimi (885-son qaror, NAPP reyestri) — yurist, pilotdan oldin.
