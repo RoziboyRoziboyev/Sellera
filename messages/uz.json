@@ -1,0 +1,21 @@
+{
+  "common": {
+    "appName": "Sellera",
+    "currency": "so'm",
+    "builtWith": "Sellera bilan yaratilgan"
+  },
+  "errors": {
+    "phone": {
+      "empty": "Telefon raqamini kiriting",
+      "format": "Telefon raqami noto'g'ri. Masalan: +998 90 123 45 67",
+      "prefix": "Bu O'zbekiston mobil raqami emas"
+    },
+    "generic": "Xatolik yuz berdi. Qayta urinib ko'ring.",
+    "rateLimited": "Juda ko'p urinish. Bir daqiqadan keyin qayta urinib ko'ring.",
+    "notFound": "Sahifa topilmadi"
+  },
+  "home": {
+    "title": "Sellera — reklamadan to'lovgacha",
+    "subtitle": "Meta reklamasidan kelgan xaridorni to'lovga undaydigan 2 bosqichli voronka. Tez orada."
+  }
+}
