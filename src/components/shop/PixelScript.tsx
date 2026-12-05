@@ -10,6 +10,18 @@ interface PixelScriptProps {
 }
 
 /**
+ * Inline <script> ichida JSON'ni xavfsiz serializatsiya qiladi (</script> va HTML inyeksiyasini oldini oladi).
+ */
+export function serializeJsonForScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+/**
  * docs/MVP.md 9-bo'lim: Meta Pixel (faqat workspaces.meta_pixel_id mavjud bo'lsa yuklanadi).
  * strategy="afterInteractive" — LCP ni sekinlashtirmaydi.
  */
@@ -28,7 +40,7 @@ export function PixelScript({
     return null;
   }
 
-  const viewContentPayload = JSON.stringify({
+  const viewContentPayload = serializeJsonForScript({
     content_name: productName,
     content_ids: [productId],
     content_type: "product",

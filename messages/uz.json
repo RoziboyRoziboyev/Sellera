@@ -21,6 +21,7 @@
     "subtitle": "Meta reklamasidan kelgan xaridorni to'lovga undaydigan 2 bosqichli voronka. Tez orada."
   },
   "landing": {
+    "trustedBadge": "Ko'rib to'lash",
     "discountBadge": "-{percent}%",
     "countdownLabel": "Aksiya tugashiga qoldi:",
     "days": "kun",

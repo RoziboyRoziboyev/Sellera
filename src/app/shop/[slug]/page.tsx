@@ -91,7 +91,7 @@ export default async function ShopLandingPage({ params }: ShopPageProps) {
           </span>
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-brand">
             <ShieldCheck className="size-3.5" aria-hidden="true" />
-            {funnel.workspace.name}
+            {t("landing.trustedBadge")}
           </span>
         </header>
 
