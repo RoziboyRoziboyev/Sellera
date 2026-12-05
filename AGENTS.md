@@ -59,3 +59,21 @@ docs/MVP.md
 
 ## Eski kod
 Repo'dagi birinchi commit (`safia-sales` asosi) MVP spetsifikatsiyasiga mos emas: DB sxemasi kod bilan to'qnashadi, to'lov havolalarida demo ID'lar, webhook yo'q. M0 modulida eski kod `legacy/` papkasiga ko'chiriladi. Qayta ishlatish mumkin bo'lganlar: `legacy/src/utils/security.ts` (telefon tekshiruvi g'oyasi), `legacy/src/utils/capi.ts` (hash, fbc formati), `legacy/src/utils/telegram.ts` (xabar matnlari), shadcn komponentlari.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

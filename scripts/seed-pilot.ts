@@ -1,0 +1,157 @@
+/**
+ * Pilot sotuvchi uchun workspace + mahsulot + voronka + 3 ta paket yaratadi.
+ *
+ * Ishlatish:
+ *   npm run seed:pilot -- --shop "TechMarket" --shop-slug techmarket \
+ *     --product "Ultra Watch 9" --slug watch --price 199000 --old-price 350000 \
+ *     --offer2 349000 --offer3 398000 --pixel 1234567890
+ *
+ * Narxlar so'mda beriladi, bazaga tiyinda yoziladi.
+ * Takroriy ishga tushirish xavfsiz: workspace slug va voronka slug bo'yicha mavjudini yangilaydi.
+ */
+import { parseArgs } from "node:util";
+import { randomBytes } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+import { fromSoum } from "../src/lib/money";
+
+const { values } = parseArgs({
+  options: {
+    shop: { type: "string" },
+    "shop-slug": { type: "string" },
+    product: { type: "string" },
+    slug: { type: "string" },
+    price: { type: "string" },
+    "old-price": { type: "string" },
+    offer2: { type: "string" },
+    offer3: { type: "string" },
+    delivery: { type: "string", default: "0" },
+    prepay: { type: "string", default: "50000" },
+    discount: { type: "string", default: "10" },
+    pixel: { type: "string" },
+    mxik: { type: "string" },
+    activate: { type: "boolean", default: true },
+  },
+});
+
+function required(name: keyof typeof values): string {
+  const value = values[name];
+  if (typeof value !== "string" || !value.trim()) {
+    console.error(`--${name} majburiy`);
+    process.exit(1);
+  }
+  return value.trim();
+}
+
+const shopName = required("shop");
+const shopSlug = required("shop-slug");
+const productName = required("product");
+const funnelSlug = required("slug");
+const price = fromSoum(required("price"));
+const oldPrice = values["old-price"] ? fromSoum(values["old-price"]) : null;
+const offer2 = values.offer2 ? fromSoum(values.offer2) : null;
+const offer3 = values.offer3 ? fromSoum(values.offer3) : null;
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!url || !key) {
+  console.error(".env.local da NEXT_PUBLIC_SUPABASE_URL va SUPABASE_SERVICE_ROLE_KEY bo'lishi kerak");
+  process.exit(1);
+}
+const db = createClient(url, key, { auth: { persistSession: false } });
+
+async function main() {
+  // 1. Workspace
+  const { data: existingWs } = await db.from("workspaces").select("id").eq("slug", shopSlug).maybeSingle();
+  const wsPayload = {
+    name: shopName,
+    slug: shopSlug,
+    meta_pixel_id: values.pixel ?? null,
+  };
+  const ws = existingWs
+    ? (await db.from("workspaces").update(wsPayload).eq("id", existingWs.id).select("id, telegram_connect_code").single()).data
+    : (
+        await db
+          .from("workspaces")
+          .insert({ ...wsPayload, telegram_connect_code: randomBytes(9).toString("base64url") })
+          .select("id, telegram_connect_code")
+          .single()
+      ).data;
+  if (!ws) throw new Error("Workspace yaratilmadi");
+
+  // 2. Mahsulot
+  const { data: product, error: productError } = await db
+    .from("products")
+    .insert({ workspace_id: ws.id, name: productName, mxik_code: values.mxik ?? null })
+    .select("id")
+    .single();
+  if (productError || !product) throw productError ?? new Error("Mahsulot yaratilmadi");
+
+  // 3. Voronka
+  const content = {
+    shopName,
+    headline: productName,
+    subheadline: "Butun O'zbekiston bo'ylab yetkazish",
+    images: [],
+    videoUrl: null,
+    countdown: { enabled: false, endsAt: null },
+    stockBadge: { enabled: false },
+    benefits: [
+      { title: "Ko'rib to'lash", text: "Kuryerdan olib, tekshirib keyin to'lashingiz mumkin" },
+      { title: "Onlayn to'lasangiz chegirma", text: "Uzcard, Humo, Visa, Mastercard" },
+    ],
+    reviews: [],
+    faq: [],
+    ctaText: "Buyurtma berish",
+    deliveryInfo: "",
+    privacyUrl: "/maxfiylik",
+  };
+  const paymentSettings = {
+    methods: ["atmos", "cod"],
+    prepay: { enabled: true, type: "fixed", value: Number(fromSoum(values.prepay!)) },
+    online_incentive: { type: "percent", value: Number(values.discount) },
+  };
+
+  const funnelPayload = {
+    workspace_id: ws.id,
+    product_id: product.id,
+    slug: funnelSlug,
+    status: values.activate ? "active" : "draft",
+    content,
+    price_tiyin: price.toString(),
+    old_price_tiyin: oldPrice?.toString() ?? null,
+    delivery_fee_tiyin: fromSoum(values.delivery!).toString(),
+    payment_settings: paymentSettings,
+  };
+
+  const { data: existingFunnel } = await db.from("funnels").select("id").eq("slug", funnelSlug).maybeSingle();
+  const funnel = existingFunnel
+    ? (await db.from("funnels").update(funnelPayload).eq("id", existingFunnel.id).select("id").single()).data
+    : (await db.from("funnels").insert(funnelPayload).select("id").single()).data;
+  if (!funnel) throw new Error("Voronka yaratilmadi");
+
+  // 4. Paketlar (qayta yaratiladi)
+  await db.from("funnel_offers").delete().eq("funnel_id", funnel.id);
+  const offers = [
+    { title: "1 dona", quantity: 1, price_tiyin: price.toString(), badge: null, is_default: !offer3, sort: 0 },
+    ...(offer2 ? [{ title: "2 dona", quantity: 2, price_tiyin: offer2.toString(), badge: null, is_default: false, sort: 1 }] : []),
+    ...(offer3
+      ? [{ title: "2 + 1 sovg'a", quantity: 3, price_tiyin: offer3.toString(), badge: "Eng mashhur", is_default: true, sort: 2 }]
+      : []),
+  ].map((offer) => ({ ...offer, workspace_id: ws.id, funnel_id: funnel.id }));
+  const { error: offersError } = await db.from("funnel_offers").insert(offers);
+  if (offersError) throw offersError;
+
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const bot = process.env.TELEGRAM_BOT_USERNAME;
+  console.log("✅ Tayyor");
+  console.log(`   Voronka:   ${site}/shop/${funnelSlug}`);
+  console.log(`   Workspace: ${ws.id}`);
+  if (bot && ws.telegram_connect_code) {
+    console.log(`   Telegram guruhni ulash: https://t.me/${bot}?startgroup=${ws.telegram_connect_code}`);
+  }
+}
+
+main().catch((error) => {
+  console.error("❌", error);
+  process.exit(1);
+});
