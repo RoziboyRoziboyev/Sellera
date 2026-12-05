@@ -46,3 +46,16 @@ export function masked(phone: string): string {
   if (!/^998\d{9}$/.test(phone)) return "***";
   return `+998 ${phone.slice(3, 5)} *** ** ${phone.slice(10, 12)}`;
 }
+
+/** Foydalanuvchi kiritayotgan raqamni "+998 90 123 45 67" ko'rinishiga formatlaydi. */
+export function formatInput(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  const local = digits.startsWith("998") ? digits.slice(3, 12) : digits.slice(0, 9);
+  if (local.length === 0) return "+998 ";
+  const parts: string[] = [];
+  if (local.length > 0) parts.push(local.slice(0, 2));
+  if (local.length > 2) parts.push(local.slice(2, 5));
+  if (local.length > 5) parts.push(local.slice(5, 7));
+  if (local.length > 7) parts.push(local.slice(7, 9));
+  return `+998 ${parts.join(" ")}`;
+}

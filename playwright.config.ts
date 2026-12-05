@@ -10,11 +10,22 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "mobile", use: { ...devices["Pixel 7"] } }],
+  projects: [
+    {
+      name: "mobile",
+      use: {
+        ...devices["Pixel 7"],
+        viewport: { width: 390, height: 844 },
+      },
+    },
+  ],
   webServer: {
     command: `npm run start -- --port ${port}`,
     port,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    env: {
+      SELLERA_E2E_FIXTURES: "1",
+    },
   },
 });
