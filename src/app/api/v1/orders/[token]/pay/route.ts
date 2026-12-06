@@ -10,6 +10,7 @@ import { getOrderByToken } from "@/lib/orders/by-token";
 import { parseOrderRequestJson } from "@/lib/orders/create";
 import { calculateOrderPricing } from "@/lib/orders/pricing";
 import { assertTransition, InvalidTransitionError } from "@/lib/orders/transitions";
+import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
 
 const addressSchema = z.object({
   region: z.string().trim().min(2, "Viloyatni tanlang").max(120),
@@ -98,6 +99,7 @@ export async function POST(
         deliveryFeeTiyin: pricing.delivery,
         totalTiyin: pricing.total,
       });
+      scheduleAfter(() => runOrderOutboxFastPath(order.id));
       return jsonOk({ placed: true });
     }
 
@@ -124,6 +126,7 @@ export async function POST(
       throw new AppError("INTERNAL", t("errors.generic"), error.message);
     }
 
+    scheduleAfter(() => runOrderOutboxFastPath(order.id));
     return jsonOk({ placed: true });
   } catch (err) {
     return jsonError(err);

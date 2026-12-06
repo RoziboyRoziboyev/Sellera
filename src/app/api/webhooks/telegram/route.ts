@@ -1,0 +1,392 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+import { adminDb } from "@/lib/db/admin";
+import { assertTransition, type FulfillmentStatus } from "@/lib/orders/transitions";
+import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
+
+const SECRET_HEADER_KEYS = new Set([
+  "x-telegram-bot-api-secret-token",
+  "authorization",
+  "cookie",
+]);
+
+const telegramUserSchema = z
+  .object({
+    id: z.number().int(),
+    first_name: z.string().optional(),
+    last_name: z.string().optional(),
+    username: z.string().optional(),
+  })
+  .passthrough();
+
+const telegramChatSchema = z
+  .object({
+    id: z.number().int(),
+    type: z.string().optional(),
+    title: z.string().optional(),
+  })
+  .passthrough();
+
+const telegramMessageSchema = z
+  .object({
+    message_id: z.number().int().optional(),
+    chat: telegramChatSchema,
+    from: telegramUserSchema.optional(),
+    text: z.string().optional(),
+    migrate_to_chat_id: z.number().int().optional(),
+  })
+  .passthrough();
+
+const telegramCallbackQuerySchema = z
+  .object({
+    id: z.string().min(1),
+    from: telegramUserSchema,
+    message: z
+      .object({
+        message_id: z.number().int().optional(),
+        chat: telegramChatSchema,
+      })
+      .passthrough()
+      .optional(),
+    data: z.string().optional(),
+  })
+  .passthrough();
+
+const telegramUpdateSchema = z
+  .object({
+    update_id: z.number().int(),
+    message: telegramMessageSchema.optional(),
+    callback_query: telegramCallbackQuerySchema.optional(),
+  })
+  .passthrough();
+
+const START_CODE_REGEX =
+  /^\/start(?:@[A-Za-z0-9_]+)?\s+([A-Za-z0-9_-]{4,64})\s*$/;
+const CALLBACK_DATA_REGEX =
+  /^(call|confirm|cancel):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+function verifyTelegramSecret(request: Request): boolean {
+  const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (!secret) return false;
+
+  const provided = request.headers.get("x-telegram-bot-api-secret-token");
+  if (!provided) return false;
+
+  const a = createHash("sha256").update(provided).digest();
+  const b = createHash("sha256").update(secret).digest();
+  return timingSafeEqual(a, b) && provided.length === secret.length;
+}
+
+function sanitizeHeaders(headers: Headers): Record<string, string> {
+  const safe: Record<string, string> = {};
+  headers.forEach((value, key) => {
+    const lower = key.toLowerCase();
+    if (SECRET_HEADER_KEYS.has(lower)) return;
+    safe[lower] = value;
+  });
+  return safe;
+}
+
+function formatTelegramActor(from: z.infer<typeof telegramUserSchema>): string {
+  const fullName = [from.first_name, from.last_name]
+    .filter((v): v is string => Boolean(v && v.trim()))
+    .join(" ")
+    .trim();
+  const label =
+    fullName || (from.username ? `@${from.username}` : `tg:${from.id}`);
+  return `telegram:${label.slice(0, 64)}`;
+}
+
+async function finalizeWebhookLog(
+  logId: number | null,
+  patch: {
+    workspace_id?: string | null;
+    response?: unknown;
+    error?: string | null;
+  },
+): Promise<void> {
+  if (logId == null) return;
+  try {
+    const db = adminDb();
+    await db
+      .from("webhook_logs")
+      .update({
+        ...(patch.workspace_id !== undefined
+          ? { workspace_id: patch.workspace_id }
+          : {}),
+        ...(patch.response !== undefined ? { response: patch.response } : {}),
+        ...(patch.error !== undefined ? { error: patch.error } : {}),
+      })
+      .eq("id", logId);
+  } catch (err) {
+    console.error(
+      "webhook_logs yangilash xatosi:",
+      err instanceof Error ? err.message : "Noma'lum xato",
+    );
+  }
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const signatureOk = verifyTelegramSecret(request);
+  const safeHeaders = sanitizeHeaders(request.headers);
+
+  let rawBody: unknown = { raw_invalid: true };
+  let validJson = true;
+  try {
+    const rawText = await request.text();
+    rawBody = rawText ? (JSON.parse(rawText) as unknown) : {};
+  } catch {
+    validJson = false;
+  }
+
+  const db = adminDb();
+  let logId: number | null = null;
+  try {
+    const { data: logRow } = await db
+      .from("webhook_logs")
+      .insert({
+        provider: "telegram",
+        headers: safeHeaders,
+        body: rawBody,
+        signature_ok: signatureOk,
+      })
+      .select("id")
+      .single();
+    if (logRow?.id != null) {
+      logId = Number(logRow.id);
+    }
+  } catch (err) {
+    console.error(
+      "webhook_logs yozish xatosi:",
+      err instanceof Error ? err.message : "Noma'lum xato",
+    );
+  }
+
+  if (!signatureOk) {
+    await finalizeWebhookLog(logId, { error: "Noto'g'ri webhook secret" });
+    return Response.json({ ok: false }, { status: 401 });
+  }
+
+  if (!validJson) {
+    await finalizeWebhookLog(logId, { error: "JSON yaroqsiz" });
+    return Response.json({ ok: false }, { status: 400 });
+  }
+
+  const parsed = telegramUpdateSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    await finalizeWebhookLog(logId, { error: "Update sxemasi mos emas" });
+    return Response.json({ ok: true });
+  }
+
+  const update = parsed.data;
+  let workspaceIdForLog: string | null = null;
+
+  try {
+    // 1. Guruh -> supergroup migratsiyasi
+    if (update.message?.migrate_to_chat_id !== undefined) {
+      const oldChatId = update.message.chat.id;
+      const newChatId = update.message.migrate_to_chat_id;
+      const { data, error } = await db.rpc("telegram_migrate_chat", {
+        p_old_chat_id: oldChatId,
+        p_new_chat_id: newChatId,
+        p_update_id: update.update_id,
+      });
+      if (error) throw new Error(error.message);
+      const row = Array.isArray(data) ? data[0] : data;
+      workspaceIdForLog = row?.workspace_id ? String(row.workspace_id) : null;
+      const responsePayload = { ok: true, migrated: Boolean(row?.changed) };
+      await finalizeWebhookLog(logId, {
+        workspace_id: workspaceIdForLog,
+        response: responsePayload,
+      });
+      return Response.json(responsePayload);
+    }
+
+    // 2. Guruhni ulash (/start <code> yoki ?startgroup=<code>)
+    if (update.message?.text) {
+      const match = START_CODE_REGEX.exec(update.message.text.trim());
+      const chatType = update.message.chat.type;
+      if (match && (chatType === "group" || chatType === "supergroup")) {
+        const code = match[1];
+        const chatId = update.message.chat.id;
+
+        const { data, error } = await db.rpc("telegram_connect", {
+          p_code: code,
+          p_chat_id: chatId,
+          p_update_id: update.update_id,
+        });
+        if (error) throw new Error(error.message);
+
+        const row = Array.isArray(data) ? data[0] : data;
+        if (row?.duplicate) {
+          const dupPayload = { ok: true, duplicate: true };
+          await finalizeWebhookLog(logId, { response: dupPayload });
+          return Response.json(dupPayload);
+        }
+
+        if (row?.changed && row?.workspace_id) {
+          workspaceIdForLog = String(row.workspace_id);
+          const wsName = String(row.workspace_name ?? "Do'kon");
+          const replyPayload = {
+            method: "sendMessage",
+            chat_id: chatId,
+            text: `✅ "${wsName}" guruhi ulandi! Yangi buyurtmalar shu yerga keladi.`,
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: replyPayload,
+          });
+          return Response.json(replyPayload);
+        }
+
+        const invalidPayload = {
+          method: "sendMessage",
+          chat_id: chatId,
+          text: "❌ Ulash kodi topilmadi yoki allaqachon ishlatilgan.",
+        };
+        await finalizeWebhookLog(logId, { response: invalidPayload });
+        return Response.json(invalidPayload);
+      }
+    }
+
+    // 3. Operator inline tugmalari (call / confirm / cancel)
+    if (update.callback_query) {
+      const cq = update.callback_query;
+      const chatId = cq.message?.chat.id;
+      const parsedData = cq.data ? CALLBACK_DATA_REGEX.exec(cq.data) : null;
+
+      if (chatId === undefined || !parsedData) {
+        const badPayload = {
+          method: "answerCallbackQuery",
+          callback_query_id: cq.id,
+          text: "Noto'g'ri tugma ma'lumoti",
+        };
+        await finalizeWebhookLog(logId, { response: badPayload });
+        return Response.json(badPayload);
+      }
+
+      const action = parsedData[1].toLowerCase() as "call" | "confirm" | "cancel";
+      const orderId = parsedData[2].toLowerCase();
+
+      const { data: ws, error: wsErr } = await db
+        .from("workspaces")
+        .select("id, telegram_chat_id")
+        .eq("telegram_chat_id", chatId)
+        .maybeSingle();
+
+      if (wsErr) throw new Error(wsErr.message);
+
+      if (!ws) {
+        const noWsPayload = {
+          method: "answerCallbackQuery",
+          callback_query_id: cq.id,
+          text: "Bu guruh hech bir do'konga ulanmagan",
+        };
+        await finalizeWebhookLog(logId, { response: noWsPayload });
+        return Response.json(noWsPayload);
+      }
+
+      workspaceIdForLog = String(ws.id);
+
+      const { data: orderRow, error: orderErr } = await db
+        .from("orders")
+        .select("id, fulfillment_status")
+        .eq("id", orderId)
+        .eq("workspace_id", ws.id)
+        .maybeSingle();
+
+      if (orderErr) throw new Error(orderErr.message);
+
+      if (!orderRow) {
+        const notFoundPayload = {
+          method: "answerCallbackQuery",
+          callback_query_id: cq.id,
+          text: "Buyurtma topilmadi",
+        };
+        await finalizeWebhookLog(logId, {
+          workspace_id: workspaceIdForLog,
+          response: notFoundPayload,
+        });
+        return Response.json(notFoundPayload);
+      }
+
+      const currentStatus = orderRow.fulfillment_status as FulfillmentStatus;
+      if (action === "confirm" && currentStatus === "new") {
+        assertTransition("fulfillment_status", currentStatus, "confirmed");
+      } else if (
+        action === "cancel" &&
+        (currentStatus === "new" || currentStatus === "confirmed")
+      ) {
+        assertTransition("fulfillment_status", currentStatus, "cancelled");
+      }
+
+      const actor = formatTelegramActor(cq.from);
+      const { data: actionRows, error: actionErr } = await db.rpc(
+        "apply_telegram_action",
+        {
+          p_workspace_id: ws.id,
+          p_order_id: orderId,
+          p_action: action,
+          p_actor: actor,
+          p_update_id: update.update_id,
+        },
+      );
+
+      if (actionErr) throw new Error(actionErr.message);
+      const resRow = Array.isArray(actionRows) ? actionRows[0] : actionRows;
+
+      if (resRow?.duplicate) {
+        const dupPayload = {
+          method: "answerCallbackQuery",
+          callback_query_id: cq.id,
+        };
+        await finalizeWebhookLog(logId, {
+          workspace_id: workspaceIdForLog,
+          response: { ...dupPayload, duplicate: true },
+        });
+        return Response.json(dupPayload);
+      }
+
+      if (resRow?.changed) {
+        scheduleAfter(() => runOrderOutboxFastPath(orderId));
+        const textByAction = {
+          call: "📞 Qo'ng'iroq qayd etildi",
+          confirm: "✅ Buyurtma tasdiqlandi",
+          cancel: "❌ Buyurtma bekor qilindi",
+        } as const;
+        const okPayload = {
+          method: "answerCallbackQuery",
+          callback_query_id: cq.id,
+          text: textByAction[action],
+        };
+        await finalizeWebhookLog(logId, {
+          workspace_id: workspaceIdForLog,
+          response: okPayload,
+        });
+        return Response.json(okPayload);
+      }
+
+      const noopPayload = {
+        method: "answerCallbackQuery",
+        callback_query_id: cq.id,
+        text: "Buyurtma holati allaqachon o'zgartirilgan",
+      };
+      await finalizeWebhookLog(logId, {
+        workspace_id: workspaceIdForLog,
+        response: noopPayload,
+      });
+      return Response.json(noopPayload);
+    }
+
+    const ignoredPayload = { ok: true };
+    await finalizeWebhookLog(logId, { response: ignoredPayload });
+    return Response.json(ignoredPayload);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Webhook xatosi";
+    await finalizeWebhookLog(logId, {
+      workspace_id: workspaceIdForLog,
+      error: message,
+    });
+    return Response.json({ ok: false, error: message }, { status: 500 });
+  }
+}

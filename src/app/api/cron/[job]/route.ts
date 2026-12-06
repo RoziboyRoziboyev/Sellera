@@ -1,0 +1,71 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { adminDb } from "@/lib/db/admin";
+import { AppError, jsonError, jsonOk } from "@/lib/errors";
+import { runOutboxWorker } from "@/lib/outbox/worker";
+
+export const maxDuration = 60;
+
+function verifyCronSecret(request: Request): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+
+  const auth = request.headers.get("authorization");
+  if (!auth || !auth.startsWith("Bearer ")) {
+    return false;
+  }
+  const provided = auth.slice("Bearer ".length);
+  if (!provided) return false;
+
+  const a = createHash("sha256").update(provided).digest();
+  const b = createHash("sha256").update(secret).digest();
+  return timingSafeEqual(a, b) && provided.length === secret.length;
+}
+
+/**
+ * POST /api/cron/[job]
+ * Authorization: Bearer <CRON_SECRET>
+ * Mavjud vazifalar: outbox, rate-limits-cleanup, telegram-updates-cleanup
+ */
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ job: string }> },
+): Promise<Response> {
+  try {
+    if (!verifyCronSecret(request)) {
+      throw new AppError("UNAUTHORIZED", "Cron avtorizatsiyasi noto'g'ri");
+    }
+
+    const { job } = await context.params;
+
+    if (job === "outbox") {
+      const stats = await runOutboxWorker({ maxDurationMs: 50_000 });
+      return jsonOk({ job, ...stats });
+    }
+
+    if (job === "rate-limits-cleanup") {
+      const db = adminDb();
+      const { data, error } = await db.rpc("rate_limits_cleanup");
+      if (error) {
+        throw new AppError("INTERNAL", "Rate limit tozalash xatosi", error.message);
+      }
+      return jsonOk({ job, deleted: Number(data ?? 0) });
+    }
+
+    if (job === "telegram-updates-cleanup") {
+      const db = adminDb();
+      const { data, error } = await db.rpc("telegram_updates_cleanup");
+      if (error) {
+        throw new AppError(
+          "INTERNAL",
+          "Telegram updates tozalash xatosi",
+          error.message,
+        );
+      }
+      return jsonOk({ job, deleted: Number(data ?? 0) });
+    }
+
+    throw new AppError("NOT_FOUND", `Noma'lum cron vazifasi: ${job}`);
+  } catch (err) {
+    return jsonError(err);
+  }
+}

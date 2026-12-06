@@ -1,0 +1,381 @@
+import { after } from "next/server";
+import { adminDb } from "@/lib/db/admin";
+import {
+  isE2EFixturesEnabled,
+  processE2EFixtureTelegramFastPath,
+} from "@/lib/funnel/fixtures";
+import type { TelegramClient } from "@/lib/integrations/telegram";
+import type {
+  FulfillmentStatus,
+  OrderStage,
+  PaymentStatus,
+} from "@/lib/orders/transitions";
+import {
+  handleTelegramOutbox,
+  SUPPORTED_OUTBOX_TOPICS,
+  type OutboxHandlerResult,
+  type OutboxRow,
+  type TelegramHandlerStore,
+  type TelegramOrderBundle,
+} from "@/lib/outbox/handlers/telegram";
+
+export interface OutboxWorkerStore extends TelegramHandlerStore {
+  claim(
+    topics: string[],
+    limit: number,
+    lockSec: number,
+    ids?: number[] | null,
+  ): Promise<OutboxRow[]>;
+  complete(id: number, note?: string | null): Promise<void>;
+  fail(
+    id: number,
+    error: string,
+    opts?: {
+      retryAfterSec?: number;
+      countAttempt?: boolean;
+      forceDead?: boolean;
+    },
+  ): Promise<{ status: string } | null>;
+  findPendingIdsForOrder(orderId: string, topics: string[]): Promise<number[]>;
+}
+
+export interface OutboxRunStats {
+  claimed: number;
+  done: number;
+  retried: number;
+  dead: number;
+  elapsedMs: number;
+}
+
+export function createSupabaseOutboxStore(): OutboxWorkerStore {
+  const db = adminDb();
+
+  return {
+    async claim(topics, limit, lockSec, ids = null) {
+      const { data, error } = await db.rpc("outbox_claim", {
+        p_topics: topics,
+        p_limit: limit,
+        p_lock_sec: lockSec,
+        p_ids: ids && ids.length > 0 ? ids : null,
+      });
+      if (error) {
+        throw new Error(`outbox_claim xatosi: ${error.message}`);
+      }
+      return (data ?? []) as OutboxRow[];
+    },
+
+    async complete(id, note = null) {
+      const { error } = await db.rpc("outbox_complete", {
+        p_id: id,
+        p_note: note,
+      });
+      if (error) {
+        throw new Error(`outbox_complete xatosi: ${error.message}`);
+      }
+    },
+
+    async fail(id, errText, opts) {
+      const { data, error } = await db.rpc("outbox_fail", {
+        p_id: id,
+        p_error: errText,
+        p_retry_after_sec: opts?.retryAfterSec ?? null,
+        p_count_attempt: opts?.countAttempt ?? true,
+        p_force_dead: opts?.forceDead ?? false,
+      });
+      if (error) {
+        throw new Error(`outbox_fail xatosi: ${error.message}`);
+      }
+      const row = Array.isArray(data) ? data[0] : data;
+      return row ? { status: String(row.status) } : null;
+    },
+
+    async findPendingIdsForOrder(orderId, topics) {
+      const { data, error } = await db
+        .from("outbox")
+        .select("id")
+        .eq("order_id", orderId)
+        .in("topic", topics)
+        .eq("status", "pending")
+        .lte("next_attempt_at", new Date().toISOString())
+        .order("id", { ascending: true })
+        .limit(10);
+      if (error) {
+        throw new Error(`findPendingIdsForOrder xatosi: ${error.message}`);
+      }
+      return (data ?? []).map((row) => Number(row.id));
+    },
+
+    async getOrderBundle(
+      workspaceId: string,
+      orderId: string,
+    ): Promise<TelegramOrderBundle | null> {
+      const { data: ws, error: wsErr } = await db
+        .from("workspaces")
+        .select("id, telegram_chat_id")
+        .eq("id", workspaceId)
+        .maybeSingle();
+      if (wsErr) throw new Error(`workspaces select xatosi: ${wsErr.message}`);
+      if (!ws) return null;
+
+      const { data: order, error: orderErr } = await db
+        .from("orders")
+        .select(
+          "id, workspace_id, product_id, offer_id, number, stage, payment_status, fulfillment_status, payment_method, total_tiyin, paid_tiyin, prepay_tiyin, discount_tiyin, customer_name, customer_phone, region, district, address, customer_comment, utm_source, utm_medium, utm_campaign, utm_content, utm_term, telegram_message_id, created_at",
+        )
+        .eq("id", orderId)
+        .eq("workspace_id", workspaceId)
+        .maybeSingle();
+      if (orderErr) throw new Error(`orders select xatosi: ${orderErr.message}`);
+      if (!order) return null;
+
+      const { data: product } = await db
+        .from("products")
+        .select("name")
+        .eq("id", order.product_id)
+        .eq("workspace_id", workspaceId)
+        .maybeSingle();
+
+      let offerTitle: string | null = null;
+      if (order.offer_id) {
+        const { data: offer } = await db
+          .from("funnel_offers")
+          .select("title")
+          .eq("id", order.offer_id)
+          .eq("workspace_id", workspaceId)
+          .maybeSingle();
+        offerTitle = offer?.title ?? null;
+      }
+
+      const { data: events } = await db
+        .from("order_events")
+        .select("type, to_value, actor, created_at")
+        .eq("order_id", orderId)
+        .eq("workspace_id", workspaceId)
+        .in("type", ["telegram_call", "fulfillment"])
+        .order("id", { ascending: true });
+
+      const { data: sendRow } = await db
+        .from("outbox")
+        .select("status")
+        .eq("workspace_id", workspaceId)
+        .eq("dedupe_key", `tg:new:${orderId}`)
+        .maybeSingle();
+
+      return {
+        workspace: {
+          id: String(ws.id),
+          telegramChatId:
+            ws.telegram_chat_id != null ? Number(ws.telegram_chat_id) : null,
+        },
+        order: {
+          id: String(order.id),
+          workspaceId: String(order.workspace_id),
+          number: Number(order.number),
+          stage: order.stage as OrderStage,
+          paymentStatus: order.payment_status as PaymentStatus,
+          fulfillmentStatus: order.fulfillment_status as FulfillmentStatus,
+          paymentMethod: order.payment_method ? String(order.payment_method) : null,
+          totalTiyin: order.total_tiyin as string | number,
+          paidTiyin: order.paid_tiyin as string | number,
+          prepayTiyin: order.prepay_tiyin as string | number,
+          discountTiyin: order.discount_tiyin as string | number,
+          customerName: String(order.customer_name),
+          customerPhone: String(order.customer_phone),
+          region: order.region ? String(order.region) : null,
+          district: order.district ? String(order.district) : null,
+          address: order.address ? String(order.address) : null,
+          customerComment: order.customer_comment
+            ? String(order.customer_comment)
+            : null,
+          utmSource: order.utm_source ? String(order.utm_source) : null,
+          utmMedium: order.utm_medium ? String(order.utm_medium) : null,
+          utmCampaign: order.utm_campaign ? String(order.utm_campaign) : null,
+          utmContent: order.utm_content ? String(order.utm_content) : null,
+          utmTerm: order.utm_term ? String(order.utm_term) : null,
+          telegramMessageId:
+            order.telegram_message_id != null
+              ? Number(order.telegram_message_id)
+              : null,
+          createdAt: String(order.created_at),
+        },
+        productTitle: product?.name ? String(product.name) : "Mahsulot",
+        offerTitle,
+        auditEvents: (events ?? []).map((evt) => ({
+          type: String(evt.type),
+          toValue: evt.to_value != null ? String(evt.to_value) : null,
+          actor: String(evt.actor),
+          createdAt: String(evt.created_at),
+        })),
+        sendOutboxStatus: sendRow?.status ? String(sendRow.status) : null,
+      };
+    },
+
+    async setTelegramMessageId(workspaceId, orderId, messageId) {
+      const { error } = await db.rpc("set_telegram_message_id", {
+        p_workspace_id: workspaceId,
+        p_order_id: orderId,
+        p_message_id: messageId,
+      });
+      if (error) {
+        throw new Error(`set_telegram_message_id xatosi: ${error.message}`);
+      }
+    },
+  };
+}
+
+async function processSingleRow(
+  row: OutboxRow,
+  store: OutboxWorkerStore,
+  telegram?: TelegramClient,
+  now?: () => number,
+): Promise<"done" | "retried" | "dead"> {
+  let res: OutboxHandlerResult;
+  if (
+    row.topic === "telegram.send" ||
+    row.topic === "telegram.edit" ||
+    row.topic === "telegram.reply"
+  ) {
+    res = await handleTelegramOutbox(row, { store, telegram, now });
+  } else {
+    res = {
+      outcome: "retry",
+      error: `Handler mavjud emas: ${row.topic}`,
+      countAttempt: false,
+    };
+  }
+
+  if (res.outcome === "done") {
+    await store.complete(row.id, res.note ?? null);
+    return "done";
+  }
+
+  const failRes = await store.fail(row.id, res.error, {
+    retryAfterSec: res.retryAfterSec,
+    countAttempt: res.countAttempt,
+    forceDead: res.forceDead,
+  });
+  return failRes?.status === "dead" ? "dead" : "retried";
+}
+
+export async function runOutboxWorker(options?: {
+  maxDurationMs?: number;
+  batchSize?: number;
+  lockSec?: number;
+  store?: OutboxWorkerStore;
+  telegram?: TelegramClient;
+  now?: () => number;
+}): Promise<OutboxRunStats> {
+  const maxDurationMs = options?.maxDurationMs ?? 50_000;
+  const batchSize = options?.batchSize ?? 20;
+  const lockSec = options?.lockSec ?? 60;
+  const now = options?.now ?? Date.now;
+  const store = options?.store ?? createSupabaseOutboxStore();
+
+  const startedAt = now();
+  let claimed = 0;
+  let done = 0;
+  let retried = 0;
+  let dead = 0;
+
+  while (now() - startedAt < maxDurationMs) {
+    const rows = await store.claim(
+      [...SUPPORTED_OUTBOX_TOPICS],
+      batchSize,
+      lockSec,
+      null,
+    );
+    if (rows.length === 0) {
+      break;
+    }
+    claimed += rows.length;
+
+    for (const row of rows) {
+      if (now() - startedAt >= maxDurationMs) {
+        break;
+      }
+      const outcome = await processSingleRow(row, store, options?.telegram, now);
+      if (outcome === "done") done += 1;
+      else if (outcome === "dead") dead += 1;
+      else retried += 1;
+    }
+  }
+
+  return {
+    claimed,
+    done,
+    retried,
+    dead,
+    elapsedMs: Math.max(0, now() - startedAt),
+  };
+}
+
+export async function runOrderOutboxFastPath(
+  orderId: string,
+  options?: {
+    store?: OutboxWorkerStore;
+    telegram?: TelegramClient;
+    now?: () => number;
+  },
+): Promise<OutboxRunStats> {
+  if (isE2EFixturesEnabled() && processE2EFixtureTelegramFastPath(orderId)) {
+    return { claimed: 1, done: 1, retried: 0, dead: 0, elapsedMs: 0 };
+  }
+
+  const now = options?.now ?? Date.now;
+  const startedAt = now();
+  const store = options?.store ?? createSupabaseOutboxStore();
+  const topics = [...SUPPORTED_OUTBOX_TOPICS];
+  const ids = await store.findPendingIdsForOrder(orderId, topics);
+
+  if (ids.length === 0) {
+    return { claimed: 0, done: 0, retried: 0, dead: 0, elapsedMs: 0 };
+  }
+
+  const rows = await store.claim(topics, ids.length, 60, ids);
+  let done = 0;
+  let retried = 0;
+  let dead = 0;
+
+  for (const row of rows) {
+    const outcome = await processSingleRow(row, store, options?.telegram, now);
+    if (outcome === "done") done += 1;
+    else if (outcome === "dead") dead += 1;
+    else retried += 1;
+  }
+
+  return {
+    claimed: rows.length,
+    done,
+    retried,
+    dead,
+    elapsedMs: Math.max(0, now() - startedAt),
+  };
+}
+
+/**
+ * Next.js after() orqali javobdan keyin fon ishini ishga tushiradi.
+ * Route handler'lar Vitest da request scope tashqarisida chaqirilganda
+ * testlarni yiqitmaslik uchun faqat shu xatoni yumshoq o'tkazib yuboradi.
+ */
+export function scheduleAfter(task: () => Promise<unknown> | void): void {
+  const safeTask = async () => {
+    try {
+      await task();
+    } catch (err) {
+      console.error(
+        "after() fon vazifasi xatosi:",
+        err instanceof Error ? err.message : "Noma'lum xato",
+      );
+    }
+  };
+
+  try {
+    after(safeTask);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.includes("outside a request scope")) {
+      return;
+    }
+    throw err;
+  }
+}

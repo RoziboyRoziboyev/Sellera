@@ -61,19 +61,33 @@ const db = createClient(url, key, { auth: { persistSession: false } });
 
 async function main() {
   // 1. Workspace
-  const { data: existingWs } = await db.from("workspaces").select("id").eq("slug", shopSlug).maybeSingle();
+  const { data: existingWs } = await db
+    .from("workspaces")
+    .select("id, telegram_chat_id, telegram_connect_code")
+    .eq("slug", shopSlug)
+    .maybeSingle();
   const wsPayload = {
     name: shopName,
     slug: shopSlug,
     meta_pixel_id: values.pixel ?? null,
+    ...(!existingWs || (!existingWs.telegram_chat_id && !existingWs.telegram_connect_code)
+      ? { telegram_connect_code: randomBytes(9).toString("base64url") }
+      : {}),
   };
   const ws = existingWs
-    ? (await db.from("workspaces").update(wsPayload).eq("id", existingWs.id).select("id, telegram_connect_code").single()).data
+    ? (
+        await db
+          .from("workspaces")
+          .update(wsPayload)
+          .eq("id", existingWs.id)
+          .select("id, telegram_chat_id, telegram_connect_code")
+          .single()
+      ).data
     : (
         await db
           .from("workspaces")
-          .insert({ ...wsPayload, telegram_connect_code: randomBytes(9).toString("base64url") })
-          .select("id, telegram_connect_code")
+          .insert(wsPayload)
+          .select("id, telegram_chat_id, telegram_connect_code")
           .single()
       ).data;
   if (!ws) throw new Error("Workspace yaratilmadi");
@@ -146,8 +160,14 @@ async function main() {
   console.log("✅ Tayyor");
   console.log(`   Voronka:   ${site}/shop/${funnelSlug}`);
   console.log(`   Workspace: ${ws.id}`);
-  if (bot && ws.telegram_connect_code) {
-    console.log(`   Telegram guruhni ulash: https://t.me/${bot}?startgroup=${ws.telegram_connect_code}`);
+  if (ws.telegram_chat_id) {
+    console.log(`   Telegram guruh ulangan (chat_id: ${ws.telegram_chat_id})`);
+  } else if (ws.telegram_connect_code) {
+    const connectLink = bot
+      ? `https://t.me/${bot}?startgroup=${ws.telegram_connect_code}`
+      : `https://t.me/<TELEGRAM_BOT_USERNAME>?startgroup=${ws.telegram_connect_code}`;
+    console.log(`   Telegram ulash kodi: ${ws.telegram_connect_code}`);
+    console.log(`   Telegram guruhni ulash: ${connectLink}`);
   }
 }
 

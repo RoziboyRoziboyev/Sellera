@@ -1,0 +1,126 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/db/admin", () => ({
+  adminDb: vi.fn(),
+}));
+
+import { POST as cronPost } from "@/app/api/cron/[job]/route";
+import { SUPPORTED_OUTBOX_TOPICS, type OutboxRow } from "@/lib/outbox/handlers/telegram";
+import { runOutboxWorker, type OutboxWorkerStore } from "@/lib/outbox/worker";
+
+describe("runOutboxWorker & /api/cron/[job]", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("claims only supported Telegram topics and completes batch cleanly", async () => {
+    const claimedBatches: OutboxRow[][] = [
+      [
+        {
+          id: 10,
+          workspace_id: "22222222-2222-4222-8222-222222222222",
+          topic: "telegram.send",
+          order_id: "11111111-1111-4111-8111-111111111111",
+          payload: { order_id: "11111111-1111-4111-8111-111111111111" },
+          dedupe_key: "tg:new:11111111-1111-4111-8111-111111111111",
+          status: "processing",
+          attempts: 0,
+          next_attempt_at: "2026-12-06T09:35:00.000Z",
+          locked_until: null,
+          last_error: null,
+          created_at: "2026-12-06T09:35:00.000Z",
+        },
+      ],
+      [],
+    ];
+
+    const claim = vi.fn().mockImplementation(async () => claimedBatches.shift() ?? []);
+    const complete = vi.fn().mockResolvedValue(undefined);
+    const fail = vi.fn().mockResolvedValue({ status: "pending" });
+
+    const store: OutboxWorkerStore = {
+      claim,
+      complete,
+      fail,
+      findPendingIdsForOrder: vi.fn().mockResolvedValue([]),
+      getOrderBundle: vi.fn().mockResolvedValue({
+        workspace: { id: "22222222-2222-4222-8222-222222222222", telegramChatId: -100123 },
+        order: {
+          id: "11111111-1111-4111-8111-111111111111",
+          workspaceId: "22222222-2222-4222-8222-222222222222",
+          number: 1042,
+          stage: "lead_captured",
+          paymentStatus: "unpaid",
+          fulfillmentStatus: "new",
+          paymentMethod: null,
+          totalTiyin: "19900000",
+          paidTiyin: "0",
+          prepayTiyin: "0",
+          discountTiyin: "0",
+          customerName: "Alisher",
+          customerPhone: "998901234567",
+          region: null,
+          district: null,
+          address: null,
+          customerComment: null,
+          utmSource: null,
+          utmMedium: null,
+          utmCampaign: null,
+          utmContent: null,
+          utmTerm: null,
+          telegramMessageId: null,
+          createdAt: "2026-12-06T09:35:00.000Z",
+        },
+        productTitle: "Ultra Watch 9",
+        offerTitle: null,
+        auditEvents: [],
+        sendOutboxStatus: "processing",
+      }),
+      setTelegramMessageId: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const telegram = {
+      sendMessage: vi.fn().mockResolvedValue({ messageId: 888 }),
+      editMessageText: vi.fn(),
+      answerCallbackQuery: vi.fn(),
+    };
+
+    const stats = await runOutboxWorker({ store, telegram });
+
+    expect(claim).toHaveBeenCalledWith(
+      [...SUPPORTED_OUTBOX_TOPICS],
+      20,
+      60,
+      null,
+    );
+    expect(SUPPORTED_OUTBOX_TOPICS).not.toContain("capi.send");
+    expect(SUPPORTED_OUTBOX_TOPICS).not.toContain("crm.upsert");
+    expect(complete).toHaveBeenCalledWith(10, null);
+    expect(stats.claimed).toBe(1);
+    expect(stats.done).toBe(1);
+    expect(stats.retried).toBe(0);
+    expect(stats.dead).toBe(0);
+  });
+
+  it("enforces CRON_SECRET and 404 on unknown cron jobs", async () => {
+    vi.stubEnv("CRON_SECRET", "cron-secret-value-123456");
+
+    const unauthRes = await cronPost(
+      new Request("http://localhost/api/cron/outbox", {
+        method: "POST",
+        headers: { authorization: "Bearer wrong-secret" },
+      }),
+      { params: Promise.resolve({ job: "outbox" }) },
+    );
+    expect(unauthRes.status).toBe(401);
+
+    const notFoundRes = await cronPost(
+      new Request("http://localhost/api/cron/unknown-job", {
+        method: "POST",
+        headers: { authorization: "Bearer cron-secret-value-123456" },
+      }),
+      { params: Promise.resolve({ job: "unknown-job" }) },
+    );
+    expect(notFoundRes.status).toBe(404);
+  });
+});
