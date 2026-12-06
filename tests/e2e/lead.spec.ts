@@ -1,20 +1,24 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("M2 — Lead creation (/shop/[slug] -> checkout)", () => {
-  test("submits lead form and navigates to checkout placeholder", async ({
-    page,
-  }) => {
+  test("submits lead form and navigates to checkout", async ({ page }) => {
     await page.goto("/shop/test?utm_source=fb&utm_campaign=Watch_Dec");
+    await expect(page.locator("#order-form")).toHaveAttribute(
+      "data-hydrated",
+      "true",
+    );
 
     await page.getByLabel("Ismingiz").fill("Alisher Karimov");
-    await page.getByLabel("Telefon raqamingiz").fill("901234567");
+    const phoneInput = page.getByLabel("Telefon raqamingiz");
+    await phoneInput.fill("901234567");
+    await expect(phoneInput).toHaveValue("+998 90 123 45 67");
 
     const orderResponsePromise = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/orders") && res.request().method() === "POST",
     );
 
-    await page.getByRole("button", { name: "Buyurtma berish" }).click();
+    await page.locator('#order-form button[type="submit"]').click();
 
     const orderRes = await orderResponsePromise;
     expect(orderRes.status()).toBe(201);
@@ -30,11 +34,15 @@ test.describe("M2 — Lead creation (/shop/[slug] -> checkout)", () => {
     await expect(
       page.getByRole("heading", { name: "To'lov usulini tanlang" }),
     ).toBeVisible();
-    await expect(page.getByText("Tez orada")).toBeVisible();
+    await expect(page.getByText("Yetkazganda to'lash")).toBeVisible();
   });
 
   test("rapid 5x submit sends only 1 order request", async ({ page }) => {
     await page.goto("/shop/test");
+    await expect(page.locator("#order-form")).toHaveAttribute(
+      "data-hydrated",
+      "true",
+    );
 
     let orderPostCount = 0;
     page.on("request", (req) => {
@@ -44,7 +52,9 @@ test.describe("M2 — Lead creation (/shop/[slug] -> checkout)", () => {
     });
 
     await page.getByLabel("Ismingiz").fill("Dilshod");
-    await page.getByLabel("Telefon raqamingiz").fill("912345678");
+    const phoneInput = page.getByLabel("Telefon raqamingiz");
+    await phoneInput.fill("912345678");
+    await expect(phoneInput).toHaveValue("+998 91 234 56 78");
 
     const submitButton = page.locator('#order-form button[type="submit"]');
     await submitButton.evaluate((btn) => {

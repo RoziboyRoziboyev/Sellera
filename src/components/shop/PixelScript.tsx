@@ -7,6 +7,7 @@ interface PixelScriptProps {
   productId: string;
   productName: string;
   priceSom: number;
+  trackViewContent?: boolean;
 }
 
 /**
@@ -30,6 +31,7 @@ export function PixelScript({
   productId,
   productName,
   priceSom,
+  trackViewContent = true,
 }: PixelScriptProps) {
   if (!pixelId) {
     return null;
@@ -48,6 +50,10 @@ export function PixelScript({
     currency: "UZS",
   });
 
+  const viewContentLine = trackViewContent
+    ? `fbq('track', 'ViewContent', ${viewContentPayload});`
+    : "";
+
   const inlineScript = `
     !function(f,b,e,v,n,t,s)
     {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -59,7 +65,7 @@ export function PixelScript({
     'https://connect.facebook.net/en_US/fbevents.js');
     fbq('init', '${safePixelId}');
     fbq('track', 'PageView');
-    fbq('track', 'ViewContent', ${viewContentPayload});
+    ${viewContentLine}
   `;
 
   return (

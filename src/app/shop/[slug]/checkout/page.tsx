@@ -1,55 +1,100 @@
 import { Suspense } from "react";
-import Link from "next/link";
-import { CheckCircle2 } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
+import { CheckoutClient } from "@/components/shop/CheckoutClient";
+import { PixelScript } from "@/components/shop/PixelScript";
 import { t } from "@/lib/i18n";
+import { toSoumNumber } from "@/lib/money";
+import { getOrderByToken } from "@/lib/orders/by-token";
+import { computeCheckoutOptions } from "@/lib/orders/pricing";
+
+export const metadata: Metadata = {
+  title: `${t("checkout.title")} — ${t("common.appName")}`,
+  robots: { index: false, follow: false },
+};
 
 interface CheckoutPageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ t?: string }>;
 }
 
-async function CheckoutPlaceholderContent({ params }: CheckoutPageProps) {
-  const { slug } = await params;
+async function CheckoutServerContent({
+  params,
+  searchParams,
+}: CheckoutPageProps) {
+  await connection();
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const token = query.t;
+
+  let order;
+  try {
+    order = await getOrderByToken(token, slug);
+  } catch {
+    notFound();
+  }
+
+  if (order.stage === "placed") {
+    redirect(
+      `/shop/${encodeURIComponent(slug)}/result?t=${encodeURIComponent(order.publicToken)}`,
+    );
+  }
+
+  const options = computeCheckoutOptions({
+    offer: {
+      priceTiyin: order.offer.priceTiyin,
+      quantity: order.offer.quantity,
+    },
+    deliveryFeeTiyin: order.funnel.deliveryFeeTiyin,
+    paymentSettings: order.funnel.paymentSettings,
+  });
 
   return (
-    <div className="min-h-screen bg-slate-100 px-4 py-10">
-      <main className="mx-auto max-w-[430px]">
-        <Card className="rounded-2xl border-slate-200 bg-white p-6 text-center shadow-sm">
-          <CheckCircle2
-            className="mx-auto size-12 text-brand"
-            aria-hidden="true"
-          />
-          <span className="mt-4 inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
-            {t("checkout.comingSoon")}
-          </span>
-          <h1 className="mt-3 text-xl font-extrabold tracking-tight text-slate-950">
-            {t("checkout.title")}
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            {t("checkout.subtitle")}
-          </p>
-          <Link
-            href={`/shop/${encodeURIComponent(slug)}`}
-            className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-xl bg-brand px-5 text-sm font-bold text-white transition hover:bg-brand-strong"
-          >
-            {t("checkout.backToShop")}
-          </Link>
-        </Card>
-      </main>
-    </div>
+    <>
+      <PixelScript
+        pixelId={order.workspace.metaPixelId}
+        productId={order.product.id}
+        productName={order.product.name}
+        priceSom={toSoumNumber(order.offer.priceTiyin)}
+        trackViewContent={false}
+      />
+      <CheckoutClient
+        slug={order.funnel.slug}
+        token={order.publicToken}
+        orderNumber={order.number}
+        shopName={order.funnel.shopName}
+        productName={order.product.name}
+        offerTitle={order.offer.title}
+        quantity={order.offer.quantity}
+        subtotalTiyin={order.offer.priceTiyin.toString()}
+        deliveryFeeTiyin={order.funnel.deliveryFeeTiyin.toString()}
+        customerName={order.customerName}
+        initialRegion={order.region}
+        initialDistrict={order.district}
+        initialAddress={order.address}
+        options={options}
+      />
+    </>
   );
 }
 
-export default function CheckoutPlaceholderPage({ params }: CheckoutPageProps) {
+export default function CheckoutPage({
+  params,
+  searchParams,
+}: CheckoutPageProps) {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-slate-100 px-4 py-10">
-          <div className="mx-auto h-64 max-w-[430px] animate-pulse rounded-2xl bg-white" />
+        <div className="min-h-screen bg-slate-100">
+          <div className="mx-auto min-h-screen max-w-[430px] bg-white p-4">
+            <div className="h-8 w-2/3 animate-pulse rounded bg-slate-200" />
+            <div className="mt-4 h-36 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="mt-4 h-24 animate-pulse rounded-2xl bg-slate-100" />
+          </div>
         </div>
       }
     >
-      <CheckoutPlaceholderContent params={params} />
+      <CheckoutServerContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

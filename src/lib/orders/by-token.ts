@@ -1,0 +1,214 @@
+import { adminDb } from "@/lib/db/admin";
+import { AppError } from "@/lib/errors";
+import {
+  getE2EFixtureOrderByToken,
+  isE2EFixturesEnabled,
+} from "@/lib/funnel/fixtures";
+import { parseFunnelContent, type PaymentSettings } from "@/lib/funnel/schema";
+import { t } from "@/lib/i18n";
+import { parseDbTiyin, type Tiyin } from "@/lib/money";
+import { parsePaymentSettings, type PaymentMethod } from "@/lib/orders/pricing";
+import type {
+  FulfillmentStatus,
+  OrderStage,
+  PaymentStatus,
+} from "@/lib/orders/transitions";
+
+export interface OrderByTokenData {
+  id: string;
+  workspaceId: string;
+  number: number;
+  publicToken: string;
+  stage: OrderStage;
+  paymentStatus: PaymentStatus;
+  fulfillmentStatus: FulfillmentStatus;
+  paymentMethod: PaymentMethod | null;
+  quantity: number;
+  subtotalTiyin: Tiyin;
+  discountTiyin: Tiyin;
+  deliveryFeeTiyin: Tiyin;
+  totalTiyin: Tiyin;
+  prepayTiyin: Tiyin;
+  paidTiyin: Tiyin;
+  customerName: string;
+  customerPhone: string;
+  region: string | null;
+  district: string | null;
+  address: string | null;
+  workspace: {
+    id: string;
+    name: string;
+    metaPixelId: string | null;
+  };
+  funnel: {
+    id: string;
+    slug: string;
+    shopName: string;
+    privacyUrl: string;
+    deliveryFeeTiyin: Tiyin;
+    paymentSettings: PaymentSettings;
+  };
+  product: {
+    id: string;
+    name: string;
+  };
+  offer: {
+    id: string | null;
+    title: string;
+    quantity: number;
+    priceTiyin: Tiyin;
+  };
+  isFixture?: boolean;
+}
+
+/**
+ * public_token bo'yicha buyurtma + voronka + paket ma'lumotlarini oladi (server-side, adminDb).
+ * Har bir bog'liq jadval so'rovida workspace_id filtri majburiy.
+ * Topilmasa NOT_FOUND (404) qaytaradi — token bor-yo'qligini oshkor qilmaydi.
+ */
+export async function getOrderByToken(
+  rawToken: string | undefined | null,
+  expectedSlug?: string,
+): Promise<OrderByTokenData> {
+  const token = rawToken?.trim() ?? "";
+  if (token.length < 16 || token.length > 128) {
+    throw new AppError("NOT_FOUND", t("errors.notFound"));
+  }
+
+  if (isE2EFixturesEnabled()) {
+    const fixtureOrder = getE2EFixtureOrderByToken(token, expectedSlug);
+    if (fixtureOrder) {
+      return fixtureOrder;
+    }
+  }
+
+  const db = adminDb();
+  const { data: order, error: orderError } = await db
+    .from("orders")
+    .select(
+      "id, workspace_id, number, public_token, funnel_id, product_id, offer_id, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, customer_name, customer_phone, region, district, address",
+    )
+    .eq("public_token", token)
+    .maybeSingle();
+
+  if (orderError) {
+    throw new AppError("INTERNAL", t("errors.generic"), orderError.message);
+  }
+  if (!order) {
+    throw new AppError("NOT_FOUND", t("errors.notFound"));
+  }
+
+  const workspaceId = String(order.workspace_id);
+
+  const [workspaceRes, funnelRes, productRes, offerRes] = await Promise.all([
+    db
+      .from("workspaces")
+      .select("id, name, meta_pixel_id")
+      .eq("id", workspaceId)
+      .maybeSingle(),
+    db
+      .from("funnels")
+      .select("id, slug, content, delivery_fee_tiyin, payment_settings")
+      .eq("workspace_id", workspaceId)
+      .eq("id", order.funnel_id)
+      .maybeSingle(),
+    db
+      .from("products")
+      .select("id, name")
+      .eq("workspace_id", workspaceId)
+      .eq("id", order.product_id)
+      .maybeSingle(),
+    order.offer_id
+      ? db
+          .from("funnel_offers")
+          .select("id, title, quantity, price_tiyin")
+          .eq("workspace_id", workspaceId)
+          .eq("id", order.offer_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+
+  if (
+    workspaceRes.error ||
+    !workspaceRes.data ||
+    funnelRes.error ||
+    !funnelRes.data ||
+    productRes.error ||
+    !productRes.data ||
+    offerRes.error
+  ) {
+    throw new AppError("NOT_FOUND", t("errors.notFound"));
+  }
+
+  const funnel = funnelRes.data;
+  if (expectedSlug && String(funnel.slug) !== expectedSlug) {
+    throw new AppError("NOT_FOUND", t("errors.notFound"));
+  }
+
+  const workspace = workspaceRes.data;
+  const product = productRes.data;
+  const content = parseFunnelContent(
+    funnel.content,
+    String(product.name),
+    String(workspace.name),
+  );
+  const paymentSettings = parsePaymentSettings(funnel.payment_settings);
+
+  const offerRow = offerRes.data;
+  const offerQuantity = offerRow
+    ? Number(offerRow.quantity)
+    : Number(order.quantity ?? 1);
+  const offerPriceTiyin = offerRow
+    ? parseDbTiyin(offerRow.price_tiyin)
+    : parseDbTiyin(order.subtotal_tiyin);
+
+  return {
+    id: String(order.id),
+    workspaceId,
+    number: Number(order.number),
+    publicToken: String(order.public_token),
+    stage: order.stage as OrderStage,
+    paymentStatus: order.payment_status as PaymentStatus,
+    fulfillmentStatus: order.fulfillment_status as FulfillmentStatus,
+    paymentMethod: (order.payment_method as PaymentMethod | null) ?? null,
+    quantity: Number(order.quantity ?? offerQuantity),
+    subtotalTiyin: parseDbTiyin(order.subtotal_tiyin),
+    discountTiyin: parseDbTiyin(order.discount_tiyin),
+    deliveryFeeTiyin: parseDbTiyin(order.delivery_fee_tiyin),
+    totalTiyin: parseDbTiyin(order.total_tiyin),
+    prepayTiyin: parseDbTiyin(order.prepay_tiyin),
+    paidTiyin: parseDbTiyin(order.paid_tiyin),
+    customerName: String(order.customer_name),
+    customerPhone: String(order.customer_phone),
+    region: order.region ? String(order.region) : null,
+    district: order.district ? String(order.district) : null,
+    address: order.address ? String(order.address) : null,
+    workspace: {
+      id: String(workspace.id),
+      name: String(workspace.name),
+      metaPixelId: workspace.meta_pixel_id
+        ? String(workspace.meta_pixel_id)
+        : null,
+    },
+    funnel: {
+      id: String(funnel.id),
+      slug: String(funnel.slug),
+      shopName: content.shopName,
+      privacyUrl: content.privacyUrl || "/maxfiylik",
+      deliveryFeeTiyin: parseDbTiyin(funnel.delivery_fee_tiyin),
+      paymentSettings,
+    },
+    product: {
+      id: String(product.id),
+      name: String(product.name),
+    },
+    offer: {
+      id: offerRow ? String(offerRow.id) : null,
+      title: offerRow
+        ? String(offerRow.title)
+        : t("landing.quantityUnit", { count: offerQuantity }),
+      quantity: offerQuantity,
+      priceTiyin: offerPriceTiyin,
+    },
+  };
+}

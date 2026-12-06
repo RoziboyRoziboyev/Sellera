@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Lock, Phone as PhoneIcon, User } from "lucide-react";
@@ -34,6 +34,8 @@ function createIdempotencyKey(): string {
   return `idem_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+const emptySubscribe = () => () => {};
+
 type FbqWindow = Window & {
   fbq?: (
     cmd: string,
@@ -52,6 +54,11 @@ export function LeadForm({
   privacyUrl,
 }: LeadFormProps) {
   const router = useRouter();
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
   const [name, setName] = useState("");
   const [phoneValue, setPhoneValue] = useState("+998 ");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -112,6 +119,7 @@ export function LeadForm({
 
     submittingRef.current = true;
     setIsSubmitting(true);
+    let navigated = false;
 
     try {
       const stored = readStoredAttribution();
@@ -166,19 +174,27 @@ export function LeadForm({
       }
 
       const target = `/shop/${encodeURIComponent(slug)}/checkout?t=${encodeURIComponent(body.data.orderToken)}`;
+      navigated = true;
       router.push(target);
     } catch {
       setErrorMessage(t("landing.orderError"));
       setTurnstileToken(null);
       setTurnstileResetKey((k) => k + 1);
     } finally {
-      submittingRef.current = false;
-      setIsSubmitting(false);
+      // Muvaffaqiyatda navigatsiya tugaguncha tugma qulflangan holda qoladi.
+      if (!navigated) {
+        submittingRef.current = false;
+        setIsSubmitting(false);
+      }
     }
   };
 
   return (
-    <section id="order-form" aria-labelledby="order-form-heading">
+    <section
+      id="order-form"
+      data-hydrated={isHydrated ? "true" : "false"}
+      aria-labelledby="order-form-heading"
+    >
       <Card className="rounded-2xl border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 space-y-1">
           <h2
