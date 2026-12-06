@@ -56,12 +56,46 @@ export function hashPhone(phone: string | null | undefined): string | undefined 
   return digits ? hashSha256(digits) : undefined;
 }
 
+function normalizeNameToken(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\p{P}\p{S}\s]+/gu, "");
+}
+
+/**
+ * Meta Customer Information Parameters bo'yicha:
+ * birinchi so'z -> fn, qolgani (bo'lsa) -> ln; trim + lowercase + tinish belgilarsiz -> sha256.
+ */
+export function hashNameParts(name: string | null | undefined): {
+  fn?: string;
+  ln?: string;
+} {
+  if (!name) return {};
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return {};
+
+  const fnNorm = normalizeNameToken(parts[0]!);
+  const fn = fnNorm ? hashSha256(fnNorm) : undefined;
+
+  let ln: string | undefined;
+  if (parts.length > 1) {
+    const lnNorm = normalizeNameToken(parts.slice(1).join(""));
+    if (lnNorm) {
+      ln = hashSha256(lnNorm);
+    }
+  }
+
+  return {
+    ...(fn ? { fn } : {}),
+    ...(ln ? { ln } : {}),
+  };
+}
+
 export function hashFirstName(
   name: string | null | undefined,
 ): string | undefined {
-  if (!name) return undefined;
-  const cleaned = name.trim().toLowerCase();
-  return cleaned ? hashSha256(cleaned) : undefined;
+  return hashNameParts(name).fn;
 }
 
 /**
@@ -110,6 +144,7 @@ export function computeCapiValue(
 export interface MetaCapiUserData {
   ph?: string[];
   fn?: string[];
+  ln?: string[];
   external_id?: string[];
   country?: string[];
   client_ip_address?: string;

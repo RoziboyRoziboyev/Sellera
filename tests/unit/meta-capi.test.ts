@@ -5,7 +5,7 @@ import {
   DEFAULT_META_GRAPH_VERSION,
   formatFbc,
   getMetaGraphVersion,
-  hashFirstName,
+  hashNameParts,
   hashPhone,
   hashSha256,
 } from "@/lib/integrations/meta-capi";
@@ -115,9 +115,14 @@ describe("M7 — Meta CAPI hashing, fbc, currency & handler", () => {
     expect(getMetaGraphVersion()).toBe("v27.0");
   });
 
-  it("hashes user_data fields (ph, fn, external_id, country) and formats fbc with order created_at ms", () => {
+  it("hashes user_data fields (ph, fn, ln, external_id, country) and formats fbc with order created_at ms", () => {
     expect(hashPhone("+998 90 123 45 67")).toBe(sha256("998901234567"));
-    expect(hashFirstName("  ALISHER ")).toBe(sha256("alisher"));
+    expect(hashNameParts("Ali Valiyev")).toEqual({
+      fn: sha256("ali"),
+      ln: sha256("valiyev"),
+    });
+    expect(hashNameParts("Ali")).toEqual({ fn: sha256("ali") });
+    expect(hashNameParts("  ali  ")).toEqual({ fn: sha256("ali") });
     expect(hashSha256("uz")).toBe(sha256("uz"));
 
     const orderMs = Date.parse("2026-12-06T10:00:00.123Z");

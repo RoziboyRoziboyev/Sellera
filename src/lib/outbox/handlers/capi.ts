@@ -2,7 +2,7 @@ import { adminDb } from "@/lib/db/admin";
 import {
   computeCapiValue,
   formatFbc,
-  hashFirstName,
+  hashNameParts,
   hashPhone,
   hashSha256,
   MetaCapiApiError,
@@ -353,8 +353,9 @@ export async function handleCapiOutbox(
   };
   const phHash = hashPhone(bundle.order.customerPhone);
   if (phHash) userData.ph = [phHash];
-  const fnHash = hashFirstName(bundle.order.customerName);
+  const { fn: fnHash, ln: lnHash } = hashNameParts(bundle.order.customerName);
   if (fnHash) userData.fn = [fnHash];
+  if (lnHash) userData.ln = [lnHash];
   if (bundle.order.clientIp) userData.client_ip_address = bundle.order.clientIp;
   if (bundle.order.clientUserAgent) {
     userData.client_user_agent = bundle.order.clientUserAgent;
