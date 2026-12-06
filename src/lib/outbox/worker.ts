@@ -11,6 +11,11 @@ import type {
   PaymentStatus,
 } from "@/lib/orders/transitions";
 import {
+  createSupabaseCapiStore,
+  handleCapiOutbox,
+  type CapiHandlerStore,
+} from "@/lib/outbox/handlers/capi";
+import {
   handleTelegramOutbox,
   SUPPORTED_OUTBOX_TOPICS,
   type OutboxHandlerResult,
@@ -228,6 +233,7 @@ async function processSingleRow(
   store: OutboxWorkerStore,
   telegram?: TelegramClient,
   now?: () => number,
+  capiStore?: CapiHandlerStore,
 ): Promise<"done" | "retried" | "dead"> {
   let res: OutboxHandlerResult;
   if (
@@ -236,6 +242,11 @@ async function processSingleRow(
     row.topic === "telegram.reply"
   ) {
     res = await handleTelegramOutbox(row, { store, telegram, now });
+  } else if (row.topic === "capi.send") {
+    res = await handleCapiOutbox(row, {
+      store: capiStore ?? createSupabaseCapiStore(),
+      now,
+    });
   } else {
     res = {
       outcome: "retry",

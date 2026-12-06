@@ -11,6 +11,8 @@ import type { OrderStage, PaymentStatus } from "@/lib/orders/transitions";
 interface OrderResultClientProps {
   slug: string;
   token: string;
+  orderId: string;
+  productId: string;
   shopName: string;
   productName: string;
   offerTitle: string;
@@ -20,6 +22,9 @@ interface OrderResultClientProps {
   initialTotalTiyin: string;
   orderNumber: number;
   addressText: string | null;
+  purchaseCurrency: "UZS" | "USD";
+  purchaseValue: number;
+  canFirePurchase: boolean;
 }
 
 const POLL_INTERVAL_MS = 3000;
@@ -28,6 +33,8 @@ const POLL_MAX_MS = 60_000;
 export function OrderResultClient({
   slug,
   token,
+  orderId,
+  productId,
   shopName,
   productName,
   offerTitle,
@@ -37,6 +44,9 @@ export function OrderResultClient({
   initialTotalTiyin,
   orderNumber,
   addressText,
+  purchaseCurrency,
+  purchaseValue,
+  canFirePurchase,
 }: OrderResultClientProps) {
   const [stage, setStage] = useState<OrderStage>(initialStage);
   const [paymentStatus, setPaymentStatus] =
@@ -93,6 +103,65 @@ export function OrderResultClient({
 
     return () => window.clearInterval(intervalId);
   }, [isPendingStage, timedOut, token]);
+
+  useEffect(() => {
+    if (paymentStatus !== "paid" || !canFirePurchase) return;
+
+    const storageKey = `sellera_px_purchase:${orderId}`;
+    try {
+      if (window.sessionStorage.getItem(storageKey)) return;
+    } catch {
+      // sessionStorage bloklangan bo'lsa ham davom etamiz
+    }
+
+    const firePurchase = (): boolean => {
+      const fbqFn = (
+        window as unknown as { fbq?: (...args: unknown[]) => void }
+      ).fbq;
+      if (typeof fbqFn !== "function") return false;
+      fbqFn(
+        "track",
+        "Purchase",
+        {
+          value: purchaseValue,
+          currency: purchaseCurrency,
+          content_ids: [productId],
+          content_type: "product",
+        },
+        { eventID: `${orderId}:Purchase` },
+      );
+      try {
+        window.sessionStorage.setItem(storageKey, "1");
+      } catch {
+        // E'tiborsiz
+      }
+      return true;
+    };
+
+    if (firePurchase()) return;
+
+    const checkInterval = window.setInterval(() => {
+      if (firePurchase()) {
+        window.clearInterval(checkInterval);
+      }
+    }, 250);
+
+    const stopTimeout = window.setTimeout(() => {
+      window.clearInterval(checkInterval);
+    }, 5000);
+
+    return () => {
+      window.clearInterval(checkInterval);
+      window.clearTimeout(stopTimeout);
+    };
+  }, [
+    canFirePurchase,
+    orderId,
+    paymentStatus,
+    productId,
+    purchaseCurrency,
+    purchaseValue,
+  ]);
 
   const total = parseDbTiyin(totalTiyin);
   const paid = parseDbTiyin(paidTiyin);

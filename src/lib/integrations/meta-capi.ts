@@ -1,0 +1,225 @@
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { parseDbTiyin, toSoumNumber, type Tiyin } from "@/lib/money";
+import { normalize as normalizePhone } from "@/lib/phone";
+
+export const DEFAULT_META_GRAPH_VERSION = "v27.0";
+const META_CAPI_TIMEOUT_MS = 10_000;
+
+export const metaCapiConfigSchema = z.object({
+  currency: z.enum(["UZS", "USD"]).default("UZS"),
+  usd_rate_uzs: z.coerce.number().positive().optional(),
+});
+
+export type MetaCapiConfig = z.infer<typeof metaCapiConfigSchema>;
+
+export type MetaCapiErrorKind = "transient" | "client";
+
+export class MetaCapiApiError extends Error {
+  readonly kind: MetaCapiErrorKind;
+  readonly statusCode: number;
+  readonly errorCode?: number;
+  readonly fbtraceId?: string;
+
+  constructor(
+    kind: MetaCapiErrorKind,
+    statusCode: number,
+    message: string,
+    opts?: { errorCode?: number; fbtraceId?: string },
+  ) {
+    super(message);
+    this.name = "MetaCapiApiError";
+    this.kind = kind;
+    this.statusCode = statusCode;
+    this.errorCode = opts?.errorCode;
+    this.fbtraceId = opts?.fbtraceId;
+  }
+}
+
+export function getMetaGraphVersion(): string {
+  return process.env.META_GRAPH_VERSION?.trim() || DEFAULT_META_GRAPH_VERSION;
+}
+
+export function hashSha256(value: string): string {
+  return createHash("sha256")
+    .update(value.trim().toLowerCase(), "utf8")
+    .digest("hex");
+}
+
+export function hashPhone(phone: string | null | undefined): string | undefined {
+  if (!phone) return undefined;
+  const norm = normalizePhone(phone);
+  if (norm.ok) {
+    return hashSha256(norm.phone);
+  }
+  const digits = phone.replace(/\D/g, "");
+  return digits ? hashSha256(digits) : undefined;
+}
+
+export function hashFirstName(
+  name: string | null | undefined,
+): string | undefined {
+  if (!name) return undefined;
+  const cleaned = name.trim().toLowerCase();
+  return cleaned ? hashSha256(cleaned) : undefined;
+}
+
+/**
+ * docs/MVP.md 9-bo'lim va M7 4-band:
+ * orders.fbc bo'lsa — o'zi; aks holda fbclid bo'lsa — fb.1.<order_created_at_ms>.<fbclid>.
+ */
+export function formatFbc(
+  fbc: string | null | undefined,
+  fbclid: string | null | undefined,
+  orderCreatedAtMs: number,
+): string | undefined {
+  const cleanFbc = fbc?.trim();
+  if (cleanFbc) return cleanFbc;
+
+  const cleanFbclid = fbclid?.trim();
+  if (!cleanFbclid) return undefined;
+  if (cleanFbclid.startsWith("fb.1.")) return cleanFbclid;
+
+  const ms = Number.isFinite(orderCreatedAtMs) ? Math.floor(orderCreatedAtMs) : 0;
+  return `fb.1.${ms}.${cleanFbclid}`;
+}
+
+export function parseMetaCapiConfig(raw: unknown): MetaCapiConfig {
+  const parsed = metaCapiConfigSchema.safeParse(raw ?? {});
+  return parsed.success ? parsed.data : { currency: "UZS" };
+}
+
+export function computeCapiValue(
+  amountTiyin: Tiyin | string | number,
+  config: MetaCapiConfig,
+):
+  | { ok: true; currency: "UZS" | "USD"; value: number }
+  | { ok: false; reason: string } {
+  const soum = toSoumNumber(parseDbTiyin(amountTiyin));
+  if (config.currency === "UZS") {
+    return { ok: true, currency: "UZS", value: soum };
+  }
+  const rate = config.usd_rate_uzs;
+  if (typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0) {
+    return { ok: false, reason: "USD kursi (usd_rate_uzs) sozlanmagan" };
+  }
+  const usd = Math.round((soum / rate) * 100) / 100;
+  return { ok: true, currency: "USD", value: usd };
+}
+
+export interface MetaCapiUserData {
+  ph?: string[];
+  fn?: string[];
+  external_id?: string[];
+  country?: string[];
+  client_ip_address?: string;
+  client_user_agent?: string;
+  fbc?: string;
+  fbp?: string;
+}
+
+export interface MetaCapiCustomData {
+  currency: "UZS" | "USD";
+  value: number;
+  content_ids: string[];
+  content_type: "product";
+  order_id: string;
+}
+
+export interface MetaCapiEventPayload {
+  event_name: "Lead" | "InitiateCheckout" | "Prepaid" | "Purchase";
+  event_time: number;
+  event_id: string;
+  action_source: "website";
+  event_source_url?: string;
+  user_data: MetaCapiUserData;
+  custom_data: MetaCapiCustomData;
+}
+
+export interface SendMetaCapiParams {
+  pixelId: string;
+  accessToken: string;
+  event: MetaCapiEventPayload;
+  graphVersion?: string;
+  testEventCode?: string;
+  fetchImpl?: typeof fetch;
+}
+
+export interface SendMetaCapiResult {
+  eventsReceived: number;
+  fbtraceId: string | null;
+}
+
+export async function sendMetaCapiEvent(
+  params: SendMetaCapiParams,
+): Promise<SendMetaCapiResult> {
+  const fetchImpl = params.fetchImpl ?? fetch;
+  const version = params.graphVersion?.trim() || getMetaGraphVersion();
+  const url = `https://graph.facebook.com/${encodeURIComponent(version)}/${encodeURIComponent(params.pixelId)}/events`;
+
+  const body: Record<string, unknown> = {
+    data: [params.event],
+    access_token: params.accessToken,
+  };
+  const testCode = params.testEventCode?.trim();
+  if (testCode) {
+    body.test_event_code = testCode;
+  }
+
+  let response: Response;
+  try {
+    response = await fetchImpl(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(META_CAPI_TIMEOUT_MS),
+    });
+  } catch (err) {
+    const isTimeout =
+      err instanceof Error &&
+      (err.name === "TimeoutError" || err.name === "AbortError");
+    throw new MetaCapiApiError(
+      "transient",
+      isTimeout ? 504 : 502,
+      isTimeout ? "Meta CAPI timeout (10 s)" : "Meta CAPI tarmoq xatosi",
+    );
+  }
+
+  const json = (await response.json().catch(() => null)) as {
+    events_received?: number;
+    fbtrace_id?: string;
+    error?: {
+      message?: string;
+      code?: number;
+      fbtrace_id?: string;
+    };
+  } | null;
+
+  if (!response.ok) {
+    const code = json?.error?.code;
+    const fbtraceId = json?.error?.fbtrace_id;
+    const safeDesc =
+      code === 190
+        ? "Meta CAPI token yaroqsiz (code 190)"
+        : (json?.error?.message ?? `Meta Graph HTTP ${response.status}`).replaceAll(
+            params.accessToken,
+            "[REDACTED]",
+          );
+
+    if (response.status >= 500) {
+      throw new MetaCapiApiError("transient", response.status, safeDesc, {
+        errorCode: code,
+        fbtraceId,
+      });
+    }
+    throw new MetaCapiApiError("client", response.status, safeDesc, {
+      errorCode: code,
+      fbtraceId,
+    });
+  }
+
+  return {
+    eventsReceived: Number(json?.events_received ?? 1),
+    fbtraceId: json?.fbtrace_id ?? null,
+  };
+}

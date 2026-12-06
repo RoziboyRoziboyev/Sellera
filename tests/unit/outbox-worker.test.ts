@@ -93,7 +93,7 @@ describe("runOutboxWorker & /api/cron/[job]", () => {
       60,
       null,
     );
-    expect(SUPPORTED_OUTBOX_TOPICS).not.toContain("capi.send");
+    expect(SUPPORTED_OUTBOX_TOPICS).toContain("capi.send");
     expect(SUPPORTED_OUTBOX_TOPICS).not.toContain("crm.upsert");
     expect(complete).toHaveBeenCalledWith(10, null);
     expect(stats.claimed).toBe(1);
