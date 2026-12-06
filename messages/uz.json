@@ -17,7 +17,8 @@
     "notFound": "Sahifa topilmadi",
     "turnstile": "Xavfsizlik tekshiruvidan o'tib bo'lmadi. Sahifani yangilab qayta urinib ko'ring.",
     "invalidOffer": "Tanlangan paket topilmadi yoki yaroqsiz",
-    "paymentMethodDisabled": "Bu to'lov usuli hozircha faol emas"
+    "paymentMethodDisabled": "Bu to'lov usuli hozircha faol emas",
+    "providerError": "To'lov tizimiga ulanishda xatolik yuz berdi. Qayta urinib ko'ring."
   },
   "home": {
     "title": "Sellera — reklamadan to'lovgacha",
@@ -92,7 +93,8 @@
     "districtRequired": "Iltimos, tumanni tanlang",
     "addressTooShort": "Iltimos, ko'cha va uy manzilini kiriting",
     "submitCod": "Buyurtmani tasdiqlash",
-    "submitting": "Tasdiqlanmoqda...",
+    "submitPay": "To'lovga o'tish",
+    "submitting": "Yuborilmoqda...",
     "submitError": "Buyurtmani tasdiqlashda xatolik yuz berdi. Qayta urinib ko'ring.",
     "noMethods": "Hozircha faol to'lov usullari mavjud emas",
     "backToShop": "Do'konga qaytish"
@@ -103,7 +105,7 @@
     "codPlacedSubtitle": "Buyurtmangiz qabul qilindi. Tez orada operatorimiz bog'lanib yetkazishni tasdiqlaydi.",
     "paidSubtitle": "To'lovingiz muvaffaqiyatli qabul qilindi.",
     "partialPaidSubtitle": "Oldindan to'lov qabul qilindi. Qolgan summa yetkazib berishda to'lanadi.",
-    "waitingTitle": "To'lov kutilmoqda...",
+    "waitingTitle": "To'lov tekshirilmoqda",
     "waitingSubtitle": "Buyurtma #{number} holati tekshirilmoqda. Iltimos, kuting.",
     "retryTitle": "Buyurtma yakunlanmadi",
     "retrySubtitle": "Buyurtma #{number} uchun rasmiylashtirish yakunlanmadi. Qayta urinib ko'rishingiz mumkin.",

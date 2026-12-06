@@ -177,10 +177,11 @@ function toOptionSummary(
   method: PaymentMethod,
   result: PricingResult,
   settings: PaymentSettings,
+  enabled = true,
 ): CheckoutOptionSummary {
   return {
     method,
-    enabled: true,
+    enabled,
     dueNowTiyin: result.dueNow.toString(),
     totalTiyin: result.total.toString(),
     discountTiyin: result.discount.toString(),
@@ -202,8 +203,10 @@ export function computeCheckoutOptions(input: {
   offer: PricingOfferInput;
   deliveryFeeTiyin: Tiyin;
   paymentSettings: unknown;
+  atmosConnected?: boolean;
 }): CheckoutOptionsResult {
   const settings = parsePaymentSettings(input.paymentSettings);
+  const atmosEnabled = input.atmosConnected ?? true;
   const hasAtmos = settings.methods.includes("atmos");
   const hasCod = settings.methods.includes("cod");
 
@@ -217,6 +220,7 @@ export function computeCheckoutOptions(input: {
           method: "atmos_full",
         }),
         settings,
+        atmosEnabled,
       )
     : null;
 
@@ -231,6 +235,7 @@ export function computeCheckoutOptions(input: {
             method: "atmos_prepay",
           }),
           settings,
+          atmosEnabled,
         )
       : null;
 

@@ -2,8 +2,10 @@ import { z, ZodError } from "zod";
 import { adminDb } from "@/lib/db/admin";
 import { AppError, jsonError, jsonOk } from "@/lib/errors";
 import {
+  isE2EFixtureAtmosConnected,
   isE2EFixturesEnabled,
   placeE2EFixtureCodOrder,
+  startE2EFixtureAtmosPayment,
 } from "@/lib/funnel/fixtures";
 import { t } from "@/lib/i18n";
 import { getOrderByToken } from "@/lib/orders/by-token";
@@ -11,6 +13,11 @@ import { parseOrderRequestJson } from "@/lib/orders/create";
 import { calculateOrderPricing } from "@/lib/orders/pricing";
 import { assertTransition, InvalidTransitionError } from "@/lib/orders/transitions";
 import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
+import {
+  buildAtmosOfdItems,
+  createAtmosProvider,
+  loadAtmosProviderContext,
+} from "@/lib/payments/atmos";
 
 const addressSchema = z.object({
   region: z.string().trim().min(2, "Viloyatni tanlang").max(120),
@@ -63,9 +70,147 @@ export async function POST(
       method: parsed.method,
     });
 
-    // 2. Atmos usullari M5 da ulanadi
+    // 2. Atmos to'lov usullari (atmos_full | atmos_prepay)
     if (parsed.method === "atmos_full" || parsed.method === "atmos_prepay") {
-      throw new AppError("PAYMENT_METHOD_DISABLED", t("checkout.comingSoon"));
+      const addr = parsed.address;
+      if (parsed.method === "atmos_prepay" && !addr) {
+        throw new AppError("VALIDATION", t("checkout.addressRequired"));
+      }
+
+      if (order.stage === "abandoned") {
+        assertTransition("stage", "abandoned", "checkout_opened");
+        assertTransition("stage", "checkout_opened", "payment_started");
+      } else if (order.stage !== "payment_started") {
+        assertTransition("stage", order.stage, "payment_started");
+      }
+
+      const kind = parsed.method === "atmos_full" ? "full" : "prepay";
+      const comment = addr?.comment?.trim() ? addr.comment.trim() : null;
+      const siteBase = (
+        process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin
+      ).replace(/\/+$/, "");
+      const returnUrl = `${siteBase}/shop/${encodeURIComponent(order.funnel.slug)}/result?t=${encodeURIComponent(order.publicToken)}`;
+
+      if (order.isFixture && isE2EFixturesEnabled()) {
+        if (!isE2EFixtureAtmosConnected(order.funnel.slug)) {
+          throw new AppError("PAYMENT_METHOD_DISABLED", t("checkout.comingSoon"));
+        }
+        const payment = startE2EFixtureAtmosPayment(order.publicToken, {
+          kind,
+          amountTiyin: pricing.dueNow,
+          discountTiyin: pricing.discount,
+          deliveryFeeTiyin: pricing.delivery,
+          totalTiyin: pricing.total,
+          prepayTiyin: pricing.prepay,
+          region: addr?.region ?? null,
+          district: addr?.district ?? null,
+          address: addr?.address ?? null,
+          comment,
+          returnUrl,
+        });
+        scheduleAfter(() => runOrderOutboxFastPath(order.id));
+        return jsonOk({ redirectUrl: payment.redirectUrl });
+      }
+
+      const ctx = await loadAtmosProviderContext(order.workspaceId);
+      if (!ctx) {
+        throw new AppError("PAYMENT_METHOD_DISABLED", t("checkout.comingSoon"));
+      }
+
+      const ofdItems = buildAtmosOfdItems({
+        method: parsed.method,
+        productName: order.product.name,
+        productMxikCode: order.product.mxikCode ?? null,
+        deliveryMxikCode: ctx.deliveryMxik ?? null,
+        pricing,
+        testMode: ctx.testMode,
+      });
+
+      const db = adminDb();
+      const { data: startRows, error: startErr } = await db.rpc(
+        "start_payment",
+        {
+          p_workspace_id: order.workspaceId,
+          p_order_id: order.id,
+          p_kind: kind,
+          p_amount_tiyin: pricing.dueNow.toString(),
+          p_discount_tiyin: pricing.discount.toString(),
+          p_delivery_fee_tiyin: pricing.delivery.toString(),
+          p_total_tiyin: pricing.total.toString(),
+          p_prepay_tiyin: pricing.prepay.toString(),
+          p_region: addr?.region ?? null,
+          p_district: addr?.district ?? null,
+          p_address: addr?.address ?? null,
+          p_comment: comment,
+        },
+      );
+
+      if (startErr) {
+        if (startErr.message.includes("ORDER_NOT_FOUND")) {
+          throw new AppError("NOT_FOUND", t("errors.notFound"));
+        }
+        if (startErr.message.includes("INVALID_TRANSITION")) {
+          throw new InvalidTransitionError("stage", order.stage, "payment_started");
+        }
+        throw new AppError("INTERNAL", t("errors.generic"), startErr.message);
+      }
+
+      const started = (Array.isArray(startRows) ? startRows[0] : startRows) as {
+        payment_id?: string;
+        account_no?: number | string;
+        existing_pending?: boolean;
+        redirect_url?: string | null;
+      } | null;
+
+      if (!started?.payment_id || started.account_no == null) {
+        throw new AppError("INTERNAL", t("errors.generic"));
+      }
+
+      if (started.existing_pending && started.redirect_url) {
+        return jsonOk({ redirectUrl: started.redirect_url });
+      }
+
+      const provider = createAtmosProvider();
+      let created;
+      try {
+        created = await provider.createPayment(ctx, {
+          paymentId: started.payment_id,
+          accountNo: started.account_no,
+          amountTiyin: pricing.dueNow,
+          locale: order.funnel.locale ?? "uz",
+          returnUrl,
+          ofdItems,
+        });
+      } catch (err) {
+        const reason =
+          err instanceof Error ? err.message : "Atmos createPayment xatosi";
+        await db.rpc("mark_payment_failed", {
+          p_workspace_id: order.workspaceId,
+          p_payment_id: started.payment_id,
+          p_reason: reason,
+          p_next_state: "failed",
+        });
+        throw new AppError(
+          "PROVIDER_ERROR",
+          t("errors.providerError"),
+          reason,
+        );
+      }
+
+      const { error: attachErr } = await db.rpc("attach_payment_txn", {
+        p_workspace_id: order.workspaceId,
+        p_payment_id: started.payment_id,
+        p_provider_txn_id: created.providerTxnId,
+        p_payload: created.rawPayload ?? {},
+        p_redirect_url: created.redirectUrl,
+      });
+
+      if (attachErr) {
+        throw new AppError("INTERNAL", t("errors.generic"), attachErr.message);
+      }
+
+      scheduleAfter(() => runOrderOutboxFastPath(order.id));
+      return jsonOk({ redirectUrl: created.redirectUrl });
     }
 
     // 3. COD uchun manzil majburiy

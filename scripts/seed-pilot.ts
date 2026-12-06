@@ -155,11 +155,54 @@ async function main() {
   const { error: offersError } = await db.from("funnel_offers").insert(offers);
   if (offersError) throw offersError;
 
+  // 5. Ixtiyoriy Atmos integratsiyasi (.env.local dagi kalitlar Vault'ga yoziladi)
+  const atmosStoreIdRaw = process.env.ATMOS_STORE_ID?.trim();
+  const atmosKey = process.env.ATMOS_CONSUMER_KEY?.trim();
+  const atmosSecret = process.env.ATMOS_CONSUMER_SECRET?.trim();
+  const atmosApiKey = process.env.ATMOS_API_KEY?.trim();
+  let atmosConfigured = false;
+  if (atmosStoreIdRaw && atmosKey && atmosSecret && atmosApiKey) {
+    const storeId = Number(atmosStoreIdRaw);
+    if (!Number.isInteger(storeId) || storeId <= 0) {
+      throw new Error("ATMOS_STORE_ID musbat butun son bo'lishi kerak");
+    }
+    const testMode = process.env.ATMOS_TEST_MODE !== "false";
+    const { data: secretId, error: vaultErr } = await db.rpc(
+      "app_create_secret",
+      {
+        p_secret: JSON.stringify({
+          consumer_key: atmosKey,
+          consumer_secret: atmosSecret,
+          api_key: atmosApiKey,
+        }),
+        p_name: `atmos:${ws.id}`,
+      },
+    );
+    if (vaultErr || !secretId) {
+      throw new Error(`Atmos Vault xatosi: ${vaultErr?.message ?? "bo'sh"}`);
+    }
+    const { error: intErr } = await db.from("integrations").upsert(
+      {
+        workspace_id: ws.id,
+        provider: "atmos",
+        status: "connected",
+        config: { store_id: storeId, test_mode: testMode },
+        secret_id: secretId,
+      },
+      { onConflict: "workspace_id,provider" },
+    );
+    if (intErr) throw intErr;
+    atmosConfigured = true;
+  }
+
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const bot = process.env.TELEGRAM_BOT_USERNAME;
   console.log("✅ Tayyor");
   console.log(`   Voronka:   ${site}/shop/${funnelSlug}`);
   console.log(`   Workspace: ${ws.id}`);
+  if (atmosConfigured) {
+    console.log("   Atmos integratsiyasi: ulandi (sirlar Vault'da)");
+  }
   if (ws.telegram_chat_id) {
     console.log(`   Telegram guruh ulangan (chat_id: ${ws.telegram_chat_id})`);
   } else if (ws.telegram_connect_code) {
