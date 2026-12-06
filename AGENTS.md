@@ -26,6 +26,13 @@ Next.js 16 (App Router, TypeScript strict) · Tailwind v4 · shadcn/ui · Supaba
 10. **Testlar**: pul hisobi, holat o'tishlari, webhook imzosi — unit test majburiy. Har modulda kamida bitta Playwright e2e.
 11. **Migratsiya**: `supabase/migrations/` da, bitta modul = ko'pi bilan bitta yangi migratsiya.
 12. **Commit**: har modul alohida branch (`mvp/m2-lead` va h.k.) va alohida PR. PR tavsifida qabul mezonlari jadvali (✅/❌).
+13. **Tashqi kod va kutubxonalar**: yangi npm paket qo'shish yoki GitHub'dan kod ko'chirishdan oldin litsenziyani tekshir.
+    - Ruxsat: MIT, Apache-2.0, BSD-2/3-Clause, ISC (va shunga o'xshash ruxsat beruvchi litsenziyalar). Ko'chirilgan kod faylining boshida manba havolasi va litsenziya nomi izohda qoldiriladi.
+    - TAQIQLANGAN: GPL, AGPL, SSPL, BUSL va litsenziyasi ko'rsatilmagan repo/paketlar. LGPL va MPL — to'g'ridan-to'g'ri qo'shilmaydi va kodi ko'chirilmaydi; faqat asosiy stack'ning o'zgartirilmagan ichki bog'liqligi sifatida ruxsat (hozir: Next.js orqali `sharp`/libvips — LGPL; dev'da `lightningcss`, `axe-core` — MPL). Shubha bo'lsa — TO'XTA va so'ra.
+    - Tekshirish: `npx license-checker --production --summary` yoki `package-lock.json` dagi `license` maydoni.
+    - Har yangi paket PR tavsifida asoslanadi: nima uchun kerak, litsenziyasi, oxirgi yangilanish sanasi, haftalik yuklab olinishi. Kichik vazifa uchun (bir necha qator kod) paket qo'shma — o'zing yoz.
+    - To'lov, pul va imzo bilan bog'liq tashqi kod (Payme/Click/Atmos kutubxonalari va h.k.) o'zimizning unit testlarimizsiz va inson dasturchi tekshiruvisiz qabul qilinmaydi.
+    - Begona kod baribir yuqoridagi 1–8-qoidalarga moslashtiriladi (pul `money.ts`, holat `transitions.ts`, tashqi HTTP outbox'da).
 
 ## Papka tuzilmasi
 ```
