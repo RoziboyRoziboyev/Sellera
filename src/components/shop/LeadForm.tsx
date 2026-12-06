@@ -1,0 +1,239 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Lock, Phone as PhoneIcon, User } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { LandingOffer } from "@/lib/funnel/queries";
+import { t } from "@/lib/i18n";
+import { format as formatMoney, parseDbTiyin } from "@/lib/money";
+import { formatInput, normalize as normalizePhone } from "@/lib/phone";
+import { readStoredAttribution } from "@/lib/tracking/attribution";
+
+interface LeadFormProps {
+  funnelId: string;
+  slug: string;
+  selectedOffer: LandingOffer | null;
+  fallbackPriceTiyin: string;
+  ctaText: string;
+  privacyUrl: string;
+}
+
+function createIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `idem_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function LeadForm({
+  funnelId,
+  slug,
+  selectedOffer,
+  fallbackPriceTiyin,
+  ctaText,
+  privacyUrl,
+}: LeadFormProps) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [phoneValue, setPhoneValue] = useState("+998 ");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [idempotencyKey] = useState<string>(createIdempotencyKey);
+
+  const displayPrice = formatMoney(
+    parseDbTiyin(selectedOffer?.priceTiyin ?? fallbackPriceTiyin),
+  );
+
+  const handlePhoneChange = (raw: string) => {
+    setPhoneValue(formatInput(raw));
+    if (errorMessage) setErrorMessage(null);
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setErrorMessage(null);
+
+    const trimmedName = name.trim();
+    if (trimmedName.length < 2) {
+      setErrorMessage(t("landing.nameError"));
+      return;
+    }
+
+    const phoneResult = normalizePhone(phoneValue);
+    if (!phoneResult.ok) {
+      const errorKey =
+        phoneResult.error === "empty"
+          ? "errors.phone.empty"
+          : phoneResult.error === "prefix"
+            ? "errors.phone.prefix"
+            : "errors.phone.format";
+      setErrorMessage(t(errorKey));
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const stored = readStoredAttribution();
+      const response = await fetch("/api/v1/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          funnelId,
+          idempotencyKey,
+          offerId: selectedOffer?.id,
+          name: trimmedName,
+          phone: phoneResult.phone,
+          utm: stored?.utm ?? {},
+          fb: stored?.fb ?? {},
+          landingUrl:
+            stored?.landingUrl ??
+            (typeof window !== "undefined" ? window.location.href : undefined),
+        }),
+      });
+
+      const body = (await response.json().catch(() => null)) as
+        | {
+            ok: true;
+            data: { orderToken: string; orderNumber: number; eventId: string };
+          }
+        | { ok: false; error?: { message?: string } }
+        | null;
+
+      if (!response.ok || !body || !body.ok) {
+        setErrorMessage(
+          body && !body.ok && body.error?.message
+            ? body.error.message
+            : t("landing.orderError"),
+        );
+        return;
+      }
+
+      const target = `/shop/${encodeURIComponent(slug)}/checkout?t=${encodeURIComponent(body.data.orderToken)}`;
+      router.push(target);
+    } catch {
+      setErrorMessage(t("landing.orderError"));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <section id="order-form" aria-labelledby="order-form-heading">
+      <Card className="rounded-2xl border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-4 space-y-1">
+          <h2
+            id="order-form-heading"
+            className="text-lg font-extrabold tracking-tight text-slate-950"
+          >
+            {t("landing.orderFormTitle")}
+          </h2>
+          <p className="text-xs text-slate-600">
+            {t("landing.orderFormSubtitle")}
+          </p>
+        </div>
+
+        <div className="mb-4 flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm">
+          <span className="font-medium text-slate-700">
+            {selectedOffer?.title ?? t("landing.quantityUnit", { count: 1 })}
+          </span>
+          <span className="font-extrabold text-slate-950 tabular-nums">
+            {displayPrice}
+          </span>
+        </div>
+
+        <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="customer-name"
+              className="text-xs font-semibold text-slate-700"
+            >
+              {t("landing.nameLabel")}
+            </Label>
+            <div className="relative">
+              <User
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <Input
+                id="customer-name"
+                name="name"
+                type="text"
+                autoComplete="name"
+                required
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (errorMessage) setErrorMessage(null);
+                }}
+                placeholder={t("landing.namePlaceholder")}
+                className="h-12 rounded-xl pl-9 text-base"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="customer-phone"
+              className="text-xs font-semibold text-slate-700"
+            >
+              {t("landing.phoneLabel")}
+            </Label>
+            <div className="relative">
+              <PhoneIcon
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <Input
+                id="customer-phone"
+                name="phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                required
+                value={phoneValue}
+                onChange={(e) => handlePhoneChange(e.target.value)}
+                placeholder={t("landing.phonePlaceholder")}
+                className="h-12 rounded-xl pl-9 text-base tabular-nums"
+              />
+            </div>
+          </div>
+
+          {errorMessage && (
+            <p
+              role="alert"
+              className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+            >
+              {errorMessage}
+            </p>
+          )}
+
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="h-13 w-full rounded-xl bg-brand text-base font-bold text-white shadow-sm hover:bg-brand-strong"
+          >
+            {isSubmitting ? t("landing.submitting") : ctaText}
+          </Button>
+
+          <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-500">
+            <Lock className="size-3 shrink-0 text-slate-400" aria-hidden="true" />
+            <span>
+              {t("landing.formConsent")}{" "}
+              <Link
+                href={privacyUrl}
+                className="underline underline-offset-2 hover:text-slate-700"
+              >
+                {t("common.privacy")}
+              </Link>
+            </span>
+          </p>
+        </form>
+      </Card>
+    </section>
+  );
+}

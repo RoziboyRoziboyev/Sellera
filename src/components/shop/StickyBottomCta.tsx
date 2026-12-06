@@ -1,0 +1,68 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { format as formatMoney, parseDbTiyin } from "@/lib/money";
+
+interface StickyBottomCtaProps {
+  offerTitle: string;
+  priceTiyin: string;
+  ctaText: string;
+}
+
+export function StickyBottomCta({
+  offerTitle,
+  priceTiyin,
+  ctaText,
+}: StickyBottomCtaProps) {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const formEl = document.getElementById("order-form");
+    if (!formEl || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setVisible(!entry.isIntersecting);
+        }
+      },
+      { threshold: 0.2 },
+    );
+
+    observer.observe(formEl);
+    return () => observer.disconnect();
+  }, []);
+
+  if (!visible) {
+    return null;
+  }
+
+  const scrollToForm = () => {
+    const formEl = document.getElementById("order-form");
+    formEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur">
+      <div className="mx-auto flex max-w-[430px] items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-xs text-slate-500">{offerTitle}</p>
+          <p className="text-base font-extrabold text-slate-950 tabular-nums">
+            {formatMoney(parseDbTiyin(priceTiyin))}
+          </p>
+        </div>
+        <Button
+          type="button"
+          onClick={scrollToForm}
+          className="h-11 shrink-0 rounded-xl bg-brand px-5 text-sm font-bold text-white hover:bg-brand-strong"
+        >
+          {ctaText}
+        </Button>
+      </div>
+    </div>
+  );
+}

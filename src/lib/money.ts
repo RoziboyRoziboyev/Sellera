@@ -75,3 +75,15 @@ export function parseDbTiyin(value: string | number | bigint | null | undefined)
   if (!/^-?\d+$/.test(value)) throw new RangeError(`Tiyin butun son emas: "${value}"`);
   return BigInt(value);
 }
+
+/** Eski narxga nisbatan chegirma foizi (butun son). */
+export function discountPercent(
+  priceTiyin: Tiyin,
+  oldPriceTiyin: Tiyin | null | undefined,
+): number | null {
+  if (oldPriceTiyin === null || oldPriceTiyin === undefined) return null;
+  if (oldPriceTiyin <= 0n || priceTiyin <= 0n || oldPriceTiyin <= priceTiyin) return null;
+  const diff = oldPriceTiyin - priceTiyin;
+  const pct = Number((diff * 100n + oldPriceTiyin / 2n) / oldPriceTiyin);
+  return pct > 0 ? pct : null;
+}

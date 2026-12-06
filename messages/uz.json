@@ -2,7 +2,9 @@
   "common": {
     "appName": "Sellera",
     "currency": "so'm",
-    "builtWith": "Sellera bilan yaratilgan"
+    "builtWith": "Sellera bilan yaratilgan",
+    "privacy": "Maxfiylik siyosati",
+    "notFoundDescription": "Ushbu mahsulot sahifasi mavjud emas yoki vaqtincha to'xtatilgan."
   },
   "errors": {
     "phone": {
@@ -17,5 +19,40 @@
   "home": {
     "title": "Sellera — reklamadan to'lovgacha",
     "subtitle": "Meta reklamasidan kelgan xaridorni to'lovga undaydigan 2 bosqichli voronka. Tez orada."
+  },
+  "landing": {
+    "trustedBadge": "Ko'rib to'lash",
+    "discountBadge": "-{percent}%",
+    "countdownLabel": "Aksiya tugashiga qoldi:",
+    "days": "kun",
+    "hours": "soat",
+    "minutes": "daq",
+    "seconds": "son",
+    "stockLeft": "Omborda atigi {count} dona qoldi",
+    "packagesTitle": "Paketni tanlang",
+    "quantityUnit": "{count} dona",
+    "perUnit": "dona: {price}",
+    "orderFormTitle": "Tezkor buyurtma",
+    "orderFormSubtitle": "Ism va raqamingizni qoldiring — 3 daqiqada bog'lanamiz",
+    "nameLabel": "Ismingiz",
+    "namePlaceholder": "Masalan: Alisher",
+    "phoneLabel": "Telefon raqamingiz",
+    "phonePlaceholder": "+998 90 123 45 67",
+    "defaultCta": "Buyurtma berish",
+    "submitting": "Yuborilmoqda...",
+    "formConsent": "Buyurtma berish orqali maxfiylik shartlariga rozilik bildirasiz.",
+    "nameError": "Iltimos, ismingizni kiriting (kamida 2 ta harf)",
+    "orderError": "Buyurtma yuborishda xatolik yuz berdi. Qayta urinib ko'ring.",
+    "benefitsTitle": "Nega aynan biz?",
+    "reviewsTitle": "Xaridorlar fikri",
+    "faqTitle": "Ko'p beriladigan savollar",
+    "deliveryTitle": "Yetkazib berish",
+    "deliveryFree": "Bepul yetkazib berish",
+    "deliveryFee": "Yetkazib berish: {price}",
+    "verifiedBuyer": "Tasdiqlangan xaridor",
+    "videoLabel": "Video sharh",
+    "photoCounter": "{current} / {total}",
+    "previousImage": "Oldingi rasm",
+    "nextImage": "Keyingi rasm"
   }
 }
