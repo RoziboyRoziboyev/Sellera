@@ -32,6 +32,7 @@ let orderRow: {
   total_tiyin: "17910000",
   paid_tiyin: "0",
 };
+let rpcError: { message: string } | null = null;
 let rpcResult: Record<string, unknown> = {
   result: "paid",
   message: "muvaffaqiyatli",
@@ -113,7 +114,7 @@ vi.mock("@/lib/db/admin", () => ({
     },
     rpc: async (fn: string, params: Record<string, unknown>) => {
       rpcCalls.push({ fn, params });
-      return { data: [rpcResult], error: null };
+      return { data: rpcError ? null : [rpcResult], error: rpcError };
     },
   }),
 }));
@@ -151,6 +152,7 @@ describe("POST /api/webhooks/atmos/[workspaceId]", () => {
       total_tiyin: "17910000",
       paid_tiyin: "0",
     };
+    rpcError = null;
     rpcResult = {
       result: "paid",
       message: "muvaffaqiyatli",
@@ -253,6 +255,7 @@ describe("POST /api/webhooks/atmos/[workspaceId]", () => {
 
   it("handles duplicate callback (already_paid) and wrong amount / cancelled payment", async () => {
     paymentRow = { id: "pay-uuid-1", order_id: "ord-uuid-1", state: "paid" };
+    rpcError = null;
     rpcResult = {
       result: "already_paid",
       message: "muvaffaqiyatli",
@@ -278,6 +281,7 @@ describe("POST /api/webhooks/atmos/[workspaceId]", () => {
     expect(await dupRes.json()).toEqual({ status: 1, message: "muvaffaqiyatli" });
 
     paymentRow = { id: "pay-uuid-1", order_id: "ord-uuid-1", state: "cancelled" };
+    rpcError = null;
     rpcResult = {
       result: "rejected",
       message: "To'lov bekor qilingan yoki yaroqsiz",
@@ -331,5 +335,32 @@ describe("POST /api/webhooks/atmos/[workspaceId]", () => {
 
     expect(await res.json()).toEqual({ status: 1, message: "muvaffaqiyatli" });
     expect(rpcCalls).toHaveLength(1);
+  });
+
+  it("returns HTTP 500 + status 0 on RPC internal error and keeps webhook_logs", async () => {
+    rpcError = { message: "deadlock detected" };
+    const sign = makeSign(10370, 555001, 1, 17910000);
+    const res = await atmosWebhookPost(
+      new Request(`http://localhost/api/webhooks/atmos/${WS_ID}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          store_id: 10370,
+          transaction_id: 555001,
+          amount: 17910000,
+          invoice: 1,
+          sign,
+        }),
+      }),
+      { params: Promise.resolve({ workspaceId: WS_ID }) },
+    );
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ status: 0, message: "Ichki xatolik" });
+    expect(insertedLogs).toHaveLength(1);
+    expect(updatedLogs[0]?.patch).toMatchObject({
+      signature_ok: true,
+      error: "deadlock detected",
+    });
   });
 });

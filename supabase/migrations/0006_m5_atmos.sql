@@ -84,6 +84,18 @@ begin
     return;
   end if;
 
+  if exists (
+    select 1
+    from public.payments p
+    where p.order_id = p_order_id
+      and p.workspace_id = p_workspace_id
+      and p.provider = 'atmos'
+      and p.state = 'created'
+      and p.created_at > now() - interval '30 seconds'
+  ) then
+    raise exception 'PAYMENT_IN_PROGRESS' using errcode = '55P03';
+  end if;
+
   v_method := case when p_kind = 'full' then 'atmos_full' else 'atmos_prepay' end;
 
   update public.orders
@@ -139,9 +151,32 @@ security definer
 set search_path = public
 as $$
 declare
+  v_order_id uuid;
   v_pay public.payments%rowtype;
   v_order public.orders%rowtype;
 begin
+  -- Qulflash tartibi (deadlock oldini olish): avval order_id qulfsiz, keyin orders -> payments.
+  select p.order_id
+  into v_order_id
+  from public.payments p
+  where p.id = p_payment_id
+    and p.workspace_id = p_workspace_id;
+
+  if not found then
+    raise exception 'PAYMENT_NOT_FOUND' using errcode = 'P0002';
+  end if;
+
+  select *
+  into v_order
+  from public.orders o
+  where o.id = v_order_id
+    and o.workspace_id = p_workspace_id
+  for update;
+
+  if not found then
+    return;
+  end if;
+
   select *
   into v_pay
   from public.payments p
@@ -149,12 +184,8 @@ begin
     and p.workspace_id = p_workspace_id
   for update;
 
-  if not found then
-    raise exception 'PAYMENT_NOT_FOUND' using errcode = 'P0002';
-  end if;
-
   -- Faqat 'created' holatdagi to'lovga ishlaydi; takroriy chaqiruvda o'zgarishsiz qaytadi.
-  if v_pay.state <> 'created' then
+  if not found or v_pay.state <> 'created' then
     return;
   end if;
 
@@ -166,17 +197,6 @@ begin
     updated_at = now()
   where id = p_payment_id
     and workspace_id = p_workspace_id;
-
-  select *
-  into v_order
-  from public.orders o
-  where o.id = v_pay.order_id
-    and o.workspace_id = p_workspace_id
-  for update;
-
-  if not found then
-    return;
-  end if;
 
   if v_order.stage = 'abandoned' then
     insert into public.order_events (
@@ -292,6 +312,7 @@ security definer
 set search_path = public
 as $$
 declare
+  v_order_id uuid;
   v_pay public.payments%rowtype;
   v_order public.orders%rowtype;
   v_new_paid bigint;
@@ -301,6 +322,30 @@ declare
   v_was_abandoned boolean := false;
   v_from_cod boolean := false;
 begin
+  -- Qulflash tartibi (deadlock oldini olish): avval order_id qulfsiz, keyin orders -> payments.
+  select p.order_id
+  into v_order_id
+  from public.payments p
+  where p.id = p_payment_id
+    and p.workspace_id = p_workspace_id;
+
+  if not found then
+    return query select 'rejected'::text, 'To''lov topilmadi'::text, null::uuid, false;
+    return;
+  end if;
+
+  select *
+  into v_order
+  from public.orders o
+  where o.id = v_order_id
+    and o.workspace_id = p_workspace_id
+  for update;
+
+  if not found then
+    return query select 'rejected'::text, 'Buyurtma topilmadi'::text, v_order_id, false;
+    return;
+  end if;
+
   select *
   into v_pay
   from public.payments p
@@ -309,7 +354,7 @@ begin
   for update;
 
   if not found then
-    return query select 'rejected'::text, 'To''lov topilmadi'::text, null::uuid, false;
+    return query select 'rejected'::text, 'To''lov topilmadi'::text, v_order_id, false;
     return;
   end if;
 
@@ -330,18 +375,6 @@ begin
 
   if p_amount_tiyin <> v_pay.amount_tiyin then
     return query select 'rejected'::text, 'To''lov summasi mos emas'::text, v_pay.order_id, false;
-    return;
-  end if;
-
-  select *
-  into v_order
-  from public.orders o
-  where o.id = v_pay.order_id
-    and o.workspace_id = p_workspace_id
-  for update;
-
-  if not found then
-    return query select 'rejected'::text, 'Buyurtma topilmadi'::text, v_pay.order_id, false;
     return;
   end if;
 

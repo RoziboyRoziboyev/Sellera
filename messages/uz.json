@@ -94,6 +94,7 @@
     "addressTooShort": "Iltimos, ko'cha va uy manzilini kiriting",
     "submitCod": "Buyurtmani tasdiqlash",
     "submitPay": "To'lovga o'tish",
+    "paymentInProgress": "To'lov tayyorlanmoqda, iltimos kuting...",
     "submitting": "Yuborilmoqda...",
     "submitError": "Buyurtmani tasdiqlashda xatolik yuz berdi. Qayta urinib ko'ring.",
     "noMethods": "Hozircha faol to'lov usullari mavjud emas",

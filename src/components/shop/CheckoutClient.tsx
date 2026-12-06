@@ -164,9 +164,8 @@ export function CheckoutClient({
     let navigated = false;
 
     try {
-      const response = await fetch(
-        `/api/v1/orders/${encodeURIComponent(token)}/pay`,
-        {
+      const requestPay = () =>
+        fetch(`/api/v1/orders/${encodeURIComponent(token)}/pay`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -182,8 +181,13 @@ export function CheckoutClient({
                 }
               : {}),
           }),
-        },
-      );
+        });
+
+      let response = await requestPay();
+      if (response.status === 409) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        response = await requestPay();
+      }
 
       const body = (await response.json().catch(() => null)) as
         | { ok: true; data: { placed?: boolean; redirectUrl?: string } }

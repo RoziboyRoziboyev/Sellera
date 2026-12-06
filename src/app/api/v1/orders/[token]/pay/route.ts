@@ -149,6 +149,9 @@ export async function POST(
         if (startErr.message.includes("ORDER_NOT_FOUND")) {
           throw new AppError("NOT_FOUND", t("errors.notFound"));
         }
+        if (startErr.message.includes("PAYMENT_IN_PROGRESS")) {
+          throw new AppError("CONFLICT", t("checkout.paymentInProgress"));
+        }
         if (startErr.message.includes("INVALID_TRANSITION")) {
           throw new InvalidTransitionError("stage", order.stage, "payment_started");
         }

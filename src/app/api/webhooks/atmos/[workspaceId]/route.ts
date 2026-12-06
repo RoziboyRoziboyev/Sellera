@@ -234,7 +234,7 @@ export async function POST(
         response: { ...res, sign_algo: cb.signAlgo },
         error: rpcErr.message,
       });
-      return Response.json(res);
+      return Response.json(res, { status: 500 });
     }
 
     const row = (Array.isArray(rpcRows) ? rpcRows[0] : rpcRows) as {
@@ -268,6 +268,6 @@ export async function POST(
     const errMsg = err instanceof Error ? err.message : "Noma'lum xato";
     const res = { status: 0, message: "Ichki xatolik" };
     await finalizeWebhookLog(logId, { response: res, error: errMsg });
-    return Response.json(res);
+    return Response.json(res, { status: 500 });
   }
 }

@@ -43,6 +43,7 @@ const mockOrder = {
   isFixture: false,
 };
 
+let startPaymentError: { message: string } | null = null;
 let startPaymentRow = {
   payment_id: "pay-1",
   account_no: 12,
@@ -62,6 +63,9 @@ vi.mock("@/lib/db/admin", () => ({
     rpc: async (fn: string, params: Record<string, unknown>) => {
       rpcCalls.push({ fn, params });
       if (fn === "start_payment") {
+        if (startPaymentError) {
+          return { data: null, error: startPaymentError };
+        }
         return { data: [startPaymentRow], error: null };
       }
       return { data: null, error: null };
@@ -92,6 +96,7 @@ import { POST as payPost } from "@/app/api/v1/orders/[token]/pay/route";
 describe("M5 pay route (Atmos) & payment-poll", () => {
   beforeEach(() => {
     rpcCalls.length = 0;
+    startPaymentError = null;
     startPaymentRow = {
       payment_id: "pay-1",
       account_no: 12,
@@ -164,6 +169,25 @@ describe("M5 pay route (Atmos) & payment-poll", () => {
       "start_payment",
       "mark_payment_failed",
     ]);
+  });
+
+  it("returns 409 CONFLICT when start_payment raises PAYMENT_IN_PROGRESS", async () => {
+    startPaymentError = { message: "PAYMENT_IN_PROGRESS" };
+
+    const res = await payPost(
+      new Request("http://localhost/api/v1/orders/tok/pay", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ method: "atmos_full" }),
+      }),
+      { params: Promise.resolve({ token: mockOrder.publicToken }) },
+    );
+
+    expect(res.status).toBe(409);
+    const json = (await res.json()) as { ok: boolean; error: { code: string } };
+    expect(json.ok).toBe(false);
+    expect(json.error.code).toBe("CONFLICT");
+    expect(createPaymentImpl).not.toHaveBeenCalled();
   });
 
   it("polls paid and expired (>24h) payments cleanly", async () => {
