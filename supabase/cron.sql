@@ -13,6 +13,9 @@ create extension if not exists pg_net;
 select cron.unschedule('sellera-outbox')
 where exists (select 1 from cron.job where jobname = 'sellera-outbox');
 
+select cron.unschedule('sellera-abandon')
+where exists (select 1 from cron.job where jobname = 'sellera-abandon');
+
 select cron.unschedule('sellera-rate-limits-cleanup')
 where exists (select 1 from cron.job where jobname = 'sellera-rate-limits-cleanup');
 
@@ -29,6 +32,23 @@ select cron.schedule(
   $$
   select net.http_post(
     url := (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_site_url') || '/api/cron/outbox',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_cron_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 10000
+  );
+  $$
+);
+
+-- Har daqiqada eskirgan buyurtmalarni abandoned qilish (/api/cron/abandon)
+select cron.schedule(
+  'sellera-abandon',
+  '* * * * *',
+  $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_site_url') || '/api/cron/abandon',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_cron_secret')

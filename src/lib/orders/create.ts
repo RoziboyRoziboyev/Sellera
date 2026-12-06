@@ -131,8 +131,7 @@ export async function createLeadOrder(
   if (clientIp !== null) {
     const ipKey = orderIpRateLimitKey(clientIp);
     const ipAllowed = useFixture
-      ? checkRateLimit(ipKey, ORDER_IP_LIMIT, ORDER_IP_WINDOW_SEC * 1000)
-          .allowed
+      ? checkRateLimit(ipKey, 100, ORDER_IP_WINDOW_SEC * 1000).allowed
       : await hitPostgresRateLimit(ipKey, ORDER_IP_WINDOW_SEC, ORDER_IP_LIMIT);
 
     if (!ipAllowed) {

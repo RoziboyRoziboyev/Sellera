@@ -118,5 +118,9 @@
     "codDueLabel": "Yetkazganda to'lanadi",
     "addressLabel": "Manzil",
     "backToShop": "Do'konga qaytish"
+  },
+  "telegram": {
+    "alreadyConnected": "❌ Bu guruh boshqa do'konga ulangan.",
+    "invalidTransition": "Buyurtmaning joriy holatida bu amalni bajarib bo'lmaydi."
   }
 }

@@ -1,7 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { adminDb } from "@/lib/db/admin";
-import { assertTransition, type FulfillmentStatus } from "@/lib/orders/transitions";
+import { t } from "@/lib/i18n";
+import {
+  assertTransition,
+  InvalidTransitionError,
+  type FulfillmentStatus,
+} from "@/lib/orders/transitions";
 import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
 
 const SECRET_HEADER_KEYS = new Set([
@@ -194,7 +199,11 @@ export async function POST(request: Request): Promise<Response> {
       if (error) throw new Error(error.message);
       const row = Array.isArray(data) ? data[0] : data;
       workspaceIdForLog = row?.workspace_id ? String(row.workspace_id) : null;
-      const responsePayload = { ok: true, migrated: Boolean(row?.changed) };
+      const responsePayload = {
+        ok: true,
+        migrated: Boolean(row?.changed),
+        ...(row?.already_connected ? { alreadyConnected: true } : {}),
+      };
       await finalizeWebhookLog(logId, {
         workspace_id: workspaceIdForLog,
         response: responsePayload,
@@ -222,6 +231,16 @@ export async function POST(request: Request): Promise<Response> {
           const dupPayload = { ok: true, duplicate: true };
           await finalizeWebhookLog(logId, { response: dupPayload });
           return Response.json(dupPayload);
+        }
+
+        if (row?.already_connected) {
+          const conflictPayload = {
+            method: "sendMessage",
+            chat_id: chatId,
+            text: t("telegram.alreadyConnected"),
+          };
+          await finalizeWebhookLog(logId, { response: conflictPayload });
+          return Response.json(conflictPayload);
         }
 
         if (row?.changed && row?.workspace_id) {
@@ -311,13 +330,26 @@ export async function POST(request: Request): Promise<Response> {
       }
 
       const currentStatus = orderRow.fulfillment_status as FulfillmentStatus;
-      if (action === "confirm" && currentStatus === "new") {
-        assertTransition("fulfillment_status", currentStatus, "confirmed");
-      } else if (
-        action === "cancel" &&
-        (currentStatus === "new" || currentStatus === "confirmed")
-      ) {
-        assertTransition("fulfillment_status", currentStatus, "cancelled");
+      try {
+        if (action === "confirm" && currentStatus === "new") {
+          assertTransition("fulfillment_status", currentStatus, "confirmed");
+        } else if (action === "cancel" && currentStatus !== "cancelled") {
+          assertTransition("fulfillment_status", currentStatus, "cancelled");
+        }
+      } catch (err) {
+        if (err instanceof InvalidTransitionError) {
+          const invalidPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text: t("telegram.invalidTransition"),
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: invalidPayload,
+          });
+          return Response.json(invalidPayload);
+        }
+        throw err;
       }
 
       const actor = formatTelegramActor(cq.from);
@@ -332,7 +364,21 @@ export async function POST(request: Request): Promise<Response> {
         },
       );
 
-      if (actionErr) throw new Error(actionErr.message);
+      if (actionErr) {
+        if (actionErr.message.includes("INVALID_TRANSITION")) {
+          const invalidPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text: t("telegram.invalidTransition"),
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: invalidPayload,
+          });
+          return Response.json(invalidPayload);
+        }
+        throw new Error(actionErr.message);
+      }
       const resRow = Array.isArray(actionRows) ? actionRows[0] : actionRows;
 
       if (resRow?.duplicate) {

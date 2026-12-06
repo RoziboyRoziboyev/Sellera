@@ -151,7 +151,7 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
         .select("type, to_value, actor, created_at")
         .eq("order_id", orderId)
         .eq("workspace_id", workspaceId)
-        .in("type", ["telegram_call", "fulfillment"])
+        .in("type", ["telegram_action", "fulfillment"])
         .order("id", { ascending: true });
 
       const { data: sendRow } = await db

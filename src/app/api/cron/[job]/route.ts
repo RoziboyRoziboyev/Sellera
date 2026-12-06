@@ -1,7 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { adminDb } from "@/lib/db/admin";
 import { AppError, jsonError, jsonOk } from "@/lib/errors";
-import { runOutboxWorker } from "@/lib/outbox/worker";
+import { runAbandon } from "@/lib/orders/abandon";
+import {
+  runOrderOutboxFastPath,
+  runOutboxWorker,
+  scheduleAfter,
+} from "@/lib/outbox/worker";
 import { runPaymentPoll } from "@/lib/payments/poll";
 
 export const maxDuration = 60;
@@ -25,7 +30,7 @@ function verifyCronSecret(request: Request): boolean {
 /**
  * POST /api/cron/[job]
  * Authorization: Bearer <CRON_SECRET>
- * Mavjud vazifalar: outbox, payment-poll, rate-limits-cleanup, telegram-updates-cleanup
+ * Mavjud vazifalar: outbox, abandon, payment-poll, rate-limits-cleanup, telegram-updates-cleanup
  */
 export async function POST(
   request: Request,
@@ -41,6 +46,15 @@ export async function POST(
     if (job === "outbox") {
       const stats = await runOutboxWorker({ maxDurationMs: 50_000 });
       return jsonOk({ job, ...stats });
+    }
+
+    if (job === "abandon") {
+      // Production'da doim hozirgi vaqt ishlatiladi (so'rovdagi vaqt parametrlari e'tiborsiz).
+      const res = await runAbandon();
+      for (const orderId of res.orderIds) {
+        scheduleAfter(() => runOrderOutboxFastPath(orderId));
+      }
+      return jsonOk({ abandoned: res.abandoned });
     }
 
     if (job === "payment-poll") {
