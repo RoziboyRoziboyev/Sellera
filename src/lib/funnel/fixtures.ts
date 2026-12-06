@@ -1,6 +1,15 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { AppError } from "@/lib/errors";
 import type { LandingFunnelData } from "@/lib/funnel/queries";
+import { paymentSettingsSchema, type PaymentSettings } from "@/lib/funnel/schema";
+import { parseDbTiyin } from "@/lib/money";
+import type { OrderByTokenData } from "@/lib/orders/by-token";
+import type {
+  FulfillmentStatus,
+  OrderStage,
+  PaymentStatus,
+} from "@/lib/orders/transitions";
+import type { PaymentMethod } from "@/lib/orders/pricing";
 
 export const E2E_FIXTURE_FUNNEL_ID = "11111111-1111-4111-8111-111111111111";
 export const E2E_FIXTURE_WORKSPACE_ID = "22222222-2222-4222-8222-222222222222";
@@ -19,6 +28,12 @@ export function isE2EFixturesEnabled(
     env.VERCEL_ENV !== "production"
   );
 }
+
+const TEST_PAYMENT_SETTINGS: PaymentSettings = paymentSettingsSchema.parse({
+  methods: ["atmos", "cod"],
+  prepay: { enabled: true, type: "fixed", value: 5000000 },
+  online_incentive: { type: "percent", value: 10 },
+});
 
 const TEST_FUNNEL: LandingFunnelData = {
   id: E2E_FIXTURE_FUNNEL_ID,
@@ -127,23 +142,62 @@ interface FixtureOrderRecord {
   orderId: string;
   orderToken: string;
   orderNumber: number;
+  offerId: string;
+  customerName: string;
+  customerPhone: string;
+  stage: OrderStage;
+  paymentStatus: PaymentStatus;
+  fulfillmentStatus: FulfillmentStatus;
+  paymentMethod: PaymentMethod | null;
+  subtotalTiyin: bigint;
+  discountTiyin: bigint;
+  deliveryFeeTiyin: bigint;
+  totalTiyin: bigint;
+  prepayTiyin: bigint;
+  paidTiyin: bigint;
+  region: string | null;
+  district: string | null;
+  address: string | null;
+  customerComment: string | null;
   createdAtMs: number;
 }
 
-const fixtureByIdempotency = new Map<string, FixtureOrderRecord>();
-const fixtureByPhone = new Map<string, FixtureOrderRecord>();
-let fixtureSeq = 1001;
+interface FixtureStore {
+  byIdempotency: Map<string, FixtureOrderRecord>;
+  byPhone: Map<string, FixtureOrderRecord>;
+  byToken: Map<string, FixtureOrderRecord>;
+  seq: number;
+}
+
+const globalForFixtures = globalThis as typeof globalThis & {
+  __selleraE2EFixtures?: FixtureStore;
+};
+
+function getFixtureStore(): FixtureStore {
+  if (!globalForFixtures.__selleraE2EFixtures) {
+    globalForFixtures.__selleraE2EFixtures = {
+      byIdempotency: new Map<string, FixtureOrderRecord>(),
+      byPhone: new Map<string, FixtureOrderRecord>(),
+      byToken: new Map<string, FixtureOrderRecord>(),
+      seq: 1001,
+    };
+  }
+  return globalForFixtures.__selleraE2EFixtures;
+}
 
 export function resetE2EFixtureOrders(): void {
-  fixtureByIdempotency.clear();
-  fixtureByPhone.clear();
-  fixtureSeq = 1001;
+  const store = getFixtureStore();
+  store.byIdempotency.clear();
+  store.byPhone.clear();
+  store.byToken.clear();
+  store.seq = 1001;
 }
 
 export function createE2EFixtureLeadOrder(input: {
   funnelId: string;
   offerId: string;
   idempotencyKey: string;
+  name?: string;
   phone: string;
 }): { orderToken: string; orderNumber: number; eventId: string } {
   if (!isE2EFixturesEnabled()) {
@@ -157,7 +211,8 @@ export function createE2EFixtureLeadOrder(input: {
     throw new AppError("INVALID_OFFER", "Tanlangan paket topilmadi");
   }
 
-  const idemExisting = fixtureByIdempotency.get(input.idempotencyKey);
+  const store = getFixtureStore();
+  const idemExisting = store.byIdempotency.get(input.idempotencyKey);
   if (idemExisting) {
     return {
       orderToken: idemExisting.orderToken,
@@ -167,8 +222,12 @@ export function createE2EFixtureLeadOrder(input: {
   }
 
   const now = Date.now();
-  const phoneExisting = fixtureByPhone.get(input.phone);
-  if (phoneExisting && now - phoneExisting.createdAtMs < 30 * 60 * 1000) {
+  const phoneExisting = store.byPhone.get(input.phone);
+  if (
+    phoneExisting &&
+    phoneExisting.stage !== "placed" &&
+    now - phoneExisting.createdAtMs < 30 * 60 * 1000
+  ) {
     return {
       orderToken: phoneExisting.orderToken,
       orderNumber: phoneExisting.orderNumber,
@@ -176,18 +235,142 @@ export function createE2EFixtureLeadOrder(input: {
     };
   }
 
+  const subtotal = parseDbTiyin(offer.priceTiyin);
+  const delivery = parseDbTiyin(TEST_FUNNEL.deliveryFeeTiyin);
+
   const record: FixtureOrderRecord = {
     orderId: randomUUID(),
     orderToken: randomBytes(32).toString("base64url"),
-    orderNumber: fixtureSeq++,
+    orderNumber: store.seq++,
+    offerId: offer.id,
+    customerName: input.name ?? "Xaridor",
+    customerPhone: input.phone,
+    stage: "lead_captured",
+    paymentStatus: "unpaid",
+    fulfillmentStatus: "new",
+    paymentMethod: null,
+    subtotalTiyin: subtotal,
+    discountTiyin: 0n,
+    deliveryFeeTiyin: delivery,
+    totalTiyin: subtotal + delivery,
+    prepayTiyin: 0n,
+    paidTiyin: 0n,
+    region: null,
+    district: null,
+    address: null,
+    customerComment: null,
     createdAtMs: now,
   };
-  fixtureByIdempotency.set(input.idempotencyKey, record);
-  fixtureByPhone.set(input.phone, record);
+  store.byIdempotency.set(input.idempotencyKey, record);
+  store.byPhone.set(input.phone, record);
+  store.byToken.set(record.orderToken, record);
 
   return {
     orderToken: record.orderToken,
     orderNumber: record.orderNumber,
     eventId: `${record.orderId}:Lead`,
   };
+}
+
+export function getE2EFixtureOrderByToken(
+  token: string,
+  expectedSlug?: string,
+): OrderByTokenData | null {
+  if (!isE2EFixturesEnabled()) {
+    return null;
+  }
+  const record = getFixtureStore().byToken.get(token);
+  if (!record) return null;
+  if (expectedSlug && expectedSlug !== TEST_FUNNEL.slug) return null;
+
+  const offer =
+    TEST_FUNNEL.offers.find((o) => o.id === record.offerId) ??
+    TEST_FUNNEL.offers[0]!;
+
+  return {
+    id: record.orderId,
+    workspaceId: TEST_FUNNEL.workspaceId,
+    number: record.orderNumber,
+    publicToken: record.orderToken,
+    stage: record.stage,
+    paymentStatus: record.paymentStatus,
+    fulfillmentStatus: record.fulfillmentStatus,
+    paymentMethod: record.paymentMethod,
+    quantity: offer.quantity,
+    subtotalTiyin: record.subtotalTiyin,
+    discountTiyin: record.discountTiyin,
+    deliveryFeeTiyin: record.deliveryFeeTiyin,
+    totalTiyin: record.totalTiyin,
+    prepayTiyin: record.prepayTiyin,
+    paidTiyin: record.paidTiyin,
+    customerName: record.customerName,
+    customerPhone: record.customerPhone,
+    region: record.region,
+    district: record.district,
+    address: record.address,
+    workspace: {
+      id: TEST_FUNNEL.workspace.id,
+      name: TEST_FUNNEL.workspace.name,
+      metaPixelId: TEST_FUNNEL.workspace.metaPixelId,
+    },
+    funnel: {
+      id: TEST_FUNNEL.id,
+      slug: TEST_FUNNEL.slug,
+      shopName: TEST_FUNNEL.content.shopName,
+      privacyUrl: TEST_FUNNEL.content.privacyUrl,
+      deliveryFeeTiyin: parseDbTiyin(TEST_FUNNEL.deliveryFeeTiyin),
+      paymentSettings: TEST_PAYMENT_SETTINGS,
+    },
+    product: {
+      id: TEST_FUNNEL.product.id,
+      name: TEST_FUNNEL.product.name,
+    },
+    offer: {
+      id: offer.id,
+      title: offer.title,
+      quantity: offer.quantity,
+      priceTiyin: parseDbTiyin(offer.priceTiyin),
+    },
+    isFixture: true,
+  };
+}
+
+export function markE2EFixtureCheckoutOpened(token: string): void {
+  if (!isE2EFixturesEnabled()) return;
+  const record = getFixtureStore().byToken.get(token);
+  if (!record) return;
+  if (
+    record.stage === "lead_captured" ||
+    record.stage === "abandoned" ||
+    record.stage === "payment_started"
+  ) {
+    record.stage = "checkout_opened";
+  }
+}
+
+export function placeE2EFixtureCodOrder(
+  token: string,
+  input: {
+    region: string;
+    district: string;
+    address: string;
+    comment: string | null;
+    discountTiyin: bigint;
+    deliveryFeeTiyin: bigint;
+    totalTiyin: bigint;
+  },
+): void {
+  if (!isE2EFixturesEnabled()) return;
+  const record = getFixtureStore().byToken.get(token);
+  if (!record) throw new AppError("NOT_FOUND", "Buyurtma topilmadi");
+  record.stage = "placed";
+  record.paymentMethod = "cod";
+  record.region = input.region;
+  record.district = input.district;
+  record.address = input.address;
+  record.customerComment = input.comment;
+  record.discountTiyin = input.discountTiyin;
+  record.deliveryFeeTiyin = input.deliveryFeeTiyin;
+  record.totalTiyin = input.totalTiyin;
+  record.prepayTiyin = 0n;
 }

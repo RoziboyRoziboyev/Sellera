@@ -92,8 +92,8 @@ export function extractValidClientIp(request: Request): string | null {
   return null;
 }
 
-export function orderIpRateLimitKey(ip: string | null): string {
-  return `ord:ip:${ip ?? "unknown"}`;
+export function orderIpRateLimitKey(ip: string): string {
+  return `ord:ip:${ip}`;
 }
 
 export function orderPhoneRateLimitKey(phone: string): string {

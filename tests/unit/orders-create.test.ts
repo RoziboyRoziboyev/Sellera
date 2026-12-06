@@ -213,7 +213,7 @@ describe("POST /api/v1/orders (createLeadOrder)", () => {
     expect((await phoneBlocked.json()).error.code).toBe("RATE_LIMITED");
   });
 
-  it("sets p_client_ip to null when IP headers are invalid for inet", async () => {
+  it("skips IP rate limit and sets p_client_ip to null when IP headers are invalid for inet", async () => {
     const res = await POST(
       makeOrderRequest(validPayload(), {
         "x-forwarded-for": "not-an-ip",
@@ -226,10 +226,15 @@ describe("POST /api/v1/orders (createLeadOrder)", () => {
       (call) => call[0] === "create_lead_order",
     );
     expect((createCall![1] as Record<string, unknown>).p_client_ip).toBeNull();
-    expect(rpcMock).toHaveBeenNthCalledWith(1, "rate_limit_hit", {
-      p_key: "ord:ip:unknown",
-      p_window_sec: 60,
-      p_max: 5,
+
+    const rateLimitCalls = rpcMock.mock.calls.filter(
+      (call) => call[0] === "rate_limit_hit",
+    );
+    expect(rateLimitCalls).toHaveLength(1);
+    expect(rateLimitCalls[0]![1]).toEqual({
+      p_key: "ord:ph:998901234567",
+      p_window_sec: 3600,
+      p_max: 3,
     });
   });
 });

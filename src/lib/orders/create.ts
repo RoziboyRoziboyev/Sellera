@@ -124,14 +124,17 @@ export async function createLeadOrder(
   const useFixture =
     isE2EFixturesEnabled() && rawObj?.funnelId === E2E_FIXTURE_FUNNEL_ID;
 
-  // 2. IP rate limit (5/daq)
-  const ipKey = orderIpRateLimitKey(clientIp);
-  const ipAllowed = useFixture
-    ? checkRateLimit(ipKey, ORDER_IP_LIMIT, ORDER_IP_WINDOW_SEC * 1000).allowed
-    : await hitPostgresRateLimit(ipKey, ORDER_IP_WINDOW_SEC, ORDER_IP_LIMIT);
+  // 2. IP rate limit (5/daq) — IP aniqlanmasa (null) o'tkazib yuboriladi, umumiy unknown bucket ishlatilmaydi
+  if (clientIp !== null) {
+    const ipKey = orderIpRateLimitKey(clientIp);
+    const ipAllowed = useFixture
+      ? checkRateLimit(ipKey, ORDER_IP_LIMIT, ORDER_IP_WINDOW_SEC * 1000)
+          .allowed
+      : await hitPostgresRateLimit(ipKey, ORDER_IP_WINDOW_SEC, ORDER_IP_LIMIT);
 
-  if (!ipAllowed) {
-    throw new RateLimitError(t("errors.rateLimited"), ORDER_IP_WINDOW_SEC);
+    if (!ipAllowed) {
+      throw new RateLimitError(t("errors.rateLimited"), ORDER_IP_WINDOW_SEC);
+    }
   }
 
   // 3. Zod validatsiya
@@ -183,6 +186,7 @@ export async function createLeadOrder(
       funnelId: parsed.funnelId,
       offerId: parsed.offerId,
       idempotencyKey: parsed.idempotencyKey,
+      name: parsed.name,
       phone: normalizedPhone,
     });
   }
