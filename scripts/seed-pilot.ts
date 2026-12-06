@@ -61,6 +61,8 @@ const db = createClient(url, key, { auth: { persistSession: false } });
 
 async function main() {
   // 1. Workspace
+  const envMetaPixelId = process.env.META_PIXEL_ID?.trim() || null;
+  const metaPixelId = values.pixel ?? envMetaPixelId;
   const { data: existingWs } = await db
     .from("workspaces")
     .select("id, telegram_chat_id, telegram_connect_code")
@@ -69,7 +71,7 @@ async function main() {
   const wsPayload = {
     name: shopName,
     slug: shopSlug,
-    meta_pixel_id: values.pixel ?? null,
+    meta_pixel_id: metaPixelId,
     ...(!existingWs || (!existingWs.telegram_chat_id && !existingWs.telegram_connect_code)
       ? { telegram_connect_code: randomBytes(9).toString("base64url") }
       : {}),
@@ -195,6 +197,44 @@ async function main() {
     atmosConfigured = true;
   }
 
+  // 6. Ixtiyoriy Meta CAPI integratsiyasi (.env.local dagi META_CAPI_TOKEN Vault'ga yoziladi)
+  const metaCapiToken = process.env.META_CAPI_TOKEN?.trim();
+  let metaCapiConfigured = false;
+  if (metaCapiToken) {
+    const { error: wsPixelErr } = metaPixelId
+      ? await db
+          .from("workspaces")
+          .update({ meta_pixel_id: metaPixelId })
+          .eq("id", ws.id)
+      : { error: null };
+    if (wsPixelErr) throw wsPixelErr;
+
+    const { data: capiSecretId, error: capiVaultErr } = await db.rpc(
+      "app_create_secret",
+      {
+        p_secret: JSON.stringify({ access_token: metaCapiToken }),
+        p_name: `meta_capi:${ws.id}`,
+      },
+    );
+    if (capiVaultErr || !capiSecretId) {
+      throw new Error(
+        `Meta CAPI Vault xatosi: ${capiVaultErr?.message ?? "bo'sh"}`,
+      );
+    }
+    const { error: capiIntErr } = await db.from("integrations").upsert(
+      {
+        workspace_id: ws.id,
+        provider: "meta_capi",
+        status: "connected",
+        config: { currency: "UZS" },
+        secret_id: capiSecretId,
+      },
+      { onConflict: "workspace_id,provider" },
+    );
+    if (capiIntErr) throw capiIntErr;
+    metaCapiConfigured = true;
+  }
+
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const bot = process.env.TELEGRAM_BOT_USERNAME;
   console.log("✅ Tayyor");
@@ -202,6 +242,9 @@ async function main() {
   console.log(`   Workspace: ${ws.id}`);
   if (atmosConfigured) {
     console.log("   Atmos integratsiyasi: ulandi (sirlar Vault'da)");
+  }
+  if (metaCapiConfigured) {
+    console.log("   Meta CAPI integratsiyasi: ulandi (token Vault'da)");
   }
   if (ws.telegram_chat_id) {
     console.log(`   Telegram guruh ulangan (chat_id: ${ws.telegram_chat_id})`);

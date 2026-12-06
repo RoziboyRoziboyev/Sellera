@@ -7,6 +7,7 @@ import {
 import { t } from "@/lib/i18n";
 import { getOrderByToken } from "@/lib/orders/by-token";
 import { assertTransition } from "@/lib/orders/transitions";
+import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
 
 /**
  * POST /api/v1/orders/{token}/checkout-opened
@@ -42,6 +43,7 @@ export async function POST(
           }
           throw new AppError("INTERNAL", t("errors.generic"), error.message);
         }
+        scheduleAfter(() => runOrderOutboxFastPath(order.id));
       }
     }
 

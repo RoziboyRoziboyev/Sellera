@@ -18,6 +18,7 @@ export const SUPPORTED_OUTBOX_TOPICS = [
   "telegram.send",
   "telegram.edit",
   "telegram.reply",
+  "capi.send",
 ] as const;
 
 export type SupportedOutboxTopic = (typeof SUPPORTED_OUTBOX_TOPICS)[number];
