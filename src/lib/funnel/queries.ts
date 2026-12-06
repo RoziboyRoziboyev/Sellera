@@ -1,6 +1,9 @@
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { adminDb } from "@/lib/db/admin";
-import { getE2EFixtureFunnel } from "@/lib/funnel/fixtures";
+import {
+  getE2EFixtureFunnel,
+  isE2EFixturesEnabled,
+} from "@/lib/funnel/fixtures";
 import { parseFunnelContent, type FunnelContent } from "@/lib/funnel/schema";
 
 export interface LandingOffer {
@@ -62,7 +65,7 @@ async function fetchActiveFunnelCached(
   cacheLife({ revalidate: FUNNEL_REVALIDATE_SECONDS });
   cacheTag("funnels", funnelCacheTag(slug));
 
-  if (process.env.SELLERA_E2E_FIXTURES === "1") {
+  if (isE2EFixturesEnabled()) {
     return getE2EFixtureFunnel(slug);
   }
 

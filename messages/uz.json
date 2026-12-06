@@ -14,7 +14,9 @@
     },
     "generic": "Xatolik yuz berdi. Qayta urinib ko'ring.",
     "rateLimited": "Juda ko'p urinish. Bir daqiqadan keyin qayta urinib ko'ring.",
-    "notFound": "Sahifa topilmadi"
+    "notFound": "Sahifa topilmadi",
+    "turnstile": "Xavfsizlik tekshiruvidan o'tib bo'lmadi. Sahifani yangilab qayta urinib ko'ring.",
+    "invalidOffer": "Tanlangan paket topilmadi yoki yaroqsiz"
   },
   "home": {
     "title": "Sellera — reklamadan to'lovgacha",
@@ -53,6 +55,13 @@
     "videoLabel": "Video sharh",
     "photoCounter": "{current} / {total}",
     "previousImage": "Oldingi rasm",
-    "nextImage": "Keyingi rasm"
+    "nextImage": "Keyingi rasm",
+    "turnstileRequired": "Iltimos, xavfsizlik tekshiruvini tasdiqlang"
+  },
+  "checkout": {
+    "title": "To'lov usulini tanlang",
+    "comingSoon": "Tez orada",
+    "subtitle": "Buyurtmangiz qabul qilindi. To'lov sahifasi keyingi bosqichda ishga tushadi.",
+    "backToShop": "Do'konga qaytish"
   }
 }
