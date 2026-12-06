@@ -12,10 +12,14 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "seed:pilot": "tsx --env-file=.env.local scripts/seed-pilot.ts",
+    "onboard:seller": "tsx --env-file=.env.production.local scripts/seed-pilot.ts",
+    "outbox:status": "tsx --env-file=.env.local scripts/outbox-status.ts",
+    "outbox:requeue": "tsx --env-file=.env.local scripts/outbox-requeue.ts",
     "telegram:set-webhook": "tsx --env-file=.env.local scripts/telegram-set-webhook.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@sentry/nextjs": "^11.23.0",
     "@supabase/supabase-js": "^2.120.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

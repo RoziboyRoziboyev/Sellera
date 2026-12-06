@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { adminDb } from "@/lib/db/admin";
+import { captureServerException } from "@/lib/sentry/capture";
 import {
   isE2EFixturesEnabled,
   processE2EFixtureTelegramFastPath,
@@ -265,7 +266,14 @@ async function processSingleRow(
     countAttempt: res.countAttempt,
     forceDead: res.forceDead,
   });
-  return failRes?.status === "dead" ? "dead" : "retried";
+  if (failRes?.status === "dead") {
+    captureServerException(new Error(`Outbox dead: ${row.topic}`), {
+      tags: { source: "outbox", topic: row.topic },
+      extra: { outboxId: row.id, orderId: row.order_id },
+    });
+    return "dead";
+  }
+  return "retried";
 }
 
 export async function runOutboxWorker(options?: {
