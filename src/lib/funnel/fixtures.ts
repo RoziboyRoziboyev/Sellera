@@ -10,6 +10,10 @@ import type {
   PaymentStatus,
 } from "@/lib/orders/transitions";
 import type { PaymentMethod } from "@/lib/orders/pricing";
+import {
+  renderOrderMessage,
+  type TelegramInlineKeyboardMarkup,
+} from "@/lib/telegram/render";
 
 export const E2E_FIXTURE_FUNNEL_ID = "11111111-1111-4111-8111-111111111111";
 export const E2E_FIXTURE_WORKSPACE_ID = "22222222-2222-4222-8222-222222222222";
@@ -159,13 +163,27 @@ interface FixtureOrderRecord {
   district: string | null;
   address: string | null;
   customerComment: string | null;
+  telegramMessageId: number | null;
   createdAtMs: number;
+}
+
+export interface FixtureTelegramCall {
+  method: "sendMessage" | "editMessageText";
+  orderId: string;
+  orderToken: string;
+  orderNumber: number;
+  messageId: number;
+  text: string;
+  replyMarkup: TelegramInlineKeyboardMarkup;
 }
 
 interface FixtureStore {
   byIdempotency: Map<string, FixtureOrderRecord>;
   byPhone: Map<string, FixtureOrderRecord>;
   byToken: Map<string, FixtureOrderRecord>;
+  byId: Map<string, FixtureOrderRecord>;
+  telegramCalls: FixtureTelegramCall[];
+  telegramMsgSeq: number;
   seq: number;
 }
 
@@ -179,6 +197,9 @@ function getFixtureStore(): FixtureStore {
       byIdempotency: new Map<string, FixtureOrderRecord>(),
       byPhone: new Map<string, FixtureOrderRecord>(),
       byToken: new Map<string, FixtureOrderRecord>(),
+      byId: new Map<string, FixtureOrderRecord>(),
+      telegramCalls: [],
+      telegramMsgSeq: 5001,
       seq: 1001,
     };
   }
@@ -190,6 +211,9 @@ export function resetE2EFixtureOrders(): void {
   store.byIdempotency.clear();
   store.byPhone.clear();
   store.byToken.clear();
+  store.byId.clear();
+  store.telegramCalls = [];
+  store.telegramMsgSeq = 5001;
   store.seq = 1001;
 }
 
@@ -259,11 +283,13 @@ export function createE2EFixtureLeadOrder(input: {
     district: null,
     address: null,
     customerComment: null,
+    telegramMessageId: null,
     createdAtMs: now,
   };
   store.byIdempotency.set(input.idempotencyKey, record);
   store.byPhone.set(input.phone, record);
   store.byToken.set(record.orderToken, record);
+  store.byId.set(record.orderId, record);
 
   return {
     orderToken: record.orderToken,
@@ -373,4 +399,72 @@ export function placeE2EFixtureCodOrder(
   record.deliveryFeeTiyin = input.deliveryFeeTiyin;
   record.totalTiyin = input.totalTiyin;
   record.prepayTiyin = 0n;
+}
+
+export function processE2EFixtureTelegramFastPath(
+  orderIdOrToken: string,
+): boolean {
+  if (!isE2EFixturesEnabled()) return false;
+  const store = getFixtureStore();
+  const record =
+    store.byId.get(orderIdOrToken) ?? store.byToken.get(orderIdOrToken);
+  if (!record) return false;
+
+  const offer = TEST_FUNNEL.offers.find((o) => o.id === record.offerId);
+  const rendered = renderOrderMessage({
+    orderId: record.orderId,
+    orderNumber: record.orderNumber,
+    stage: record.stage,
+    paymentStatus: record.paymentStatus,
+    fulfillmentStatus: record.fulfillmentStatus,
+    paymentMethod: record.paymentMethod,
+    customerName: record.customerName,
+    customerPhone: record.customerPhone,
+    productTitle: TEST_FUNNEL.product.name,
+    offerTitle: offer?.title ?? null,
+    totalTiyin: record.totalTiyin,
+    paidTiyin: record.paidTiyin,
+    prepayTiyin: record.prepayTiyin,
+    discountTiyin: record.discountTiyin,
+    region: record.region,
+    district: record.district,
+    address: record.address,
+    customerComment: record.customerComment,
+    createdAt: new Date(record.createdAtMs).toISOString(),
+  });
+
+  if (record.telegramMessageId == null) {
+    const messageId = store.telegramMsgSeq++;
+    record.telegramMessageId = messageId;
+    store.telegramCalls.push({
+      method: "sendMessage",
+      orderId: record.orderId,
+      orderToken: record.orderToken,
+      orderNumber: record.orderNumber,
+      messageId,
+      text: rendered.text,
+      replyMarkup: rendered.replyMarkup,
+    });
+  } else {
+    store.telegramCalls.push({
+      method: "editMessageText",
+      orderId: record.orderId,
+      orderToken: record.orderToken,
+      orderNumber: record.orderNumber,
+      messageId: record.telegramMessageId,
+      text: rendered.text,
+      replyMarkup: rendered.replyMarkup,
+    });
+  }
+  return true;
+}
+
+export function getE2EFixtureTelegramCalls(
+  orderToken?: string,
+): FixtureTelegramCall[] {
+  if (!isE2EFixturesEnabled()) return [];
+  const calls = getFixtureStore().telegramCalls;
+  return orderToken
+    ? calls.filter((c) => c.orderToken === orderToken)
+    : [...calls];
 }
