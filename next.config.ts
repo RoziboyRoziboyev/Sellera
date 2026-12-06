@@ -30,6 +30,15 @@ const nextConfig: NextConfig = {
   },
   turbopack: {
     root: process.cwd(),
+    ...(!process.env.NEXT_PUBLIC_SENTRY_DSN?.trim()
+      ? {
+          resolveAlias: {
+            "@sentry/nextjs": {
+              browser: "./src/lib/sentry/noop-client.ts",
+            },
+          },
+        }
+      : {}),
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

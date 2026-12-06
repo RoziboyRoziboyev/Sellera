@@ -1,6 +1,5 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 
 export default function GlobalError({
@@ -11,8 +10,13 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    if (process.env.NEXT_PUBLIC_SENTRY_DSN?.trim()) {
-      Sentry.captureException(error);
+    if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
+      const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN.trim();
+      if (dsn) {
+        void import("@sentry/nextjs").then((Sentry) => {
+          Sentry.captureException(error);
+        });
+      }
     }
   }, [error]);
 

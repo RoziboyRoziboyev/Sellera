@@ -78,9 +78,10 @@ Avval `CRON_SECRET` uchun tasodifiy uzun matn o'ylab toping (masalan, kamida 32 
 
 ## 6. Sentry (xatolarni kuzatish)
 
-1. [sentry.io](https://sentry.io) da akkaunt oching → **Create Project** → **Next.js** ni tanlang.
+1. [sentry.io](https://sentry.io) da akkaunt oching → **Data Storage Region** sifatida **European Union (EU)** ni tanlang → **Create Project** → **Next.js**.
 2. Yaratilgan **DSN** manzilini nusxalang.
-3. Bu DSN ni `SENTRY_DSN` va `NEXT_PUBLIC_SENTRY_DSN` ga qo'yasiz.
+3. Bu DSN ni Vercel'da `SENTRY_DSN` va `NEXT_PUBLIC_SENTRY_DSN` ga qo'yasiz.
+4. **Muhim:** `NEXT_PUBLIC_SENTRY_DSN` brauzer kodi build qilinayotganda ichiga yoziladi. Agar uni keyinroq qo'shsangiz yoki o'zgartirsangiz, Vercel'da **Deployments → Redeploy** tugmasini bosing.
 
 ---
 

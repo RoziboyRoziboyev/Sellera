@@ -1,19 +1,32 @@
-import * as Sentry from "@sentry/nextjs";
-import { sanitizeSentryEvent } from "@/lib/sentry/sanitize";
+import { buildSentryInitOptions } from "@/lib/sentry/options";
 
-const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN?.trim();
+let captureRouterTransition:
+  | ((href: string, navigationType: string) => void)
+  | undefined;
 
-if (dsn) {
-  Sentry.init({
-    dsn,
-    environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT?.trim() || process.env.NODE_ENV || "production",
-    tracesSampleRate: 0.1,
-    replaysSessionSampleRate: 0,
-    replaysOnErrorSampleRate: 0,
-    beforeSend(event) {
-      return sanitizeSentryEvent(event as unknown as Record<string, unknown>) as unknown as typeof event;
-    },
-  });
+if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
+  const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN.trim();
+  if (dsn) {
+    void import("@sentry/nextjs").then((Sentry) => {
+      const env =
+        process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT?.trim() ||
+        process.env.NODE_ENV ||
+        "production";
+      Sentry.init({
+        ...buildSentryInitOptions(dsn, env),
+        replaysSessionSampleRate: 0,
+        replaysOnErrorSampleRate: 0,
+      });
+      captureRouterTransition = Sentry.captureRouterTransitionStart;
+    });
+  }
 }
 
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+export function onRouterTransitionStart(
+  href: string,
+  navigationType: string,
+) {
+  if (captureRouterTransition) {
+    captureRouterTransition(href, navigationType);
+  }
+}

@@ -5,6 +5,9 @@
 
 const PHONE_REGEX = /\+?998(?:[\s\-()]*\d){9}/g;
 const BEARER_REGEX = /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi;
+const TELEGRAM_BOT_TOKEN_REGEX = /bot\d+:[A-Za-z0-9_-]+/g;
+const QUERY_SECRET_REGEX =
+  /([?&](?:access_token|api_key|token|secret|key)=)[^&\s#]+/gi;
 
 const SENSITIVE_KEY_PATTERN =
   /^(phone|customer_?phone|customer_?name|name|full_?name|first_?name|last_?name|token|public_?token|api_?key|access_?token|secret|password|authorization|cookie|set-cookie|x-telegram-bot-api-secret-token|consumer_?key|consumer_?secret|cron_?secret|turnstile_?secret_?key)$/i;
@@ -19,6 +22,8 @@ const SENSITIVE_HEADER_KEYS = new Set([
 
 export function sanitizeSentryString(input: string): string {
   return input
+    .replace(TELEGRAM_BOT_TOKEN_REGEX, "bot[REDACTED]")
+    .replace(QUERY_SECRET_REGEX, "$1[REDACTED]")
     .replace(BEARER_REGEX, "Bearer [REDACTED]")
     .replace(PHONE_REGEX, "[REDACTED_PHONE]");
 }
@@ -134,14 +139,43 @@ export function sanitizeSentryEvent<T extends Record<string, unknown>>(event: T)
       ...cleaned.exception,
       values: cleaned.exception.values.map((ex) => {
         if (!isPlainObject(ex)) return ex;
-        return {
+        const nextEx: Record<string, unknown> = {
           ...ex,
           ...(typeof ex.value === "string"
             ? { value: sanitizeSentryString(ex.value) }
             : {}),
         };
+        if (
+          isPlainObject(nextEx.stacktrace) &&
+          Array.isArray(nextEx.stacktrace.frames)
+        ) {
+          nextEx.stacktrace = {
+            ...nextEx.stacktrace,
+            frames: nextEx.stacktrace.frames.map((frame) => {
+              if (!isPlainObject(frame)) return frame;
+              const nextFrame = { ...frame };
+              delete nextFrame.vars;
+              return nextFrame;
+            }),
+          };
+        }
+        return nextEx;
       }),
     };
+  }
+
+  if (Array.isArray(cleaned.spans)) {
+    cleaned.spans = cleaned.spans.map((span) => {
+      if (!isPlainObject(span)) return span;
+      const nextSpan: Record<string, unknown> = { ...span };
+      if (typeof nextSpan.description === "string") {
+        nextSpan.description = sanitizeSentryString(nextSpan.description);
+      }
+      if ("data" in nextSpan) {
+        nextSpan.data = sanitizeSentryValue(nextSpan.data, 0);
+      }
+      return nextSpan;
+    });
   }
 
   return cleaned as T;

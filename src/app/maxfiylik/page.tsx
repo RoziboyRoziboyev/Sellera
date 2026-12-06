@@ -83,6 +83,10 @@ export default function MaxfiylikPage() {
               uchun;
             </li>
             <li>
+              <strong>Sentry:</strong> xatolar haqida texnik ma&apos;lumot, shaxsiy
+              ma&apos;lumotlarsiz (EI serverlari);
+            </li>
+            <li>
               <strong>Hosting va infratuzilma:</strong> ma&apos;lumotlar bazasi Supabase (Germaniya,
               Frankfurt) va ilova serverlari Vercel infratuzilmasida saqlanadi.
             </li>
