@@ -69,9 +69,13 @@ describe("telegram render & HTML escaping", () => {
     expect(
       renderOrderMessage(baseOrder({ stage: "checkout_opened" })).text,
     ).toContain("🧾 To'lov sahifasida #1042");
-    expect(
-      renderOrderMessage(baseOrder({ stage: "abandoned" })).text,
-    ).toContain("🔴 Tashlab ketilgan #1042");
+    const abandonedMsg = renderOrderMessage(
+      baseOrder({ stage: "abandoned", fulfillmentStatus: "new" }),
+    );
+    expect(abandonedMsg.text).toContain("🔴 Tashlab ketilgan #1042");
+    expect(abandonedMsg.replyMarkup.inline_keyboard).toHaveLength(2);
+    expect(abandonedMsg.replyMarkup.inline_keyboard[0]).toHaveLength(2);
+    expect(abandonedMsg.replyMarkup.inline_keyboard[1]).toHaveLength(1);
     expect(
       renderOrderMessage(
         baseOrder({ stage: "placed", paymentStatus: "paid" }),
@@ -119,7 +123,7 @@ describe("telegram render & HTML escaping", () => {
         fulfillmentStatus: "confirmed",
         auditEvents: [
           {
-            type: "telegram_call",
+            type: "telegram_action",
             toValue: "new",
             actor: "telegram:Alisher",
             createdAt: "2026-12-06T09:37:00.000Z",

@@ -26,6 +26,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       SELLERA_E2E_FIXTURES: "1",
+      CRON_SECRET: process.env.CRON_SECRET ?? "e2e-cron-secret-test",
     },
   },
 });

@@ -173,6 +173,7 @@ interface FixtureOrderRecord {
   address: string | null;
   customerComment: string | null;
   telegramMessageId: number | null;
+  paymentStartedAtMs?: number | null;
   createdAtMs: number;
 }
 
@@ -560,6 +561,7 @@ export function startE2EFixtureAtmosPayment(
   if (input.address) record.address = input.address;
   if (input.comment) record.customerComment = input.comment;
   record.stage = "payment_started";
+  record.paymentStartedAtMs = Date.now();
 
   const accountNo = store.paymentSeq++;
   const providerTxnId = String(700000 + accountNo);
@@ -608,4 +610,56 @@ export function applyE2EFixtureAtmosCallback(input: {
     order.paidTiyin >= order.totalTiyin ? "paid" : "partially_paid";
   order.stage = "placed";
   return { ok: true, message: "muvaffaqiyatli", orderToken: order.orderToken };
+}
+
+export function shiftE2EFixtureOrderTime(
+  token: string,
+  shiftSeconds: number,
+): boolean {
+  if (!isE2EFixturesEnabled()) return false;
+  const record = getFixtureStore().byToken.get(token);
+  if (!record) return false;
+  const delta = shiftSeconds * 1000;
+  record.createdAtMs -= delta;
+  if (record.paymentStartedAtMs != null) {
+    record.paymentStartedAtMs -= delta;
+  }
+  return true;
+}
+
+export function abandonE2EFixtureOrders(
+  nowMs: number,
+  limit = 100,
+): Array<{ order_id: string; workspace_id: string; from_stage: string }> {
+  if (!isE2EFixturesEnabled()) return [];
+  const store = getFixtureStore();
+  const abandoned: Array<{
+    order_id: string;
+    workspace_id: string;
+    from_stage: string;
+  }> = [];
+
+  for (const record of store.byId.values()) {
+    if (abandoned.length >= limit) break;
+    if (record.paymentStatus !== "unpaid") continue;
+    const isLeadStale =
+      (record.stage === "lead_captured" ||
+        record.stage === "checkout_opened") &&
+      nowMs - record.createdAtMs > 180_000;
+    const isPayStale =
+      record.stage === "payment_started" &&
+      record.paymentStartedAtMs != null &&
+      nowMs - record.paymentStartedAtMs > 900_000;
+
+    if (isLeadStale || isPayStale) {
+      const fromStage = record.stage;
+      record.stage = "abandoned";
+      abandoned.push({
+        order_id: record.orderId,
+        workspace_id: TEST_FUNNEL.workspaceId,
+        from_stage: fromStage,
+      });
+    }
+  }
+  return abandoned;
 }

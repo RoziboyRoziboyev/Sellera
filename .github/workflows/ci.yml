@@ -44,3 +44,11 @@ jobs:
             echo "== $f"
             psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$f"
           done
+      - name: Run SQL smoke tests
+        env:
+          PGPASSWORD: postgres
+        run: |
+          for f in supabase/tests/smoke_*.sql; do
+            echo "== $f"
+            psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$f"
+          done

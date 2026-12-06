@@ -262,4 +262,75 @@ describe("POST /api/webhooks/telegram", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, migrated: true });
   });
+
+  it("rejects connecting a Telegram group that is already linked to another workspace", async () => {
+    rpcResponseByFn.telegram_connect = [
+      {
+        workspace_id: null,
+        workspace_name: null,
+        changed: false,
+        duplicate: false,
+        already_connected: true,
+      },
+    ];
+
+    const res = await webhookPost(
+      new Request("http://localhost/api/webhooks/telegram", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-telegram-bot-api-secret-token": "wh-secret-test-123456",
+        },
+        body: JSON.stringify({
+          update_id: 4002,
+          message: {
+            message_id: 9,
+            chat: { id: -100999888, type: "supergroup" },
+            text: "/start somecode123",
+          },
+        }),
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      method: "sendMessage",
+      chat_id: -100999888,
+      text: "❌ Bu guruh boshqa do'konga ulangan.",
+    });
+  });
+
+  it("blocks cancelling a shipped order and returns friendly answerCallbackQuery", async () => {
+    orderSelectResult = {
+      id: "11111111-1111-4111-8111-111111111111",
+      fulfillment_status: "shipped",
+    };
+
+    const res = await webhookPost(
+      new Request("http://localhost/api/webhooks/telegram", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-telegram-bot-api-secret-token": "wh-secret-test-123456",
+        },
+        body: JSON.stringify({
+          update_id: 4003,
+          callback_query: {
+            id: "cq-shipped",
+            from: { id: 42, first_name: "Dilshod" },
+            message: { message_id: 77, chat: { id: -100999888 } },
+            data: "cancel:11111111-1111-4111-8111-111111111111",
+          },
+        }),
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      method: "answerCallbackQuery",
+      callback_query_id: "cq-shipped",
+      text: "Buyurtmaning joriy holatida bu amalni bajarib bo'lmaydi.",
+    });
+    expect(rpcCalls).toHaveLength(0);
+  });
 });

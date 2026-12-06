@@ -170,7 +170,7 @@ Boshqa barcha o'tishlar `InvalidTransitionError` beradi.
 | --- | --- |
 | yangi lid | `telegram.send` (`tg:new:<id>`), `capi.send` Lead (`capi:Lead:<id>`), `crm.upsert` (`crm:up:<id>`) |
 | checkout_opened (birinchi marta) | `capi.send` InitiateCheckout |
-| abandoned | `telegram.edit` 🔴, `crm.update` teg "Tashlab ketilgan" |
+| abandoned | `telegram.edit` 🔴 (`tg:edit:abandoned:<id>:<epoch>`), `crm.update` (`crm:upd:abandoned:<id>:<epoch>`, teg "Tashlab ketilgan") |
 | placed + paid | `telegram.edit` ✅, `capi.send` Purchase, `crm.update` |
 | placed + partially_paid | `telegram.edit` 💳, `capi.send` Prepaid, `crm.update` |
 | placed (COD) | `telegram.edit` 📦, `crm.update` |

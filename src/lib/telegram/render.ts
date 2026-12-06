@@ -193,7 +193,7 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
   for (const evt of input.auditEvents ?? []) {
     const time = formatTashkentTime(evt.createdAt);
     const actorName = escapeHtml(evt.actor.replace(/^telegram:/, ""));
-    if (evt.type === "telegram_call") {
+    if (evt.type === "telegram_action") {
       lines.push(`📞 Qo'ng'iroq qildi: ${actorName} (${time})`);
     } else if (evt.type === "fulfillment" && evt.toValue === "confirmed") {
       lines.push(`✅ Tasdiqladi: ${actorName} (${time})`);
