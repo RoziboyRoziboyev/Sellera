@@ -47,13 +47,13 @@ begin
     limit v_limit
     for update of o skip locked
   loop
-    update public.orders
+    update public.orders u
     set
       stage = 'abandoned',
       abandoned_at = v_now,
       updated_at = v_now
-    where id = v_rec.id
-      and workspace_id = v_rec.workspace_id;
+    where u.id = v_rec.id
+      and u.workspace_id = v_rec.workspace_id;
 
     insert into public.order_events (
       workspace_id,
@@ -214,13 +214,13 @@ begin
     end if;
     v_to_status := 'confirmed';
 
-    update public.orders
+    update public.orders u
     set
       fulfillment_status = 'confirmed',
-      confirmed_at = coalesce(confirmed_at, now()),
+      confirmed_at = coalesce(u.confirmed_at, now()),
       updated_at = now()
-    where id = p_order_id
-      and workspace_id = p_workspace_id;
+    where u.id = p_order_id
+      and u.workspace_id = p_workspace_id;
 
     insert into public.order_events (
       workspace_id,
@@ -276,12 +276,12 @@ begin
 
   v_to_status := 'cancelled';
 
-  update public.orders
+  update public.orders u
   set
     fulfillment_status = 'cancelled',
     updated_at = now()
-  where id = p_order_id
-    and workspace_id = p_workspace_id;
+  where u.id = p_order_id
+    and u.workspace_id = p_workspace_id;
 
   insert into public.order_events (
     workspace_id,
@@ -396,11 +396,11 @@ begin
   end if;
 
   begin
-    update public.workspaces
+    update public.workspaces w
     set
       telegram_chat_id = p_chat_id,
       telegram_connect_code = null
-    where id = v_ws_id;
+    where w.id = v_ws_id;
   exception
     when unique_violation then
       return query select null::uuid, null::text, false, false, true;
@@ -463,9 +463,9 @@ begin
   end if;
 
   begin
-    update public.workspaces
+    update public.workspaces w
     set telegram_chat_id = p_new_chat_id
-    where id = v_ws_id;
+    where w.id = v_ws_id;
   exception
     when unique_violation then
       return query select null::uuid, false, false, true;
