@@ -11,6 +11,7 @@ export const ERROR_CODES = {
   FUNNEL_INACTIVE: 404,
   CONFLICT: 409,
   INVALID_TRANSITION: 409,
+  INVALID_OFFER: 422,
   PAYMENT_METHOD_DISABLED: 422,
   RATE_LIMITED: 429,
   PROVIDER_ERROR: 502,
@@ -49,7 +50,7 @@ export function jsonOk<T>(data: T, init?: ResponseInit): Response {
   });
 }
 
-export function jsonError(error: unknown): Response {
+export function jsonError(error: unknown, init?: { headers?: HeadersInit }): Response {
   const appError =
     error instanceof AppError ? error : new AppError("INTERNAL", "Ichki xato. Keyinroq urinib ko'ring.");
   if (!(error instanceof AppError)) {
@@ -58,7 +59,7 @@ export function jsonError(error: unknown): Response {
   const body: ApiErr = { ok: false, error: { code: appError.code, message: appError.message } };
   return new Response(JSON.stringify(body), {
     status: appError.status,
-    headers: { "content-type": "application/json; charset=utf-8" },
+    headers: { "content-type": "application/json; charset=utf-8", ...init?.headers },
   });
 }
 

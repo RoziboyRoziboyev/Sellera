@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Lock, Phone as PhoneIcon, User } from "lucide-react";
@@ -8,9 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  isTurnstileClientEnabled,
+  TurnstileWidget,
+} from "@/components/shop/TurnstileWidget";
 import type { LandingOffer } from "@/lib/funnel/queries";
 import { t } from "@/lib/i18n";
-import { format as formatMoney, parseDbTiyin } from "@/lib/money";
+import { format as formatMoney, parseDbTiyin, toSoumNumber } from "@/lib/money";
 import { formatInput, normalize as normalizePhone } from "@/lib/phone";
 import { readStoredAttribution } from "@/lib/tracking/attribution";
 
@@ -30,6 +34,15 @@ function createIdempotencyKey(): string {
   return `idem_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+type FbqWindow = Window & {
+  fbq?: (
+    cmd: string,
+    event: string,
+    params: Record<string, unknown>,
+    options?: { eventID?: string },
+  ) => void;
+};
+
 export function LeadForm({
   funnelId,
   slug,
@@ -43,7 +56,10 @@ export function LeadForm({
   const [phoneValue, setPhoneValue] = useState("+998 ");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [idempotencyKey] = useState<string>(createIdempotencyKey);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   const displayPrice = formatMoney(
     parseDbTiyin(selectedOffer?.priceTiyin ?? fallbackPriceTiyin),
@@ -54,8 +70,16 @@ export function LeadForm({
     if (errorMessage) setErrorMessage(null);
   };
 
+  const handleTurnstileToken = useCallback((token: string | null) => {
+    setTurnstileToken(token);
+    if (token) {
+      setErrorMessage(null);
+    }
+  }, []);
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     setErrorMessage(null);
 
     const trimmedName = name.trim();
@@ -76,7 +100,19 @@ export function LeadForm({
       return;
     }
 
+    if (!selectedOffer) {
+      setErrorMessage(t("errors.invalidOffer"));
+      return;
+    }
+
+    if (isTurnstileClientEnabled() && !turnstileToken) {
+      setErrorMessage(t("landing.turnstileRequired"));
+      return;
+    }
+
+    submittingRef.current = true;
     setIsSubmitting(true);
+
     try {
       const stored = readStoredAttribution();
       const response = await fetch("/api/v1/orders", {
@@ -85,7 +121,7 @@ export function LeadForm({
         body: JSON.stringify({
           funnelId,
           idempotencyKey,
-          offerId: selectedOffer?.id,
+          offerId: selectedOffer.id,
           name: trimmedName,
           phone: phoneResult.phone,
           utm: stored?.utm ?? {},
@@ -93,6 +129,7 @@ export function LeadForm({
           landingUrl:
             stored?.landingUrl ??
             (typeof window !== "undefined" ? window.location.href : undefined),
+          ...(turnstileToken ? { turnstileToken } : {}),
         }),
       });
 
@@ -110,14 +147,32 @@ export function LeadForm({
             ? body.error.message
             : t("landing.orderError"),
         );
+        // Turnstile tokeni bir martalik: xatoda vidjetni yangilaymiz, idempotencyKey saqlanadi.
+        setTurnstileToken(null);
+        setTurnstileResetKey((k) => k + 1);
         return;
+      }
+
+      if (typeof window !== "undefined") {
+        const valueSom = toSoumNumber(
+          parseDbTiyin(selectedOffer.priceTiyin ?? fallbackPriceTiyin),
+        );
+        (window as FbqWindow).fbq?.(
+          "track",
+          "Lead",
+          { value: valueSom, currency: "UZS" },
+          { eventID: body.data.eventId },
+        );
       }
 
       const target = `/shop/${encodeURIComponent(slug)}/checkout?t=${encodeURIComponent(body.data.orderToken)}`;
       router.push(target);
     } catch {
       setErrorMessage(t("landing.orderError"));
+      setTurnstileToken(null);
+      setTurnstileResetKey((k) => k + 1);
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -202,6 +257,11 @@ export function LeadForm({
               />
             </div>
           </div>
+
+          <TurnstileWidget
+            onToken={handleTurnstileToken}
+            resetKey={turnstileResetKey}
+          />
 
           {errorMessage && (
             <p

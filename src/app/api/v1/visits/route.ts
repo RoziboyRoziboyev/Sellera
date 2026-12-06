@@ -1,7 +1,10 @@
 import { z, ZodError } from "zod";
 import { adminDb } from "@/lib/db/admin";
 import { AppError, jsonError } from "@/lib/errors";
-import { E2E_FIXTURE_FUNNEL_ID } from "@/lib/funnel/fixtures";
+import {
+  E2E_FIXTURE_FUNNEL_ID,
+  isE2EFixturesEnabled,
+} from "@/lib/funnel/fixtures";
 import { t } from "@/lib/i18n";
 import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
 
@@ -69,7 +72,7 @@ export async function POST(request: Request): Promise<Response> {
     const parsed = visitBodySchema.parse(rawBody);
 
     if (
-      process.env.SELLERA_E2E_FIXTURES === "1" &&
+      isE2EFixturesEnabled() &&
       parsed.funnelId === E2E_FIXTURE_FUNNEL_ID
     ) {
       return new Response(null, { status: 204 });

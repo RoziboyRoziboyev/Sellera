@@ -20,7 +20,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run start -- --port ${port}`,
+    command: `npm run dev -- --port ${port}`,
     port,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

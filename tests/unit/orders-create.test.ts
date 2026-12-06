@@ -1,0 +1,235 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const funnelMaybeSingleMock = vi.fn();
+const rpcMock = vi.fn();
+const verifyTurnstileMock = vi.fn();
+
+vi.mock("@/lib/db/admin", () => ({
+  adminDb: () => ({
+    from: (table: string) => {
+      if (table === "funnels") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: funnelMaybeSingleMock,
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    },
+    rpc: rpcMock,
+  }),
+}));
+
+vi.mock("@/lib/turnstile", () => ({
+  verifyTurnstileToken: (...args: unknown[]) => verifyTurnstileMock(...args),
+}));
+
+import { POST } from "@/app/api/v1/orders/route";
+
+const FUNNEL_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const WORKSPACE_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const OFFER_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const ORDER_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+
+function makeOrderRequest(
+  payload: Record<string, unknown>,
+  headers: Record<string, string> = {},
+) {
+  return new Request("http://localhost:3000/api/v1/orders", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-forwarded-for": "203.0.113.55, 10.0.0.1",
+      "user-agent": "SelleraTest/1.0",
+      ...headers,
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+function validPayload(overrides: Record<string, unknown> = {}) {
+  return {
+    funnelId: FUNNEL_ID,
+    idempotencyKey: "idem-12345678-abcd",
+    offerId: OFFER_ID,
+    name: "Alisher Karimov",
+    phone: "+998 (90) 123-45-67",
+    utm: { source: "fb", medium: "paid", campaign: "Watch_Dec" },
+    fb: { adId: "ad_42", fbclid: "IwAR_abc", fbc: "fb.1.1000.IwAR_abc" },
+    landingUrl: "https://sellera.uz/shop/watch?utm_source=fb",
+    ...overrides,
+  };
+}
+
+describe("POST /api/v1/orders (createLeadOrder)", () => {
+  beforeEach(() => {
+    funnelMaybeSingleMock.mockReset();
+    rpcMock.mockReset();
+    verifyTurnstileMock.mockReset();
+
+    verifyTurnstileMock.mockResolvedValue({ ok: true, skipped: true });
+    funnelMaybeSingleMock.mockResolvedValue({
+      data: { id: FUNNEL_ID, workspace_id: WORKSPACE_ID },
+      error: null,
+    });
+    rpcMock.mockImplementation(async (fn: string) => {
+      if (fn === "rate_limit_hit") {
+        return { data: true, error: null };
+      }
+      if (fn === "create_lead_order") {
+        return {
+          data: [
+            {
+              order_id: ORDER_ID,
+              public_token: "tok_32bytes_base64url",
+              number: 1001,
+              is_new: true,
+            },
+          ],
+          error: null,
+        };
+      }
+      throw new Error(`Unexpected RPC ${fn}`);
+    });
+  });
+
+  it("creates lead order, ignores client price fields, and returns { orderToken, orderNumber, eventId }", async () => {
+    const res = await POST(
+      makeOrderRequest(validPayload({ priceTiyin: 1, totalTiyin: 1 })),
+    );
+
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json).toEqual({
+      ok: true,
+      data: {
+        orderToken: "tok_32bytes_base64url",
+        orderNumber: 1001,
+        eventId: `${ORDER_ID}:Lead`,
+      },
+    });
+
+    expect(rpcMock).toHaveBeenNthCalledWith(1, "rate_limit_hit", {
+      p_key: "ord:ip:203.0.113.55",
+      p_window_sec: 60,
+      p_max: 5,
+    });
+    expect(rpcMock).toHaveBeenNthCalledWith(2, "rate_limit_hit", {
+      p_key: "ord:ph:998901234567",
+      p_window_sec: 3600,
+      p_max: 3,
+    });
+
+    const createCall = rpcMock.mock.calls.find(
+      (call) => call[0] === "create_lead_order",
+    );
+    expect(createCall).toBeTruthy();
+    const params = createCall![1] as Record<string, unknown>;
+    expect(params.p_workspace_id).toBe(WORKSPACE_ID);
+    expect(params.p_funnel_id).toBe(FUNNEL_ID);
+    expect(params.p_offer_id).toBe(OFFER_ID);
+    expect(params.p_customer_phone).toBe("998901234567");
+    expect(params.p_client_ip).toBe("203.0.113.55");
+    expect(typeof params.p_public_token).toBe("string");
+    expect((params.p_public_token as string).length).toBeGreaterThanOrEqual(40);
+    // Narx va product_id brauzerdan olinmaydi
+    expect(params).not.toHaveProperty("p_subtotal_tiyin");
+    expect(params).not.toHaveProperty("p_total_tiyin");
+    expect(params).not.toHaveProperty("p_product_id");
+  });
+
+  it("rejects invalid Zod payload with 400 VALIDATION", async () => {
+    const res = await POST(
+      makeOrderRequest(validPayload({ name: "A", offerId: "bad-uuid" })),
+    );
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.ok).toBe(false);
+    expect(json.error.code).toBe("VALIDATION");
+  });
+
+  it("rejects invalid Uzbekistan mobile prefix with 400 INVALID_PHONE", async () => {
+    const res = await POST(
+      makeOrderRequest(validPayload({ phone: "+998 12 345 67 89" })),
+    );
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.ok).toBe(false);
+    expect(json.error.code).toBe("INVALID_PHONE");
+  });
+
+  it("returns 404 FUNNEL_INACTIVE when funnel is inactive or missing", async () => {
+    funnelMaybeSingleMock.mockResolvedValueOnce({ data: null, error: null });
+
+    const res = await POST(makeOrderRequest(validPayload()));
+
+    expect(res.status).toBe(404);
+    const json = await res.json();
+    expect(json.error.code).toBe("FUNNEL_INACTIVE");
+  });
+
+  it("returns 422 INVALID_OFFER when offer does not belong to funnel", async () => {
+    rpcMock.mockImplementation(async (fn: string) => {
+      if (fn === "rate_limit_hit") return { data: true, error: null };
+      return { data: null, error: { message: "OFFER_NOT_FOUND" } };
+    });
+
+    const res = await POST(makeOrderRequest(validPayload()));
+
+    expect(res.status).toBe(422);
+    const json = await res.json();
+    expect(json.error.code).toBe("INVALID_OFFER");
+  });
+
+  it("returns 429 RATE_LIMITED when IP or phone limit is exceeded", async () => {
+    rpcMock.mockImplementation(async (fn: string, args: { p_key: string }) => {
+      if (fn === "rate_limit_hit" && args.p_key.startsWith("ord:ip:")) {
+        return { data: false, error: null };
+      }
+      return { data: true, error: null };
+    });
+
+    const ipBlocked = await POST(makeOrderRequest(validPayload()));
+    expect(ipBlocked.status).toBe(429);
+    expect(ipBlocked.headers.get("retry-after")).toBe("60");
+    expect((await ipBlocked.json()).error.code).toBe("RATE_LIMITED");
+
+    rpcMock.mockImplementation(async (fn: string, args: { p_key: string }) => {
+      if (fn === "rate_limit_hit" && args.p_key.startsWith("ord:ph:")) {
+        return { data: false, error: null };
+      }
+      return { data: true, error: null };
+    });
+
+    const phoneBlocked = await POST(makeOrderRequest(validPayload()));
+    expect(phoneBlocked.status).toBe(429);
+    expect(phoneBlocked.headers.get("retry-after")).toBe("3600");
+    expect((await phoneBlocked.json()).error.code).toBe("RATE_LIMITED");
+  });
+
+  it("sets p_client_ip to null when IP headers are invalid for inet", async () => {
+    const res = await POST(
+      makeOrderRequest(validPayload(), {
+        "x-forwarded-for": "not-an-ip",
+        "x-real-ip": "also-bad",
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    const createCall = rpcMock.mock.calls.find(
+      (call) => call[0] === "create_lead_order",
+    );
+    expect((createCall![1] as Record<string, unknown>).p_client_ip).toBeNull();
+    expect(rpcMock).toHaveBeenNthCalledWith(1, "rate_limit_hit", {
+      p_key: "ord:ip:unknown",
+      p_window_sec: 60,
+      p_max: 5,
+    });
+  });
+});
