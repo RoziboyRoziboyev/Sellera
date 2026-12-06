@@ -4,10 +4,15 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CheckoutClient } from "@/components/shop/CheckoutClient";
 import { PixelScript } from "@/components/shop/PixelScript";
+import {
+  isE2EFixtureAtmosConnected,
+  isE2EFixturesEnabled,
+} from "@/lib/funnel/fixtures";
 import { t } from "@/lib/i18n";
 import { toSoumNumber } from "@/lib/money";
 import { getOrderByToken } from "@/lib/orders/by-token";
 import { computeCheckoutOptions } from "@/lib/orders/pricing";
+import { isAtmosConnected } from "@/lib/payments/atmos";
 
 export const metadata: Metadata = {
   title: `${t("checkout.title")} — ${t("common.appName")}`,
@@ -40,6 +45,11 @@ async function CheckoutServerContent({
     );
   }
 
+  const atmosConnected =
+    order.isFixture && isE2EFixturesEnabled()
+      ? isE2EFixtureAtmosConnected(order.funnel.slug)
+      : await isAtmosConnected(order.workspaceId);
+
   const options = computeCheckoutOptions({
     offer: {
       priceTiyin: order.offer.priceTiyin,
@@ -47,6 +57,7 @@ async function CheckoutServerContent({
     },
     deliveryFeeTiyin: order.funnel.deliveryFeeTiyin,
     paymentSettings: order.funnel.paymentSettings,
+    atmosConnected,
   });
 
   return (

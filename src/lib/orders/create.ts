@@ -4,6 +4,7 @@ import { adminDb } from "@/lib/db/admin";
 import { AppError } from "@/lib/errors";
 import {
   createE2EFixtureLeadOrder,
+  E2E_FIXTURE_ATMOS_FUNNEL_ID,
   E2E_FIXTURE_FUNNEL_ID,
   isE2EFixturesEnabled,
 } from "@/lib/funnel/fixtures";
@@ -122,7 +123,9 @@ export async function createLeadOrder(
   await verifyTurnstileToken(rawTurnstileToken, clientIp);
 
   const useFixture =
-    isE2EFixturesEnabled() && rawObj?.funnelId === E2E_FIXTURE_FUNNEL_ID;
+    isE2EFixturesEnabled() &&
+    (rawObj?.funnelId === E2E_FIXTURE_FUNNEL_ID ||
+      rawObj?.funnelId === E2E_FIXTURE_ATMOS_FUNNEL_ID);
 
   // 2. IP rate limit (5/daq) — IP aniqlanmasa (null) o'tkazib yuboriladi, umumiy unknown bucket ishlatilmaydi
   if (clientIp !== null) {

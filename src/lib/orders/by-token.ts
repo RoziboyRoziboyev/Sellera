@@ -43,6 +43,7 @@ export interface OrderByTokenData {
   funnel: {
     id: string;
     slug: string;
+    locale?: "uz" | "ru" | "en";
     shopName: string;
     privacyUrl: string;
     deliveryFeeTiyin: Tiyin;
@@ -51,6 +52,7 @@ export interface OrderByTokenData {
   product: {
     id: string;
     name: string;
+    mxikCode?: string | null;
   };
   offer: {
     id: string | null;
@@ -108,13 +110,13 @@ export async function getOrderByToken(
       .maybeSingle(),
     db
       .from("funnels")
-      .select("id, slug, content, delivery_fee_tiyin, payment_settings")
+      .select("id, slug, locale, content, delivery_fee_tiyin, payment_settings")
       .eq("workspace_id", workspaceId)
       .eq("id", order.funnel_id)
       .maybeSingle(),
     db
       .from("products")
-      .select("id, name")
+      .select("id, name, mxik_code")
       .eq("workspace_id", workspaceId)
       .eq("id", order.product_id)
       .maybeSingle(),
@@ -193,6 +195,8 @@ export async function getOrderByToken(
     funnel: {
       id: String(funnel.id),
       slug: String(funnel.slug),
+      locale:
+        funnel.locale === "ru" || funnel.locale === "en" ? funnel.locale : "uz",
       shopName: content.shopName,
       privacyUrl: content.privacyUrl || "/maxfiylik",
       deliveryFeeTiyin: parseDbTiyin(funnel.delivery_fee_tiyin),
@@ -201,6 +205,7 @@ export async function getOrderByToken(
     product: {
       id: String(product.id),
       name: String(product.name),
+      mxikCode: product.mxik_code ? String(product.mxik_code) : null,
     },
     offer: {
       id: offerRow ? String(offerRow.id) : null,

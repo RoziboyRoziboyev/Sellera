@@ -19,6 +19,9 @@ where exists (select 1 from cron.job where jobname = 'sellera-rate-limits-cleanu
 select cron.unschedule('sellera-telegram-updates-cleanup')
 where exists (select 1 from cron.job where jobname = 'sellera-telegram-updates-cleanup');
 
+select cron.unschedule('sellera-payment-poll')
+where exists (select 1 from cron.job where jobname = 'sellera-payment-poll');
+
 -- Har daqiqada outbox worker ni chaqirish (Vercel /api/cron/outbox, 50s ishlaydi)
 select cron.schedule(
   'sellera-outbox',
@@ -48,4 +51,21 @@ select cron.schedule(
   'sellera-telegram-updates-cleanup',
   '15 3 * * *',
   $$select public.telegram_updates_cleanup();$$
+);
+
+-- Har 5 daqiqada kutilayotgan Atmos to'lovlarini tekshirish (24h dan eskilarini expired qilish)
+select cron.schedule(
+  'sellera-payment-poll',
+  '*/5 * * * *',
+  $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_site_url') || '/api/cron/payment-poll',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_cron_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 10000
+  );
+  $$
 );

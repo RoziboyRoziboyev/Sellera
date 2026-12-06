@@ -25,7 +25,10 @@ import {
 import { getDistrictsForRegion, UZ_REGIONS } from "@/config/regions";
 import { t } from "@/lib/i18n";
 import { format as formatMoney, parseDbTiyin, toSoumNumber } from "@/lib/money";
-import type { CheckoutOptionsResult } from "@/lib/orders/pricing";
+import type {
+  CheckoutOptionsResult,
+  PaymentMethod,
+} from "@/lib/orders/pricing";
 
 interface CheckoutClientProps {
   slug: string;
@@ -73,8 +76,16 @@ export function CheckoutClient({
   const openedTrackedRef = useRef(false);
   const submittingRef = useRef(false);
 
-  const [selectedMethod, setSelectedMethod] = useState<"cod" | null>(
-    options.cod ? "cod" : null,
+  const defaultMethod: PaymentMethod | null = options.atmosFull?.enabled
+    ? "atmos_full"
+    : options.cod
+      ? "cod"
+      : options.atmosPrepay?.enabled
+        ? "atmos_prepay"
+        : null;
+
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(
+    defaultMethod,
   );
   const [region, setRegion] = useState<string>(initialRegion ?? "");
   const [district, setDistrict] = useState<string>(initialDistrict ?? "");
@@ -122,46 +133,64 @@ export function CheckoutClient({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submittingRef.current || selectedMethod !== "cod") return;
+    if (submittingRef.current || !selectedMethod) return;
     setErrorMessage(null);
 
-    if (!region.trim()) {
-      setErrorMessage(t("checkout.regionRequired"));
-      return;
+    const requiresAddress =
+      selectedMethod === "cod" || selectedMethod === "atmos_prepay";
+
+    if (requiresAddress) {
+      if (!region.trim()) {
+        setErrorMessage(t("checkout.regionRequired"));
+        return;
+      }
+      if (!district.trim()) {
+        setErrorMessage(t("checkout.districtRequired"));
+        return;
+      }
+      if (address.trim().length < 3) {
+        setErrorMessage(t("checkout.addressTooShort"));
+        return;
+      }
     }
-    if (!district.trim()) {
-      setErrorMessage(t("checkout.districtRequired"));
-      return;
-    }
-    if (address.trim().length < 3) {
-      setErrorMessage(t("checkout.addressTooShort"));
-      return;
-    }
+
+    const hasAddress =
+      Boolean(region.trim()) &&
+      Boolean(district.trim()) &&
+      address.trim().length >= 3;
 
     submittingRef.current = true;
     setIsSubmitting(true);
     let navigated = false;
 
     try {
-      const response = await fetch(
-        `/api/v1/orders/${encodeURIComponent(token)}/pay`,
-        {
+      const requestPay = () =>
+        fetch(`/api/v1/orders/${encodeURIComponent(token)}/pay`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            method: "cod",
-            address: {
-              region: region.trim(),
-              district: district.trim(),
-              address: address.trim(),
-              ...(comment.trim() ? { comment: comment.trim() } : {}),
-            },
+            method: selectedMethod,
+            ...(hasAddress
+              ? {
+                  address: {
+                    region: region.trim(),
+                    district: district.trim(),
+                    address: address.trim(),
+                    ...(comment.trim() ? { comment: comment.trim() } : {}),
+                  },
+                }
+              : {}),
           }),
-        },
-      );
+        });
+
+      let response = await requestPay();
+      if (response.status === 409) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        response = await requestPay();
+      }
 
       const body = (await response.json().catch(() => null)) as
-        | { ok: true; data: { placed: boolean } }
+        | { ok: true; data: { placed?: boolean; redirectUrl?: string } }
         | { ok: false; error?: { message?: string } }
         | null;
 
@@ -175,6 +204,10 @@ export function CheckoutClient({
       }
 
       navigated = true;
+      if (body.data.redirectUrl) {
+        window.location.assign(body.data.redirectUrl);
+        return;
+      }
       router.push(
         `/shop/${encodeURIComponent(slug)}/result?t=${encodeURIComponent(token)}`,
       );
@@ -283,88 +316,191 @@ export function CheckoutClient({
             )}
 
             <div className="grid gap-3">
-              {/* 1. To'liq onlayn (Atmos — M5 da ulanadi) */}
-              {options.atmosFull && (
-                <Card
-                  data-testid="method-card-atmos_full"
-                  aria-disabled="true"
-                  className="relative cursor-not-allowed rounded-2xl border-2 border-slate-200 bg-slate-50/70 p-4 opacity-75"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <CreditCard
-                        className="mt-0.5 size-5 shrink-0 text-slate-400"
-                        aria-hidden="true"
-                      />
-                      <div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm font-bold text-slate-800">
-                            {t("checkout.fullOnlineTitle")}
-                          </span>
-                          {fullIncentiveLabel && (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-brand-strong">
-                              {fullIncentiveLabel}
+              {/* 1. To'liq onlayn (Atmos) */}
+              {options.atmosFull &&
+                (options.atmosFull.enabled ? (
+                  <button
+                    type="button"
+                    data-testid="method-card-atmos_full"
+                    onClick={() => setSelectedMethod("atmos_full")}
+                    className="w-full text-left"
+                  >
+                    <Card
+                      className={`rounded-2xl border-2 p-4 transition ${
+                        selectedMethod === "atmos_full"
+                          ? "border-brand bg-emerald-50/50 shadow-xs"
+                          : "border-slate-200 bg-white hover:border-slate-300"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <CreditCard
+                            className="mt-0.5 size-5 shrink-0 text-brand"
+                            aria-hidden="true"
+                          />
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-sm font-bold text-slate-950">
+                                {t("checkout.fullOnlineTitle")}
+                              </span>
+                              {fullIncentiveLabel && (
+                                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-brand-strong">
+                                  {fullIncentiveLabel}
+                                </span>
+                              )}
+                              {selectedMethod === "atmos_full" && (
+                                <CheckCircle2
+                                  className="size-4 text-brand"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-xs text-slate-600">
+                              {t("checkout.fullOnlineDesc")}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right tabular-nums">
+                          <p className="text-sm font-extrabold text-slate-950">
+                            {formatMoney(parseDbTiyin(options.atmosFull.dueNowTiyin))}
+                          </p>
+                        </div>
+                      </div>
+                    </Card>
+                  </button>
+                ) : (
+                  <Card
+                    data-testid="method-card-atmos_full"
+                    aria-disabled="true"
+                    className="relative cursor-not-allowed rounded-2xl border-2 border-slate-200 bg-slate-50/70 p-4 opacity-75"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <CreditCard
+                          className="mt-0.5 size-5 shrink-0 text-slate-400"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-bold text-slate-800">
+                              {t("checkout.fullOnlineTitle")}
                             </span>
-                          )}
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                            {t("checkout.comingSoon")}
-                          </span>
+                            {fullIncentiveLabel && (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-brand-strong">
+                                {fullIncentiveLabel}
+                              </span>
+                            )}
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                              {t("checkout.comingSoon")}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {t("checkout.fullOnlineDesc")}
+                          </p>
                         </div>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {t("checkout.fullOnlineDesc")}
+                      </div>
+                      <div className="shrink-0 text-right tabular-nums">
+                        <p className="text-sm font-extrabold text-slate-900">
+                          {formatMoney(parseDbTiyin(options.atmosFull.dueNowTiyin))}
                         </p>
                       </div>
                     </div>
-                    <div className="shrink-0 text-right tabular-nums">
-                      <p className="text-sm font-extrabold text-slate-900">
-                        {formatMoney(parseDbTiyin(options.atmosFull.dueNowTiyin))}
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-              )}
+                  </Card>
+                ))}
 
-              {/* 2. Predoplata (Atmos — M5 da ulanadi) */}
-              {options.atmosPrepay && (
-                <Card
-                  data-testid="method-card-atmos_prepay"
-                  aria-disabled="true"
-                  className="relative cursor-not-allowed rounded-2xl border-2 border-slate-200 bg-slate-50/70 p-4 opacity-75"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <Wallet
-                        className="mt-0.5 size-5 shrink-0 text-slate-400"
-                        aria-hidden="true"
-                      />
-                      <div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm font-bold text-slate-800">
-                            {t("checkout.prepayTitle")}
-                          </span>
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                            {t("checkout.comingSoon")}
-                          </span>
+              {/* 2. Predoplata (Atmos) */}
+              {options.atmosPrepay &&
+                (options.atmosPrepay.enabled ? (
+                  <button
+                    type="button"
+                    data-testid="method-card-atmos_prepay"
+                    onClick={() => setSelectedMethod("atmos_prepay")}
+                    className="w-full text-left"
+                  >
+                    <Card
+                      className={`rounded-2xl border-2 p-4 transition ${
+                        selectedMethod === "atmos_prepay"
+                          ? "border-brand bg-emerald-50/50 shadow-xs"
+                          : "border-slate-200 bg-white hover:border-slate-300"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <Wallet
+                            className="mt-0.5 size-5 shrink-0 text-brand"
+                            aria-hidden="true"
+                          />
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-sm font-bold text-slate-950">
+                                {t("checkout.prepayTitle")}
+                              </span>
+                              {selectedMethod === "atmos_prepay" && (
+                                <CheckCircle2
+                                  className="size-4 text-brand"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-xs text-slate-600">
+                              {t("checkout.prepayDesc", {
+                                prepay: formatMoney(
+                                  parseDbTiyin(options.atmosPrepay.prepayTiyin),
+                                ),
+                              })}
+                            </p>
+                          </div>
                         </div>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {t("checkout.prepayDesc", {
-                            prepay: formatMoney(
-                              parseDbTiyin(options.atmosPrepay.prepayTiyin),
-                            ),
-                          })}
+                        <div className="shrink-0 text-right tabular-nums">
+                          <p className="text-sm font-extrabold text-slate-950">
+                            {formatMoney(
+                              parseDbTiyin(options.atmosPrepay.dueNowTiyin),
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    </Card>
+                  </button>
+                ) : (
+                  <Card
+                    data-testid="method-card-atmos_prepay"
+                    aria-disabled="true"
+                    className="relative cursor-not-allowed rounded-2xl border-2 border-slate-200 bg-slate-50/70 p-4 opacity-75"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <Wallet
+                          className="mt-0.5 size-5 shrink-0 text-slate-400"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-bold text-slate-800">
+                              {t("checkout.prepayTitle")}
+                            </span>
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                              {t("checkout.comingSoon")}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {t("checkout.prepayDesc", {
+                              prepay: formatMoney(
+                                parseDbTiyin(options.atmosPrepay.prepayTiyin),
+                              ),
+                            })}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right tabular-nums">
+                        <p className="text-sm font-extrabold text-slate-900">
+                          {formatMoney(
+                            parseDbTiyin(options.atmosPrepay.dueNowTiyin),
+                          )}
                         </p>
                       </div>
                     </div>
-                    <div className="shrink-0 text-right tabular-nums">
-                      <p className="text-sm font-extrabold text-slate-900">
-                        {formatMoney(
-                          parseDbTiyin(options.atmosPrepay.dueNowTiyin),
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-              )}
+                  </Card>
+                ))}
 
               {/* 3. Yetkazganda to'lash (COD) */}
               {options.cod && (
@@ -416,9 +552,10 @@ export function CheckoutClient({
             </div>
           </section>
 
-          {/* COD manzil formasi */}
-          {selectedMethod === "cod" && options.cod && (
+          {/* Manzil formasi (COD va predoplata uchun majburiy) + yuborish */}
+          {selectedMethod && (
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              {(selectedMethod === "cod" || selectedMethod === "atmos_prepay") && (
               <Card className="space-y-3.5 rounded-2xl border-slate-200 bg-white p-4 shadow-xs">
                 <div className="flex items-center gap-2">
                   <MapPin
@@ -526,13 +663,23 @@ export function CheckoutClient({
                   />
                 </div>
               </Card>
+              )}
 
               <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm">
                 <span className="font-medium text-slate-600">
                   {t("checkout.codTotalLabel")}
                 </span>
                 <span className="text-base font-extrabold text-slate-950 tabular-nums">
-                  {formatMoney(parseDbTiyin(options.cod.totalTiyin))}
+                  {formatMoney(
+                    parseDbTiyin(
+                      selectedMethod === "atmos_full" && options.atmosFull
+                        ? options.atmosFull.dueNowTiyin
+                        : selectedMethod === "atmos_prepay" &&
+                            options.atmosPrepay
+                          ? options.atmosPrepay.dueNowTiyin
+                          : (options.cod?.totalTiyin ?? "0"),
+                    ),
+                  )}
                 </span>
               </div>
 
@@ -552,7 +699,9 @@ export function CheckoutClient({
               >
                 {isSubmitting
                   ? t("checkout.submitting")
-                  : t("checkout.submitCod")}
+                  : selectedMethod === "cod"
+                    ? t("checkout.submitCod")
+                    : t("checkout.submitPay")}
               </Button>
             </form>
           )}

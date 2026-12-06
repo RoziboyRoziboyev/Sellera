@@ -13,6 +13,17 @@ vi.mock("@/lib/orders/by-token", () => ({
 vi.mock("@/lib/db/admin", () => ({
   adminDb: () => ({
     rpc: rpcMock,
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          eq: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({ data: null, error: null }),
+            }),
+          }),
+        }),
+      }),
+    }),
   }),
 }));
 

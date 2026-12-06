@@ -16,6 +16,7 @@ import {
 } from "@/lib/telegram/render";
 
 export const E2E_FIXTURE_FUNNEL_ID = "11111111-1111-4111-8111-111111111111";
+export const E2E_FIXTURE_ATMOS_FUNNEL_ID = "11111111-1111-4111-8111-111111111112";
 export const E2E_FIXTURE_WORKSPACE_ID = "22222222-2222-4222-8222-222222222222";
 export const E2E_FIXTURE_PRODUCT_ID = "33333333-3333-4333-8333-333333333333";
 
@@ -135,17 +136,25 @@ export function getE2EFixtureFunnel(slug: string): LandingFunnelData | null {
     return null;
   }
 
-  if (slug !== "test") {
-    return null;
+  if (slug === "test") {
+    return TEST_FUNNEL;
   }
-
-  return TEST_FUNNEL;
+  if (slug === "test-atmos") {
+    return {
+      ...TEST_FUNNEL,
+      id: E2E_FIXTURE_ATMOS_FUNNEL_ID,
+      slug: "test-atmos",
+    };
+  }
+  return null;
 }
 
 interface FixtureOrderRecord {
   orderId: string;
   orderToken: string;
   orderNumber: number;
+  funnelId: string;
+  funnelSlug: string;
   offerId: string;
   customerName: string;
   customerPhone: string;
@@ -177,11 +186,26 @@ export interface FixtureTelegramCall {
   replyMarkup: TelegramInlineKeyboardMarkup;
 }
 
+export interface FixturePaymentRecord {
+  paymentId: string;
+  accountNo: number;
+  orderId: string;
+  orderToken: string;
+  kind: "full" | "prepay";
+  amountTiyin: bigint;
+  state: "pending" | "paid" | "failed" | "cancelled";
+  providerTxnId: string;
+  redirectUrl: string;
+}
+
 interface FixtureStore {
   byIdempotency: Map<string, FixtureOrderRecord>;
   byPhone: Map<string, FixtureOrderRecord>;
   byToken: Map<string, FixtureOrderRecord>;
   byId: Map<string, FixtureOrderRecord>;
+  paymentsByAccountNo: Map<number, FixturePaymentRecord>;
+  atmosConnected: boolean;
+  paymentSeq: number;
   telegramCalls: FixtureTelegramCall[];
   telegramMsgSeq: number;
   seq: number;
@@ -198,6 +222,9 @@ function getFixtureStore(): FixtureStore {
       byPhone: new Map<string, FixtureOrderRecord>(),
       byToken: new Map<string, FixtureOrderRecord>(),
       byId: new Map<string, FixtureOrderRecord>(),
+      paymentsByAccountNo: new Map<number, FixturePaymentRecord>(),
+      atmosConnected: false,
+      paymentSeq: 1,
       telegramCalls: [],
       telegramMsgSeq: 5001,
       seq: 1001,
@@ -227,9 +254,14 @@ export function createE2EFixtureLeadOrder(input: {
   if (!isE2EFixturesEnabled()) {
     throw new AppError("INTERNAL", "E2E fixture rejimi o'chirilgan");
   }
-  if (input.funnelId !== E2E_FIXTURE_FUNNEL_ID) {
+  if (
+    input.funnelId !== E2E_FIXTURE_FUNNEL_ID &&
+    input.funnelId !== E2E_FIXTURE_ATMOS_FUNNEL_ID
+  ) {
     throw new AppError("FUNNEL_INACTIVE", "Voronka topilmadi");
   }
+  const funnelSlug =
+    input.funnelId === E2E_FIXTURE_ATMOS_FUNNEL_ID ? "test-atmos" : "test";
   const offer = TEST_FUNNEL.offers.find((o) => o.id === input.offerId);
   if (!offer) {
     throw new AppError("INVALID_OFFER", "Tanlangan paket topilmadi");
@@ -266,6 +298,8 @@ export function createE2EFixtureLeadOrder(input: {
     orderId: randomUUID(),
     orderToken: randomBytes(32).toString("base64url"),
     orderNumber: store.seq++,
+    funnelId: input.funnelId,
+    funnelSlug,
     offerId: offer.id,
     customerName: input.name ?? "Xaridor",
     customerPhone: input.phone,
@@ -307,7 +341,7 @@ export function getE2EFixtureOrderByToken(
   }
   const record = getFixtureStore().byToken.get(token);
   if (!record) return null;
-  if (expectedSlug && expectedSlug !== TEST_FUNNEL.slug) return null;
+  if (expectedSlug && expectedSlug !== record.funnelSlug) return null;
 
   const offer =
     TEST_FUNNEL.offers.find((o) => o.id === record.offerId) ??
@@ -340,8 +374,9 @@ export function getE2EFixtureOrderByToken(
       metaPixelId: TEST_FUNNEL.workspace.metaPixelId,
     },
     funnel: {
-      id: TEST_FUNNEL.id,
-      slug: TEST_FUNNEL.slug,
+      id: record.funnelId,
+      slug: record.funnelSlug,
+      locale: "uz",
       shopName: TEST_FUNNEL.content.shopName,
       privacyUrl: TEST_FUNNEL.content.privacyUrl,
       deliveryFeeTiyin: parseDbTiyin(TEST_FUNNEL.deliveryFeeTiyin),
@@ -350,6 +385,7 @@ export function getE2EFixtureOrderByToken(
     product: {
       id: TEST_FUNNEL.product.id,
       name: TEST_FUNNEL.product.name,
+      mxikCode: "12345678001000000",
     },
     offer: {
       id: offer.id,
@@ -467,4 +503,109 @@ export function getE2EFixtureTelegramCalls(
   return orderToken
     ? calls.filter((c) => c.orderToken === orderToken)
     : [...calls];
+}
+
+export function isE2EFixtureAtmosConnected(funnelSlug?: string): boolean {
+  if (!isE2EFixturesEnabled()) return false;
+  if (funnelSlug === "test-atmos") return true;
+  return getFixtureStore().atmosConnected;
+}
+
+export function setE2EFixtureAtmosConnected(enabled: boolean): void {
+  if (!isE2EFixturesEnabled()) return;
+  getFixtureStore().atmosConnected = enabled;
+}
+
+export function startE2EFixtureAtmosPayment(
+  token: string,
+  input: {
+    kind: "full" | "prepay";
+    amountTiyin: bigint;
+    discountTiyin: bigint;
+    deliveryFeeTiyin: bigint;
+    totalTiyin: bigint;
+    prepayTiyin: bigint;
+    region?: string | null;
+    district?: string | null;
+    address?: string | null;
+    comment?: string | null;
+    returnUrl: string;
+  },
+): FixturePaymentRecord {
+  if (!isE2EFixturesEnabled()) {
+    throw new AppError("INTERNAL", "E2E fixture rejimi o'chirilgan");
+  }
+  const store = getFixtureStore();
+  const record = store.byToken.get(token);
+  if (!record) throw new AppError("NOT_FOUND", "Buyurtma topilmadi");
+
+  for (const pay of store.paymentsByAccountNo.values()) {
+    if (
+      pay.orderId === record.orderId &&
+      pay.kind === input.kind &&
+      pay.amountTiyin === input.amountTiyin &&
+      pay.state === "pending"
+    ) {
+      return pay;
+    }
+  }
+
+  record.paymentMethod = input.kind === "full" ? "atmos_full" : "atmos_prepay";
+  record.discountTiyin = input.discountTiyin;
+  record.deliveryFeeTiyin = input.deliveryFeeTiyin;
+  record.totalTiyin = input.totalTiyin;
+  record.prepayTiyin = input.prepayTiyin;
+  if (input.region) record.region = input.region;
+  if (input.district) record.district = input.district;
+  if (input.address) record.address = input.address;
+  if (input.comment) record.customerComment = input.comment;
+  record.stage = "payment_started";
+
+  const accountNo = store.paymentSeq++;
+  const providerTxnId = String(700000 + accountNo);
+  const redirectUrl = `${input.returnUrl}${input.returnUrl.includes("?") ? "&" : "?"}mock_atmos=1&invoice=${accountNo}&txn=${providerTxnId}`;
+  const payment: FixturePaymentRecord = {
+    paymentId: randomUUID(),
+    accountNo,
+    orderId: record.orderId,
+    orderToken: record.orderToken,
+    kind: input.kind,
+    amountTiyin: input.amountTiyin,
+    state: "pending",
+    providerTxnId,
+    redirectUrl,
+  };
+  store.paymentsByAccountNo.set(accountNo, payment);
+  return payment;
+}
+
+export function applyE2EFixtureAtmosCallback(input: {
+  invoice: number;
+  transactionId: string;
+  amountTiyin: bigint;
+}): { ok: boolean; message: string; orderToken?: string } {
+  if (!isE2EFixturesEnabled()) {
+    return { ok: false, message: "E2E fixture rejimi o'chirilgan" };
+  }
+  const store = getFixtureStore();
+  const pay = store.paymentsByAccountNo.get(input.invoice);
+  if (!pay) return { ok: false, message: "To'lov topilmadi" };
+  if (pay.providerTxnId !== input.transactionId) {
+    return { ok: false, message: "Tranzaksiya ID mos emas" };
+  }
+  if (pay.state === "paid") {
+    return { ok: true, message: "muvaffaqiyatli", orderToken: pay.orderToken };
+  }
+  if (pay.amountTiyin !== input.amountTiyin) {
+    return { ok: false, message: "To'lov summasi mos emas" };
+  }
+  const order = store.byToken.get(pay.orderToken);
+  if (!order) return { ok: false, message: "Buyurtma topilmadi" };
+
+  pay.state = "paid";
+  order.paidTiyin += input.amountTiyin;
+  order.paymentStatus =
+    order.paidTiyin >= order.totalTiyin ? "paid" : "partially_paid";
+  order.stage = "placed";
+  return { ok: true, message: "muvaffaqiyatli", orderToken: order.orderToken };
 }

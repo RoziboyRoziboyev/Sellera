@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { adminDb } from "@/lib/db/admin";
 import { AppError, jsonError, jsonOk } from "@/lib/errors";
 import { runOutboxWorker } from "@/lib/outbox/worker";
+import { runPaymentPoll } from "@/lib/payments/poll";
 
 export const maxDuration = 60;
 
@@ -24,7 +25,7 @@ function verifyCronSecret(request: Request): boolean {
 /**
  * POST /api/cron/[job]
  * Authorization: Bearer <CRON_SECRET>
- * Mavjud vazifalar: outbox, rate-limits-cleanup, telegram-updates-cleanup
+ * Mavjud vazifalar: outbox, payment-poll, rate-limits-cleanup, telegram-updates-cleanup
  */
 export async function POST(
   request: Request,
@@ -39,6 +40,11 @@ export async function POST(
 
     if (job === "outbox") {
       const stats = await runOutboxWorker({ maxDurationMs: 50_000 });
+      return jsonOk({ job, ...stats });
+    }
+
+    if (job === "payment-poll") {
+      const stats = await runPaymentPoll();
       return jsonOk({ job, ...stats });
     }
 
