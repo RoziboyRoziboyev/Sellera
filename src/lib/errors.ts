@@ -1,3 +1,5 @@
+import { captureServerException } from "@/lib/sentry/capture";
+
 /**
  * Yagona xato formati. API javoblari:
  *   { ok: true, data } yoki { ok: false, error: { code, message } }
@@ -55,6 +57,7 @@ export function jsonError(error: unknown, init?: { headers?: HeadersInit }): Res
     error instanceof AppError ? error : new AppError("INTERNAL", "Ichki xato. Keyinroq urinib ko'ring.");
   if (!(error instanceof AppError)) {
     console.error("[unhandled]", error);
+    captureServerException(error, { tags: { source: "api" } });
   }
   const body: ApiErr = { ok: false, error: { code: appError.code, message: appError.message } };
   return new Response(JSON.stringify(body), {

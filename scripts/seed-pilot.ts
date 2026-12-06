@@ -11,6 +11,8 @@
  */
 import { parseArgs } from "node:util";
 import { randomBytes } from "node:crypto";
+import { createInterface } from "node:readline/promises";
+import { stdin as input, stdout as output } from "node:process";
 import { createClient } from "@supabase/supabase-js";
 import { fromSoum } from "../src/lib/money";
 
@@ -30,6 +32,8 @@ const { values } = parseArgs({
     pixel: { type: "string" },
     mxik: { type: "string" },
     activate: { type: "boolean", default: true },
+    prod: { type: "boolean", default: false },
+    yes: { type: "boolean", default: false },
   },
 });
 
@@ -54,12 +58,46 @@ const offer3 = values.offer3 ? fromSoum(values.offer3) : null;
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) {
-  console.error(".env.local da NEXT_PUBLIC_SUPABASE_URL va SUPABASE_SERVICE_ROLE_KEY bo'lishi kerak");
+  console.error("NEXT_PUBLIC_SUPABASE_URL va SUPABASE_SERVICE_ROLE_KEY muhit o'zgaruvchilari kerak");
   process.exit(1);
 }
-const db = createClient(url, key, { auth: { persistSession: false } });
+const supabaseUrl = url;
+const db = createClient(supabaseUrl, key, { auth: { persistSession: false } });
+
+function isProductionTarget(rawUrl: string, prodFlag: boolean): boolean {
+  if (prodFlag || process.env.npm_lifecycle_event === "onboard:seller") {
+    return true;
+  }
+  try {
+    const { hostname } = new URL(rawUrl);
+    return hostname !== "localhost" && hostname !== "127.0.0.1";
+  } catch {
+    return true;
+  }
+}
+
+async function confirmProductionIfNeeded(): Promise<void> {
+  if (!isProductionTarget(supabaseUrl, Boolean(values.prod)) || values.yes) {
+    return;
+  }
+  console.log("⚠️  DIQQAT: Masofaviy / production bazasiga sotuvchi ulanmoqda!");
+  console.log(`   Workspace: ${shopName} (${shopSlug})`);
+  console.log(`   Voronka:   ${funnelSlug}`);
+  console.log(`   Supabase:  ${supabaseUrl}`);
+  const rl = createInterface({ input, output });
+  try {
+    const answer = await rl.question('Davom etish uchun "ha" deb yozing: ');
+    if (answer.trim().toLowerCase() !== "ha") {
+      console.log("Bekor qilindi.");
+      process.exit(1);
+    }
+  } finally {
+    rl.close();
+  }
+}
 
 async function main() {
+  await confirmProductionIfNeeded();
   // 1. Workspace
   const envMetaPixelId = process.env.META_PIXEL_ID?.trim() || null;
   const metaPixelId = values.pixel ?? envMetaPixelId;
@@ -255,6 +293,13 @@ async function main() {
     console.log(`   Telegram ulash kodi: ${ws.telegram_connect_code}`);
     console.log(`   Telegram guruhni ulash: ${connectLink}`);
   }
+  console.log("");
+  console.log("Keyingi qadamlar:");
+  if (!ws.telegram_chat_id) {
+    console.log("  1. Yuqoridagi Telegram guruhni ulash havolasini ochib, botni sotuvchi guruhiga qo'shing.");
+  }
+  console.log(`  2. ${site}/shop/${funnelSlug} sahifasini ochib, test buyurtma (COD) yuboring.`);
+  console.log("  3. Telegram guruhga xabar kelishini va tugmalar ishlashini tekshiring.");
 }
 
 main().catch((error) => {
