@@ -54,7 +54,6 @@ test.describe("M6 — Abandon cron & late COD recovery", () => {
     await page.getByRole("option", { name: "Toshkent shahri" }).click();
     await page.getByTestId("district-select").click();
     await page.getByRole("option", { name: "Chilonzor tumani" }).click();
-    await page.getByLabel("Ko'cha, uy, xonadon").fill("Navoiy 5");
     await page.getByRole("button", { name: "Buyurtmani tasdiqlash" }).click();
 
     await page.waitForURL(/\/shop\/test\/result\?t=.+/);

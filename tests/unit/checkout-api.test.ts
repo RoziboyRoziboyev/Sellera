@@ -190,6 +190,37 @@ describe("M3 checkout/pay/status API routes", () => {
       });
     });
 
+    it("allows COD with only region and district (street address and comment omitted)", async () => {
+      const res = await payPost(
+        new Request(`http://localhost/api/v1/orders/${TOKEN}/pay`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            method: "cod",
+            address: {
+              region: "Toshkent shahri",
+              district: "Chilonzor tumani",
+            },
+          }),
+        }),
+        makeParams(),
+      );
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true, data: { placed: true } });
+      expect(rpcMock).toHaveBeenCalledWith("place_cod_order", {
+        p_workspace_id: WORKSPACE_ID,
+        p_order_id: ORDER_ID,
+        p_region: "Toshkent shahri",
+        p_district: "Chilonzor tumani",
+        p_address: null,
+        p_comment: null,
+        p_discount_tiyin: "0",
+        p_delivery_fee_tiyin: "2500000",
+        p_total_tiyin: "22400000",
+      });
+    });
+
     it("allows COD on abandoned orders (abandoned -> checkout_opened -> placed)", async () => {
       getOrderByTokenMock.mockResolvedValueOnce(
         makeOrder({ stage: "abandoned" }),

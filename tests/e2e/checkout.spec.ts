@@ -36,7 +36,8 @@ test.describe("M3 — Checkout and COD (/shop/[slug]/checkout -> result)", () =>
     await page.getByTestId("district-select").click();
     await page.getByRole("option", { name: "Chilonzor tumani" }).click();
 
-    await page.getByLabel("Ko'cha, uy, xonadon").fill("Bunyodkor ko'chasi, 12-uy");
+    await expect(page.getByLabel("Ko'cha, uy, xonadon")).toHaveCount(0);
+    await expect(page.getByLabel("Izoh (ixtiyoriy)")).toHaveCount(0);
 
     const payResponsePromise = page.waitForResponse(
       (res) =>
@@ -52,7 +53,7 @@ test.describe("M3 — Checkout and COD (/shop/[slug]/checkout -> result)", () =>
     await page.waitForURL(/\/shop\/test\/result\?t=.+/);
     await expect(page.getByRole("heading", { name: /Rahmat, #\d+!/ })).toBeVisible();
     await expect(
-      page.getByText("Toshkent shahri, Chilonzor tumani, Bunyodkor ko'chasi, 12-uy"),
+      page.getByText("Toshkent shahri, Chilonzor tumani"),
     ).toBeVisible();
   });
 });

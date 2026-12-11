@@ -416,7 +416,7 @@ export function placeE2EFixtureCodOrder(
   input: {
     region: string;
     district: string;
-    address: string;
+    address: string | null;
     comment: string | null;
     discountTiyin: bigint;
     deliveryFeeTiyin: bigint;
