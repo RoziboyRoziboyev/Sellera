@@ -20,7 +20,7 @@ Ushbu qo'llanma production ishlayotganda tez-tez uchraydigan vazifalar va muammo
      --offer2 349000 \
      --offer3 398000
    ```
-   Tasdiqlash so'ralganda `ha` deb yozing. (Bir xil `--slug` bilan qayta ishga tushirilsa, mavjud mahsulot qayta ishlatiladi.)
+   Tasdiqlash so'ralganda `ha` deb yozing. (Qayta ishga tushirilsa, mavjud mahsulot qayta ishlatiladi va voronka mazmuni o'zgarmaydi — mazmun faqat `funnel:content` orqali yangilanadi.)
 4. **Kontent papkasini tayyorlash (`pilots/<mahsulot-slug>/`):**
    - `pilots/_example/` dan namuna olib, `pilots/<mahsulot-slug>/funnel.json` va `pilots/<mahsulot-slug>/images/` ni tayyorlang (bu papka `.gitignore` da, Git'ga tushmaydi).
 5. **Oldindan tekshirish (`--dry-run` — hech narsa yuklamaydi):**

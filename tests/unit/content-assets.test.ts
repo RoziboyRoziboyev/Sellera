@@ -14,7 +14,11 @@ import {
   resolveLocalAssetPath,
   type StorageBucketClient,
 } from "@/lib/funnel/content-assets";
-import { upsertPilotProduct, type PilotProductStore } from "@/lib/funnel/seed-helpers";
+import {
+  buildFunnelWritePlan,
+  upsertPilotProduct,
+  type PilotProductStore,
+} from "@/lib/funnel/seed-helpers";
 
 const tempDirs: string[] = [];
 
@@ -204,6 +208,12 @@ describe("M10 — content-assets va seed-pilot mahsulot qayta ishlatish", () => 
       mxik_code: "12345",
     });
     expect(insertProduct).not.toHaveBeenCalled();
+  });
+
+  it("upsertPilotProduct: yangi voronkada yangi products qatori yaratadi", async () => {
+    const updateProduct = vi.fn(async (id: string) => ({ id }));
+    const insertProduct = vi.fn(async () => ({ id: "prod-new" }));
+    const store: PilotProductStore = { updateProduct, insertProduct };
 
     const created = await upsertPilotProduct(store, {
       workspaceId: "ws-1",
@@ -212,6 +222,66 @@ describe("M10 — content-assets va seed-pilot mahsulot qayta ishlatish", () => 
       mxikCode: null,
     });
     expect(created).toEqual({ id: "prod-new", reused: false });
-    expect(insertProduct).toHaveBeenCalledTimes(1);
+    expect(insertProduct).toHaveBeenCalledWith({
+      workspace_id: "ws-1",
+      name: "Yangi mahsulot",
+      mxik_code: null,
+    });
+    expect(updateProduct).not.toHaveBeenCalled();
+  });
+
+  it("buildFunnelWritePlan: yangi voronkada content yozadi, mavjudida saqlab qoladi, boshqa workspace'da to'xtaydi", () => {
+    const baseInput = {
+      workspaceId: "ws-1",
+      productId: "prod-1",
+      slug: "namuna",
+      status: "active",
+      priceTiyin: "19900000",
+      oldPriceTiyin: "35000000",
+      deliveryFeeTiyin: "0",
+      paymentSettings: { methods: ["cod"] },
+      defaultContent: { headline: "Default" },
+    };
+
+    const insertPlan = buildFunnelWritePlan({
+      ...baseInput,
+      existingFunnel: null,
+    });
+    expect(insertPlan.mode).toBe("insert");
+    if (insertPlan.mode === "insert") {
+      expect(insertPlan.payload.content).toEqual({ headline: "Default" });
+    }
+
+    const updatePlan = buildFunnelWritePlan({
+      ...baseInput,
+      existingFunnel: {
+        id: "fun-1",
+        workspace_id: "ws-1",
+        product_id: "prod-1",
+      },
+    });
+    expect(updatePlan.mode).toBe("update");
+    expect("content" in updatePlan.payload).toBe(false);
+    expect(updatePlan.payload).toEqual({
+      workspace_id: "ws-1",
+      product_id: "prod-1",
+      slug: "namuna",
+      status: "active",
+      price_tiyin: "19900000",
+      old_price_tiyin: "35000000",
+      delivery_fee_tiyin: "0",
+      payment_settings: { methods: ["cod"] },
+    });
+
+    expect(() =>
+      buildFunnelWritePlan({
+        ...baseInput,
+        existingFunnel: {
+          id: "fun-2",
+          workspace_id: "ws-other",
+          product_id: "prod-2",
+        },
+      }),
+    ).toThrow("Bu slug boshqa do'konga tegishli: namuna");
   });
 });
