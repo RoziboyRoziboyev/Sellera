@@ -61,7 +61,7 @@ POST /api/v1/orders                  → orders.stage = lead_captured
    │                           │   → stage = placed, payment_status = paid | partially_paid
    │                           │   → telegram ✅/💳, capi Purchase | Prepaid
    │
-   └── Yetkazganda to'lash ────→ manzil formasi → stage = placed (COD), telegram 📦
+   └── Yetkazganda to'lash ────→ viloyat va tuman formasi → stage = placed (COD), telegram 📦
    ▼
 /shop/{slug}/result?t={token}        ← "Rahmat, #1042" yoki "Kutilmoqda" yoki "Qayta urinish"
 
@@ -210,7 +210,7 @@ Server: Turnstile → rate limit (IP 5/daq, telefon 3/soat) → Zod → telefon 
 { "method": "atmos_full" | "atmos_prepay" | "cod",
   "address": { "region": "...", "district": "...", "address": "...", "comment": "..." } }
 ```
-- `cod` va `atmos_prepay` uchun `address` majburiy; `atmos_full` uchun ixtiyoriy.
+- `cod` va `atmos_prepay` uchun `address.region` va `address.district` majburiy; `address.address` va `comment` ixtiyoriy (checkout formasida yo'q); `atmos_full` uchun ixtiyoriy.
 - Narx serverda qayta hisoblanadi (brauzer summasiga ishonilmaydi).
 - `cod` → `{ placed: true }`.
 - `atmos_*` → `payments` (`created`) → Atmos `merchant/pay/create` → `{ redirectUrl }`.
@@ -401,7 +401,7 @@ Javobdan keyin brauzer Pixel Lead (eventID bilan) va /shop/[slug]/checkout?t=tok
 **Prompt:**
 ```
 AGENTS.md, docs/MVP.md (3.2, 4, 6 "checkout-opened", "pay" (faqat cod), "status") ni o'qi. Maket: "2. To'lov tanlash".
-Vazifa M3: src/lib/orders/pricing.ts (4-bo'lim, barcha unit testlar bilan). /shop/[slug]/checkout sahifasi: paket xulosasi, 3 kartochka (to'liq −X%, predoplata, COD), viloyat→tuman tanlovi (config/regions.ts), manzil. checkout-opened endpoint (birinchi ochilishda outbox capi InitiateCheckout). POST /pay method=cod → stage=placed. /shop/[slug]/result sahifasi (status polling 3 s, 60 s gacha).
+Vazifa M3: src/lib/orders/pricing.ts (4-bo'lim, barcha unit testlar bilan). /shop/[slug]/checkout sahifasi: paket xulosasi, 3 kartochka (to'liq −X%, predoplata, COD), viloyat→tuman tanlovi (config/regions.ts), viloyat va tuman. checkout-opened endpoint (birinchi ochilishda outbox capi InitiateCheckout). POST /pay method=cod → stage=placed. /shop/[slug]/result sahifasi (status polling 3 s, 60 s gacha).
 Atmos tugmalari hozircha "Tez orada" holatida — M5 da ulanadi.
 ```
 **Qabul mezonlari:**
