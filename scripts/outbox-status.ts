@@ -1,10 +1,19 @@
+import { createClient } from "@supabase/supabase-js";
 import {
   createSupabaseOutboxOpsStore,
   formatAgeSeconds,
 } from "../src/lib/outbox/ops";
 
 async function main() {
-  const store = createSupabaseOutboxOpsStore();
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !key) {
+    throw new Error(
+      "NEXT_PUBLIC_SUPABASE_URL va SUPABASE_SERVICE_ROLE_KEY muhit o'zgaruvchilari kerak",
+    );
+  }
+  const db = createClient(url, key, { auth: { persistSession: false } });
+  const store = createSupabaseOutboxOpsStore(db);
   const rows = await store.getStatusSummary();
 
   if (rows.length === 0) {

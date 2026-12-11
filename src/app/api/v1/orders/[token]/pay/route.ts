@@ -22,7 +22,7 @@ import {
 const addressSchema = z.object({
   region: z.string().trim().min(2, "Viloyatni tanlang").max(120),
   district: z.string().trim().min(2, "Tumanni tanlang").max(120),
-  address: z.string().trim().min(3, "Manzilni kiriting").max(500),
+  address: z.string().trim().max(500).optional(),
   comment: z.string().trim().max(500).optional(),
 });
 
@@ -237,11 +237,13 @@ export async function POST(
 
     const comment = addr.comment?.trim() ? addr.comment.trim() : null;
 
+    const streetAddress = addr.address?.trim() ? addr.address.trim() : null;
+
     if (order.isFixture && isE2EFixturesEnabled()) {
       placeE2EFixtureCodOrder(order.publicToken, {
         region: addr.region,
         district: addr.district,
-        address: addr.address,
+        address: streetAddress,
         comment,
         discountTiyin: pricing.discount,
         deliveryFeeTiyin: pricing.delivery,
@@ -257,7 +259,7 @@ export async function POST(
       p_order_id: order.id,
       p_region: addr.region,
       p_district: addr.district,
-      p_address: addr.address,
+      p_address: streetAddress,
       p_comment: comment,
       p_discount_tiyin: pricing.discount.toString(),
       p_delivery_fee_tiyin: pricing.delivery.toString(),

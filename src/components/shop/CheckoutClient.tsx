@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -69,7 +68,6 @@ export function CheckoutClient({
   customerName,
   initialRegion,
   initialDistrict,
-  initialAddress,
   options,
 }: CheckoutClientProps) {
   const router = useRouter();
@@ -89,8 +87,6 @@ export function CheckoutClient({
   );
   const [region, setRegion] = useState<string>(initialRegion ?? "");
   const [district, setDistrict] = useState<string>(initialDistrict ?? "");
-  const [address, setAddress] = useState<string>(initialAddress ?? "");
-  const [comment, setComment] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -148,16 +144,9 @@ export function CheckoutClient({
         setErrorMessage(t("checkout.districtRequired"));
         return;
       }
-      if (address.trim().length < 3) {
-        setErrorMessage(t("checkout.addressTooShort"));
-        return;
-      }
     }
 
-    const hasAddress =
-      Boolean(region.trim()) &&
-      Boolean(district.trim()) &&
-      address.trim().length >= 3;
+    const hasAddress = Boolean(region.trim()) && Boolean(district.trim());
 
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -175,8 +164,6 @@ export function CheckoutClient({
                   address: {
                     region: region.trim(),
                     district: district.trim(),
-                    address: address.trim(),
-                    ...(comment.trim() ? { comment: comment.trim() } : {}),
                   },
                 }
               : {}),
@@ -621,46 +608,6 @@ export function CheckoutClient({
                       ))}
                     </SelectContent>
                   </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="checkout-address"
-                    className="text-xs font-semibold text-slate-700"
-                  >
-                    {t("checkout.addressLabel")}
-                  </Label>
-                  <Input
-                    id="checkout-address"
-                    name="address"
-                    type="text"
-                    required
-                    value={address}
-                    onChange={(e) => {
-                      setAddress(e.target.value);
-                      if (errorMessage) setErrorMessage(null);
-                    }}
-                    placeholder={t("checkout.addressPlaceholder")}
-                    className="h-12 rounded-xl text-base"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="checkout-comment"
-                    className="text-xs font-semibold text-slate-700"
-                  >
-                    {t("checkout.commentLabel")}
-                  </Label>
-                  <Input
-                    id="checkout-comment"
-                    name="comment"
-                    type="text"
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    placeholder={t("checkout.commentPlaceholder")}
-                    className="h-12 rounded-xl text-base"
-                  />
                 </div>
               </Card>
               )}

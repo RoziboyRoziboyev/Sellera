@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js";
 import {
   createSupabaseOutboxOpsStore,
   parseRequeueArgs,
@@ -5,8 +6,16 @@ import {
 } from "../src/lib/outbox/ops";
 
 async function main() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !key) {
+    throw new Error(
+      "NEXT_PUBLIC_SUPABASE_URL va SUPABASE_SERVICE_ROLE_KEY muhit o'zgaruvchilari kerak",
+    );
+  }
   const opts = parseRequeueArgs(process.argv.slice(2));
-  const store = createSupabaseOutboxOpsStore();
+  const db = createClient(url, key, { auth: { persistSession: false } });
+  const store = createSupabaseOutboxOpsStore(db);
   const res = await runOutboxRequeue(store, opts);
 
   console.log(

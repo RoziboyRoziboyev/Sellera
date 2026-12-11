@@ -56,7 +56,6 @@ test.describe("M4 — Telegram fast-path after() on lead & COD", () => {
     await page.getByRole("option", { name: "Toshkent shahri" }).click();
     await page.getByTestId("district-select").click();
     await page.getByRole("option", { name: "Chilonzor tumani" }).click();
-    await page.getByLabel("Ko'cha, uy, xonadon").fill("Bunyodkor 10");
 
     await page.getByRole("button", { name: "Buyurtmani tasdiqlash" }).click();
     await page.waitForURL(/\/shop\/test\/result\?t=.+/);

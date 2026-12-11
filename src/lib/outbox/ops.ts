@@ -1,5 +1,11 @@
 import { parseArgs } from "node:util";
-import { adminDb } from "@/lib/db/admin";
+
+export interface OutboxRpcClient {
+  rpc(
+    fn: string,
+    args?: Record<string, unknown>,
+  ): PromiseLike<{ data: unknown; error: { message: string } | null }>;
+}
 
 export interface OutboxStatusRow {
   topic: string;
@@ -31,8 +37,9 @@ export interface OutboxOpsStore {
   requeueDead(opts: RequeueOptions): Promise<OutboxRequeueRow[]>;
 }
 
-export function createSupabaseOutboxOpsStore(): OutboxOpsStore {
-  const db = adminDb();
+export function createSupabaseOutboxOpsStore(
+  db: OutboxRpcClient,
+): OutboxOpsStore {
   return {
     async getStatusSummary() {
       const { data, error } = await db.rpc("outbox_status_summary");
