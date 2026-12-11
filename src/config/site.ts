@@ -6,7 +6,7 @@ export const SITE_CONFIG = {
   ),
   contactTelegram: "roziboy_marketolog",
   trialPrefillText: "Assalomu alaykum! Sellera sinov davriga yozilmoqchiman.",
-  sampleFunnelPath: "/shop/test-mahsulot",
+  sampleFunnelPath: "/shop/namuna",
 } as const;
 
 export function getTelegramTrialUrl(): string {

@@ -6,9 +6,9 @@ Ushbu qo'llanma production ishlayotganda tez-tez uchraydigan vazifalar va muammo
 
 ## 1. Yangi sotuvchini ulash (30 daqiqada)
 
-1. Sotuvchidan oling: do'kon nomi, mahsulot nomi, narxlar (1/2/3 dona), rasm, Telegram guruh (yoki guruh admini), Pixel ID (bo'lsa).
+1. Sotuvchidan oling: do'kon nomi, mahsulot nomi, narxlar (1/2/3 dona), rasmlar (3–5 ta, `jpg/jpeg/png/webp`, har biri `≤ 3 MB`), matnlar (afzalliklar, sharhlar, FAQ), Telegram guruh (yoki guruh admini), Pixel ID (bo'lsa).
 2. Kompyuterda `.env.production.local` faylida `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL`, `TELEGRAM_BOT_USERNAME` borligini tekshiring.
-3. Terminalda ishga tushiring:
+3. **Voronka va paketlarni yaratish (`onboard:seller`):**
    ```bash
    npm run onboard:seller -- \
      --shop "Do'kon nomi" \
@@ -20,9 +20,38 @@ Ushbu qo'llanma production ishlayotganda tez-tez uchraydigan vazifalar va muammo
      --offer2 349000 \
      --offer3 398000
    ```
-4. Tasdiqlash so'ralganda `ha` deb yozing.
-5. Chiqqan **Telegram guruhni ulash** havolasini sotuvchiga yuboring — u botni guruhga qo'shsin va admin qilsin.
-6. `https://sellera.uz/shop/<mahsulot-slug>` sahifasida 1 ta test COD buyurtma yuborib, Telegram guruhga xabar tushganini tekshiring.
+   Tasdiqlash so'ralganda `ha` deb yozing. (Bir xil `--slug` bilan qayta ishga tushirilsa, mavjud mahsulot qayta ishlatiladi.)
+4. **Kontent papkasini tayyorlash (`pilots/<mahsulot-slug>/`):**
+   - `pilots/_example/` dan namuna olib, `pilots/<mahsulot-slug>/funnel.json` va `pilots/<mahsulot-slug>/images/` ni tayyorlang (bu papka `.gitignore` da, Git'ga tushmaydi).
+5. **Oldindan tekshirish (`--dry-run` — hech narsa yuklamaydi):**
+   ```bash
+   npm run funnel:content:prod -- --dir pilots/<mahsulot-slug> --dry-run
+   ```
+6. **Matn va rasmlarni production'ga yuklash:**
+   ```bash
+   npm run funnel:content:prod -- --dir pilots/<mahsulot-slug> --prod
+   ```
+   > **Eslatma:** Landing sahifasi 60 soniya keshlanadi (`FUNNEL_REVALIDATE_SECONDS`), shuning uchun yangilangan mazmun saytda **1 daqiqagacha** kechikib ko'rinishi mumkin. Eski rasmlar Storage'dan avtomatik o'chirilmaydi.
+7. Chiqqan **Telegram guruhni ulash** havolasini sotuvchiga yuboring — u botni guruhga qo'shsin va admin qilsin.
+8. **Telefonda tekshirish:** `https://sellera.uz/shop/<mahsulot-slug>` sahifasini ochib, rasmlar, paketlar va taymerni ko'zdan kechiring hamda 1 ta test COD buyurtma yuborib, Telegram guruhga xabar tushganini tekshiring.
+
+### Namuna landing (`namuna`) ni chiqarish
+
+Bosh sahifadagi *"Namunani ko'rish"* (`/shop/namuna`) tugmasi uchun:
+```bash
+npm run onboard:seller -- \
+  --shop "Namuna do'kon" \
+  --shop-slug namuna \
+  --product "Aqlli soat" \
+  --slug namuna \
+  --price 199000 \
+  --old-price 350000 \
+  --offer2 349000 \
+  --offer3 398000
+
+npm run funnel:content:prod -- --dir pilots/namuna --dry-run
+npm run funnel:content:prod -- --dir pilots/namuna --prod
+```
 
 ---
 

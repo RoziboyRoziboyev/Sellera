@@ -14,6 +14,7 @@ import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { createClient } from "@supabase/supabase-js";
+import { upsertPilotProduct } from "../src/lib/funnel/seed-helpers";
 import { fromSoum } from "../src/lib/money";
 
 const { values } = parseArgs({
@@ -132,13 +133,49 @@ async function main() {
       ).data;
   if (!ws) throw new Error("Workspace yaratilmadi");
 
-  // 2. Mahsulot
-  const { data: product, error: productError } = await db
-    .from("products")
-    .insert({ workspace_id: ws.id, name: productName, mxik_code: values.mxik ?? null })
-    .select("id")
-    .single();
-  if (productError || !product) throw productError ?? new Error("Mahsulot yaratilmadi");
+  // 2. Mavjud voronkani tekshirish va mahsulotni yaratish/yangilash
+  const { data: existingFunnel } = await db
+    .from("funnels")
+    .select("id, product_id")
+    .eq("slug", funnelSlug)
+    .maybeSingle();
+
+  const product = await upsertPilotProduct(
+    {
+      async updateProduct(productId, workspaceId, patch) {
+        const { data, error } = await db
+          .from("products")
+          .update(patch)
+          .eq("id", productId)
+          .eq("workspace_id", workspaceId)
+          .select("id")
+          .single();
+        if (error || !data) {
+          throw error ?? new Error("Mahsulot yangilanmadi");
+        }
+        return { id: String(data.id) };
+      },
+      async insertProduct(inputRow) {
+        const { data, error } = await db
+          .from("products")
+          .insert(inputRow)
+          .select("id")
+          .single();
+        if (error || !data) {
+          throw error ?? new Error("Mahsulot yaratilmadi");
+        }
+        return { id: String(data.id) };
+      },
+    },
+    {
+      workspaceId: ws.id,
+      existingProductId: existingFunnel?.product_id
+        ? String(existingFunnel.product_id)
+        : null,
+      name: productName,
+      mxikCode: values.mxik ?? null,
+    },
+  );
 
   // 3. Voronka
   const content = {
@@ -177,7 +214,6 @@ async function main() {
     payment_settings: paymentSettings,
   };
 
-  const { data: existingFunnel } = await db.from("funnels").select("id").eq("slug", funnelSlug).maybeSingle();
   const funnel = existingFunnel
     ? (await db.from("funnels").update(funnelPayload).eq("id", existingFunnel.id).select("id").single()).data
     : (await db.from("funnels").insert(funnelPayload).select("id").single()).data;
