@@ -22,8 +22,125 @@
     "providerError": "To'lov tizimiga ulanishda xatolik yuz berdi. Qayta urinib ko'ring."
   },
   "home": {
-    "title": "Sellera — reklamadan to'lovgacha",
-    "subtitle": "Meta reklamasidan kelgan xaridorni to'lovga undaydigan 2 bosqichli voronka. Tez orada."
+    "metaTitle": "Sellera — reklamadan kelgan lidni sotuvga aylantiring",
+    "metaDescription": "Sellera — Instagram va Facebook reklamasi uchun tayyor sotuv sahifasi. Xaridor ism va telefonini qoldiradi, buyurtma beradi, to'lamaganlari esa 3 daqiqada sotuv bo'limingizga — Telegram guruhga tushadi.",
+    "hero": {
+      "title": "Reklamadan kelgan har bir lid — sotuvga",
+      "subtitle": "Sellera — Instagram va Facebook reklamasi uchun tayyor sotuv sahifasi. Xaridor ism va telefonini qoldiradi, buyurtma beradi, to'lamaganlari esa 3 daqiqada sotuv bo'limingizga — Telegram guruhga tushadi.",
+      "primaryCta": "Sinov davriga yozilish",
+      "secondaryCta": "Namunani ko'rish",
+      "note": "Sinov davri bepul. Sahifani o'zimiz tayyorlab beramiz."
+    },
+    "problems": {
+      "title": "Tanish muammo?",
+      "items": [
+        {
+          "title": "Lidlar yo'qoladi",
+          "text": "Direct, izohlar, Google Forma: kimdir yozdi, kimdir javob kutib qoldi."
+        },
+        {
+          "title": "Operator kech qo'ng'iroq qiladi",
+          "text": "Xaridor 2 soatdan keyin mahsulotni allaqachon unutgan yoki boshqadan olgan."
+        },
+        {
+          "title": "Reklama noto'g'ri o'rganadi",
+          "text": "Meta faqat \"lid\" ni ko'radi, kim haqiqatan buyurtma berganini bilmaydi."
+        }
+      ]
+    },
+    "howItWorks": {
+      "title": "Qanday ishlaydi",
+      "steps": [
+        {
+          "title": "Reklama",
+          "text": "Xaridor Instagram yoki Facebook reklamasini bosadi."
+        },
+        {
+          "title": "Sotuv sahifasi",
+          "text": "Tez ochiladigan mobil sahifa: rasmlar, paketlar, taymer. Xaridor ism va telefonini qoldiradi."
+        },
+        {
+          "title": "Buyurtma",
+          "text": "Xaridor viloyat va tumanni tanlab, \"yetkazganda to'lash\" bilan buyurtma beradi. Onlayn to'lov — tez orada."
+        },
+        {
+          "title": "Telegram guruh",
+          "text": "Har bir lid va buyurtma darhol guruhingizga keladi. 3 daqiqada buyurtma bermaganlar alohida belgilanadi — operator aynan ularga qo'ng'iroq qiladi."
+        }
+      ]
+    },
+    "benefits": {
+      "title": "Nima beradi",
+      "items": [
+        {
+          "title": "3 daqiqalik qoida",
+          "text": "Buyurtma bermagan xaridor 3 daqiqada sotuv bo'limida."
+        },
+        {
+          "title": "Telegram tugmalari",
+          "text": "\"Qo'ng'iroq qildim\", \"Tasdiqlash\", \"Bekor\" — kim nima qilgani guruhda ko'rinadi."
+        },
+        {
+          "title": "Takror qo'ng'iroq yo'q",
+          "text": "Xaridor keyin o'zi buyurtma bersa, guruhga \"qo'ng'iroq qilmang\" xabari keladi."
+        },
+        {
+          "title": "Meta Pixel va Conversions API",
+          "text": "Reklama haqiqiy buyurtmalar bo'yicha o'rganadi."
+        },
+        {
+          "title": "UTM va reklama ma'lumotlari",
+          "text": "Har bir lid qaysi reklamadan kelgani saqlanadi."
+        },
+        {
+          "title": "Spam himoyasi",
+          "text": "Soxta va takroriy arizalar filtrlanadi."
+        }
+      ]
+    },
+    "audience": {
+      "title": "Kimlar uchun",
+      "items": [
+        {
+          "title": "Sotuvchilar",
+          "text": "Bitta yoki bir nechta mahsulotni reklama orqali ko'p sotadiganlar."
+        },
+        {
+          "title": "Targetologlar va agentliklar",
+          "text": "Mijozlariga lidni yo'qotmaydigan voronka kerak bo'lganlar."
+        }
+      ]
+    },
+    "trial": {
+      "title": "Sinov davri — bepul",
+      "text": "Dastlabki sotuvchilarni bepul ulaymiz: sotuv sahifangizni tayyorlaymiz, Telegram guruhingizni ulaymiz va reklamangizga moslab beramiz. Joylar cheklangan.",
+      "cta": "Telegram'da yozish"
+    },
+    "faq": {
+      "title": "Ko'p so'raladigan savollar",
+      "items": [
+        {
+          "question": "Menda sayt bo'lishi kerakmi?",
+          "answer": "Yo'q. Sahifa sellera.uz da tayyorlanadi, havolasini reklamaga qo'yasiz."
+        },
+        {
+          "question": "Onlayn to'lov bormi?",
+          "answer": "Tez orada (Uzcard, Humo, Visa, Mastercard). Hozir xaridor yetkazganda to'laydi."
+        },
+        {
+          "question": "CRM bilan ishlaydimi?",
+          "answer": "Hozir hamma lidlar Telegram guruhga tushadi. 5crm bilan ulanish tez orada."
+        },
+        {
+          "question": "Sinov davridan keyin qancha turadi?",
+          "answer": "Oylik obuna. Narxlarni sinov davri oxirida kelishamiz."
+        }
+      ]
+    },
+    "footer": {
+      "copyright": "© Sellera",
+      "telegram": "Telegram"
+    }
   },
   "landing": {
     "trustedBadge": "Ko'rib to'lash",
