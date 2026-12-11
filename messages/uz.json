@@ -53,19 +53,19 @@
       "steps": [
         {
           "title": "Reklama",
-          "text": "xaridor Instagram yoki Facebook reklamasini bosadi."
+          "text": "Xaridor Instagram yoki Facebook reklamasini bosadi."
         },
         {
           "title": "Sotuv sahifasi",
-          "text": "tez ochiladigan mobil sahifa: rasmlar, paketlar, taymer. Xaridor ism va telefonini qoldiradi."
+          "text": "Tez ochiladigan mobil sahifa: rasmlar, paketlar, taymer. Xaridor ism va telefonini qoldiradi."
         },
         {
           "title": "Buyurtma",
-          "text": "xaridor viloyat va tumanni tanlab, \"yetkazganda to'lash\" bilan buyurtma beradi. Onlayn to'lov — tez orada."
+          "text": "Xaridor viloyat va tumanni tanlab, \"yetkazganda to'lash\" bilan buyurtma beradi. Onlayn to'lov — tez orada."
         },
         {
           "title": "Telegram guruh",
-          "text": "har bir lid va buyurtma darhol guruhingizga keladi. 3 daqiqada buyurtma bermaganlar alohida belgilanadi — operator aynan ularga qo'ng'iroq qiladi."
+          "text": "Har bir lid va buyurtma darhol guruhingizga keladi. 3 daqiqada buyurtma bermaganlar alohida belgilanadi — operator aynan ularga qo'ng'iroq qiladi."
         }
       ]
     },
@@ -74,7 +74,7 @@
       "items": [
         {
           "title": "3 daqiqalik qoida",
-          "text": "buyurtma bermagan xaridor 3 daqiqada sotuv bo'limida."
+          "text": "Buyurtma bermagan xaridor 3 daqiqada sotuv bo'limida."
         },
         {
           "title": "Telegram tugmalari",
@@ -82,19 +82,19 @@
         },
         {
           "title": "Takror qo'ng'iroq yo'q",
-          "text": "xaridor keyin o'zi buyurtma bersa, guruhga \"qo'ng'iroq qilmang\" xabari keladi."
+          "text": "Xaridor keyin o'zi buyurtma bersa, guruhga \"qo'ng'iroq qilmang\" xabari keladi."
         },
         {
           "title": "Meta Pixel va Conversions API",
-          "text": "reklama haqiqiy buyurtmalar bo'yicha o'rganadi."
+          "text": "Reklama haqiqiy buyurtmalar bo'yicha o'rganadi."
         },
         {
           "title": "UTM va reklama ma'lumotlari",
-          "text": "har bir lid qaysi reklamadan kelgani saqlanadi."
+          "text": "Har bir lid qaysi reklamadan kelgani saqlanadi."
         },
         {
           "title": "Spam himoyasi",
-          "text": "soxta va takroriy arizalar filtrlanadi."
+          "text": "Soxta va takroriy arizalar filtrlanadi."
         }
       ]
     },
@@ -103,11 +103,11 @@
       "items": [
         {
           "title": "Sotuvchilar",
-          "text": "bitta yoki bir nechta mahsulotni reklama orqali ko'p sotadiganlar."
+          "text": "Bitta yoki bir nechta mahsulotni reklama orqali ko'p sotadiganlar."
         },
         {
           "title": "Targetologlar va agentliklar",
-          "text": "mijozlariga lidni yo'qotmaydigan voronka kerak bo'lganlar."
+          "text": "Mijozlariga lidni yo'qotmaydigan voronka kerak bo'lganlar."
         }
       ]
     },
