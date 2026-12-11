@@ -45,3 +45,8 @@ next-env.d.ts
 
 # supabase lokal
 supabase/.temp
+
+# Sotuvchi voronka materiallari repo'ga tushmaydi (faqat _example va namuna commit qilinadi)
+pilots/*
+!pilots/_example/
+!pilots/namuna/

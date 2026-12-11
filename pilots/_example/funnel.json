@@ -1,0 +1,46 @@
+{
+  "funnelSlug": "misol-mahsulot",
+  "content": {
+    "shopName": "Misol do'kon",
+    "headline": "Mahsulot sarlavhasi — asosiy foydasi",
+    "subheadline": "Qisqa qo'shimcha tavsif (butun O'zbekiston bo'ylab yetkazish)",
+    "images": [
+      "images/1.jpg",
+      "images/2.jpg"
+    ],
+    "videoUrl": null,
+    "countdown": {
+      "enabled": true,
+      "endsAt": "2027-06-30T23:59:00+05:00"
+    },
+    "stockBadge": {
+      "enabled": false
+    },
+    "benefits": [
+      {
+        "title": "Ko'rib to'lash",
+        "text": "Kuryerdan olib, tekshirib keyin to'lashingiz mumkin"
+      },
+      {
+        "title": "Tez yetkazib berish",
+        "text": "Toshkent bo'ylab 1 kun, viloyatlarga 1–3 ish kuni"
+      }
+    ],
+    "reviews": [
+      {
+        "name": "Aziz",
+        "text": "Sifati yaxshi ekan, ertasi kuni yetib keldi.",
+        "image": null
+      }
+    ],
+    "faq": [
+      {
+        "q": "Yetkazib berish qancha vaqt oladi?",
+        "a": "Toshkent shahriga 1 kun, viloyatlarga 1–3 ish kuni."
+      }
+    ],
+    "ctaText": "Buyurtma berish",
+    "deliveryInfo": "Toshkent bo'ylab bepul, viloyatlarga 25 000 so'm",
+    "privacyUrl": "/maxfiylik"
+  }
+}

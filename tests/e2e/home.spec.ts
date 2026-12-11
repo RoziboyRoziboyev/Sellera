@@ -25,7 +25,7 @@ test.describe("Bosh sahifa (/)", () => {
     expect(await primaryCta.getAttribute("rel")).toBe("noopener");
 
     const sampleLink = page.getByRole("link", { name: "Namunani ko'rish" });
-    await expect(sampleLink).toHaveAttribute("href", "/shop/test-mahsulot");
+    await expect(sampleLink).toHaveAttribute("href", "/shop/namuna");
 
     const hasHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,

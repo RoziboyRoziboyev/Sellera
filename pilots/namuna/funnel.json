@@ -1,0 +1,77 @@
+{
+  "funnelSlug": "namuna",
+  "content": {
+    "shopName": "Namuna do'kon",
+    "headline": "Aqlli soat — qo'ng'iroq, puls va 7 kunlik batareya",
+    "subheadline": "Namuna sahifa — Sellera sotuv voronkasi xaridor uchun qanday ishlashini ko'ring",
+    "images": [
+      "images/1.png",
+      "images/2.png",
+      "images/3.png"
+    ],
+    "videoUrl": null,
+    "countdown": {
+      "enabled": true,
+      "endsAt": "2027-06-30T23:59:00+05:00"
+    },
+    "stockBadge": {
+      "enabled": true
+    },
+    "benefits": [
+      {
+        "title": "Ko'rib to'lash",
+        "text": "Mahsulotni kuryerdan olib, tekshirib keyin naqd to'lashingiz mumkin."
+      },
+      {
+        "title": "7 kunlik quvvat",
+        "text": "Bir marta quvvatlanganda bir haftagacha uzluksiz ishlaydi."
+      },
+      {
+        "title": "Qo'ng'iroq va bildirishnomalar",
+        "text": "Telefonni cho'ntakdan chiqarmasdan qo'ng'iroqlarga javob bering va Telegram xabarlarini o'qing."
+      },
+      {
+        "title": "Suv va changdan himoya",
+        "text": "Kundalik yomg'ir va qo'l yuvishda bemalol taqib yurish mumkin."
+      }
+    ],
+    "reviews": [
+      {
+        "name": "Jasur (namuna)",
+        "text": "Toshkentga ertasi kuni yetib keldi. Ekrani yorqin, qo'ng'iroqda ovozi tiniq eshitiladi.",
+        "image": null
+      },
+      {
+        "name": "Malika (namuna)",
+        "text": "Turmush o'rtog'imga sovg'aga oldim, qo'lda juda chiroyli turadi. Kuryer tekshirtirib berdi.",
+        "image": null
+      },
+      {
+        "name": "Sardor (namuna)",
+        "text": "Zaryadi haqiqatan 6–7 kunga yetar ekan. Sport va yurish qadamlarini aniq sanaydi.",
+        "image": null
+      }
+    ],
+    "faq": [
+      {
+        "q": "Qanday telefonlarga ulanadi?",
+        "a": "Barcha Android va iPhone telefonlarga Bluetooth orqali oson ulanadi."
+      },
+      {
+        "q": "Yetkazib berish qancha vaqt oladi?",
+        "a": "Toshkent bo'ylab 24 soat ichida, viloyat markazlariga 1–3 ish kunida yetkaziladi."
+      },
+      {
+        "q": "Oldindan to'lov qilish shartmi?",
+        "a": "Yo'q. Buyurtmani kuryer qo'lingizga olib kelganda, mahsulotni tekshirib to'laysiz."
+      },
+      {
+        "q": "Kafolat bormi?",
+        "a": "Ha, zavod nuqsoni chiqsa 14 kun ichida almashtirib beriladi."
+      }
+    ],
+    "ctaText": "Buyurtma berish",
+    "deliveryInfo": "Toshkent bo'ylab 1 kunda, O'zbekistonning barcha viloyatlariga 1–3 ish kunida yetkaziladi",
+    "privacyUrl": "/maxfiylik"
+  }
+}
