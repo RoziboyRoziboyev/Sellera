@@ -133,12 +133,30 @@ npm run funnel:content:prod -- --dir pilots/namuna --prod
 
 ---
 
-## 6. Meta `Test events` bilan tekshirish
+## 6. Meta `Test events` bilan tekshirish va USD kursini yangilash
 
 1. Meta Events Manager → Pixel → **Test events** bo'limini oching va `TEST...` kodini oling.
-2. Vercel → Environment Variables → `META_TEST_EVENT_CODE` ga shu kodni qo'yib, redeploy qiling (test tugagach olib tashlang).
-3. Saytdan lid yuboring va checkout'ga o'ting.
-4. **Test events** oynasida `Lead` va `InitiateCheckout` hodisalari **Browser** va **Server** dan kelib, **"Deduplicated"** holatiga o'tishini tekshiring.
+2. Vercel → Environment Variables → `META_TEST_EVENT_CODE` ga shu kodni qo'yib, redeploy qiling (**sinov tugagach albatta olib tashlang**).
+3. Saytdan landing, lid, checkout va (onlayn to'lov bo'lsa) natija sahifasidan o'ting.
+4. **Test events** oynasida quyidagilarni tekshiring:
+   - `PageView` va `ViewContent` (landing sahifasidan USD qiymat bilan);
+   - `Lead` (**Browser** va **Server** dan bir xil `event_id` va USD qiymat bilan kelib, **"Deduplicated"** holatiga o'tishi);
+   - `InitiateCheckout` (checkout sahifasida Browser + Server);
+   - `Purchase` (faqat `paid` onlayn to'lovda; COD buyurtmada yuborilmaydi).
+
+### USD kursini yangilash
+Meta reklama kabinetida event qiymatlari USD da yuboriladi (bazadagi narxlar esa so'm/tiyinda qoladi):
+- **Qachon:** oyda bir marta yoki kurs **~3% dan ko'p** o'zgarganda.
+- **Manba:** O'zbekiston Respublikasi Markaziy bankining rasmiy kursi ([cbu.uz](https://cbu.uz)).
+- **1-usul (`onboard:seller` orqali):** `.env.production.local` da `META_CURRENCY=USD` va `META_USD_RATE_UZS=<YANGI_KURS>` qiymatlarini qo'yib (`META_CAPI_TOKEN` bo'sh bo'lsa Vault'dagi mavjud tokenga tegmaydi, faqat `config` yangilanadi) sotuvchi uchun `npm run onboard:seller` ni qayta ishga tushiring.
+- **2-usul (Supabase SQL Editor orqali):**
+  ```sql
+  update public.integrations
+  set config = jsonb_build_object('currency', 'USD', 'usd_rate_uzs', 12850)
+  where workspace_id = '<WORKSPACE_ID>'
+    and provider = 'meta_capi';
+  ```
+- **Kesh:** Landing sahifasi `60` soniya keshlanadi (`FUNNEL_REVALIDATE_SECONDS`), yangilangan kurs 1 daqiqagacha ko'rinadi.
 
 ---
 

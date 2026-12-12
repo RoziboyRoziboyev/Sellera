@@ -23,7 +23,6 @@ import {
   discountPercent,
   format as formatMoney,
   parseDbTiyin,
-  toSoumNumber,
 } from "@/lib/money";
 
 export const instant = false;
@@ -80,7 +79,8 @@ export default async function ShopLandingPage({ params }: ShopPageProps) {
         pixelId={funnel.workspace.metaPixelId}
         productId={funnel.product.id}
         productName={funnel.product.name}
-        priceSom={toSoumNumber(priceTiyin)}
+        priceTiyin={funnel.priceTiyin}
+        metaCurrency={funnel.workspace.metaCurrency}
       />
       <VisitTracker funnelId={funnel.id} />
 
@@ -150,6 +150,7 @@ export default async function ShopLandingPage({ params }: ShopPageProps) {
             fallbackPriceTiyin={funnel.priceTiyin}
             ctaText={funnel.content.ctaText || t("landing.defaultCta")}
             privacyUrl={funnel.content.privacyUrl || "/maxfiylik"}
+            metaCurrency={funnel.workspace.metaCurrency}
           />
 
           <DeliveryBanner

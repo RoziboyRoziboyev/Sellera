@@ -17,6 +17,8 @@ import { createClient } from "@supabase/supabase-js";
 import {
   assertFunnelOwnership,
   buildFunnelWritePlan,
+  parseMetaCurrencyEnv,
+  syncMetaCapiIntegration,
   upsertPilotProduct,
   type ExistingFunnelRef,
 } from "../src/lib/funnel/seed-helpers";
@@ -103,10 +105,19 @@ async function confirmProductionIfNeeded(): Promise<void> {
 }
 
 async function main() {
+  // Muhitdagi Meta valyuta/kurs xatosini tasdiq va DB yozishlardan oldin tekshiramiz
+  if (
+    process.env.META_CAPI_TOKEN?.trim() ||
+    process.env.META_CURRENCY?.trim() ||
+    process.env.META_USD_RATE_UZS?.trim()
+  ) {
+    parseMetaCurrencyEnv(process.env);
+  }
+
   await confirmProductionIfNeeded();
   // 1. Workspace va voronka egasini tekshirish (boshqa do'kon slugi bo'lsa hech narsa yozilmaydi)
   const envMetaPixelId = process.env.META_PIXEL_ID?.trim() || null;
-  const metaPixelId = values.pixel ?? envMetaPixelId;
+  const metaPixelId = values.pixel?.trim() || envMetaPixelId;
   const { data: existingWs } = await db
     .from("workspaces")
     .select("id, telegram_chat_id, telegram_connect_code")
@@ -131,7 +142,11 @@ async function main() {
   const wsPayload = {
     name: shopName,
     slug: shopSlug,
-    meta_pixel_id: metaPixelId,
+    ...(metaPixelId !== null
+      ? { meta_pixel_id: metaPixelId }
+      : existingWs
+        ? {}
+        : { meta_pixel_id: null }),
     ...(!existingWs || (!existingWs.telegram_chat_id && !existingWs.telegram_connect_code)
       ? { telegram_connect_code: randomBytes(9).toString("base64url") }
       : {}),
@@ -300,43 +315,68 @@ async function main() {
     atmosConfigured = true;
   }
 
-  // 6. Ixtiyoriy Meta CAPI integratsiyasi (.env.local dagi META_CAPI_TOKEN Vault'ga yoziladi)
-  const metaCapiToken = process.env.META_CAPI_TOKEN?.trim();
-  let metaCapiConfigured = false;
-  if (metaCapiToken) {
-    const { error: wsPixelErr } = metaPixelId
-      ? await db
-          .from("workspaces")
-          .update({ meta_pixel_id: metaPixelId })
-          .eq("id", ws.id)
-      : { error: null };
-    if (wsPixelErr) throw wsPixelErr;
-
-    const { data: capiSecretId, error: capiVaultErr } = await db.rpc(
-      "app_create_secret",
-      {
-        p_secret: JSON.stringify({ access_token: metaCapiToken }),
-        p_name: `meta_capi:${ws.id}`,
+  // 6. Ixtiyoriy Meta CAPI integratsiyasi va valyuta sozlamasi
+  const metaResult = await syncMetaCapiIntegration(
+    {
+      async getExisting(workspaceId) {
+        const { data, error } = await db
+          .from("integrations")
+          .select("id")
+          .eq("workspace_id", workspaceId)
+          .eq("provider", "meta_capi")
+          .maybeSingle();
+        if (error) throw error;
+        return data ? { id: String(data.id) } : null;
       },
-    );
-    if (capiVaultErr || !capiSecretId) {
-      throw new Error(
-        `Meta CAPI Vault xatosi: ${capiVaultErr?.message ?? "bo'sh"}`,
-      );
-    }
-    const { error: capiIntErr } = await db.from("integrations").upsert(
-      {
-        workspace_id: ws.id,
-        provider: "meta_capi",
-        status: "connected",
-        config: { currency: "UZS" },
-        secret_id: capiSecretId,
+      async createSecret(workspaceId, accessToken) {
+        const { data: capiSecretId, error: capiVaultErr } = await db.rpc(
+          "app_create_secret",
+          {
+            p_secret: JSON.stringify({ access_token: accessToken }),
+            p_name: `meta_capi:${workspaceId}`,
+          },
+        );
+        if (capiVaultErr || !capiSecretId) {
+          throw new Error(
+            `Meta CAPI Vault xatosi: ${capiVaultErr?.message ?? "bo'sh"}`,
+          );
+        }
+        return String(capiSecretId);
       },
-      { onConflict: "workspace_id,provider" },
-    );
-    if (capiIntErr) throw capiIntErr;
-    metaCapiConfigured = true;
-  }
+      async upsertWithSecret(workspaceId, config, secretId) {
+        const { error: capiIntErr } = await db.from("integrations").upsert(
+          {
+            workspace_id: workspaceId,
+            provider: "meta_capi",
+            status: "connected",
+            config,
+            secret_id: secretId,
+          },
+          { onConflict: "workspace_id,provider" },
+        );
+        if (capiIntErr) throw capiIntErr;
+      },
+      async updateConfigOnly(workspaceId, config) {
+        const { error: capiIntErr } = await db
+          .from("integrations")
+          .update({ config })
+          .eq("workspace_id", workspaceId)
+          .eq("provider", "meta_capi");
+        if (capiIntErr) throw capiIntErr;
+      },
+      async insertConfigOnly(workspaceId, config) {
+        const { error: capiIntErr } = await db.from("integrations").insert({
+          workspace_id: workspaceId,
+          provider: "meta_capi",
+          status: "connected",
+          config,
+          secret_id: null,
+        });
+        if (capiIntErr) throw capiIntErr;
+      },
+    },
+    { workspaceId: ws.id, env: process.env },
+  );
 
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const bot = process.env.TELEGRAM_BOT_USERNAME;
@@ -349,8 +389,19 @@ async function main() {
   if (atmosConfigured) {
     console.log("   Atmos integratsiyasi: ulandi (sirlar Vault'da)");
   }
-  if (metaCapiConfigured) {
-    console.log("   Meta CAPI integratsiyasi: ulandi (token Vault'da)");
+  if (metaPixelId) {
+    console.log(`   Meta Pixel ID: ${metaPixelId}`);
+  }
+  if (metaResult.mode !== "skipped") {
+    const rateInfo =
+      metaResult.config.currency === "USD"
+        ? `USD (1 USD = ${metaResult.config.usd_rate_uzs} so'm)`
+        : "UZS";
+    const modeNote =
+      metaResult.mode === "connected_with_token"
+        ? "ulandi (token Vault'da)"
+        : "faqat config yangilandi (token o'zgarmadi)";
+    console.log(`   Meta CAPI: ${modeNote}, valyuta=${rateInfo}`);
   }
   if (ws.telegram_chat_id) {
     console.log(`   Telegram guruh ulangan (chat_id: ${ws.telegram_chat_id})`);

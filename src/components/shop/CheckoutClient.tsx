@@ -23,7 +23,11 @@ import {
 } from "@/components/ui/select";
 import { getDistrictsForRegion, UZ_REGIONS } from "@/config/regions";
 import { t } from "@/lib/i18n";
-import { format as formatMoney, parseDbTiyin, toSoumNumber } from "@/lib/money";
+import {
+  buildPixelMonetaryParams,
+  type MetaPixelCurrency,
+} from "@/lib/integrations/meta-currency";
+import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import type {
   CheckoutOptionsResult,
   PaymentMethod,
@@ -44,6 +48,7 @@ interface CheckoutClientProps {
   initialDistrict: string | null;
   initialAddress: string | null;
   options: CheckoutOptionsResult;
+  metaCurrency: MetaPixelCurrency;
 }
 
 type FbqWindow = Window & {
@@ -69,6 +74,7 @@ export function CheckoutClient({
   initialRegion,
   initialDistrict,
   options,
+  metaCurrency,
 }: CheckoutClientProps) {
   const router = useRouter();
   const openedTrackedRef = useRef(false);
@@ -101,11 +107,14 @@ export function CheckoutClient({
       .then((res) => (res.ok ? res.json() : null))
       .then((body: { ok?: boolean; data?: { eventId?: string } } | null) => {
         if (body?.ok && body.data?.eventId && typeof window !== "undefined") {
-          const valueSom = toSoumNumber(parseDbTiyin(subtotalTiyin));
+          const monetaryParams = buildPixelMonetaryParams(
+            parseDbTiyin(subtotalTiyin),
+            metaCurrency,
+          );
           (window as FbqWindow).fbq?.(
             "track",
             "InitiateCheckout",
-            { value: valueSom, currency: "UZS" },
+            monetaryParams,
             { eventID: body.data.eventId },
           );
         }
@@ -113,7 +122,7 @@ export function CheckoutClient({
       .catch(() => {
         // Telemetry xatosi checkout oqimini to'xtatmaydi
       });
-  }, [token, subtotalTiyin]);
+  }, [token, subtotalTiyin, metaCurrency]);
 
   const handleRegionChange = (value: string | null) => {
     const nextRegion = value ?? "";

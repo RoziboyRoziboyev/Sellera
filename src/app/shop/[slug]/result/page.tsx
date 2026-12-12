@@ -4,13 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { OrderResultClient } from "@/components/shop/OrderResultClient";
 import { PixelScript } from "@/components/shop/PixelScript";
-import { adminDb } from "@/lib/db/admin";
 import { t } from "@/lib/i18n";
-import {
-  computeCapiValue,
-  parseMetaCapiConfig,
-} from "@/lib/integrations/meta-capi";
-import { toSoumNumber } from "@/lib/money";
 import { getOrderByToken } from "@/lib/orders/by-token";
 
 export const metadata: Metadata = {
@@ -34,22 +28,6 @@ async function ResultServerContent({ params, searchParams }: ResultPageProps) {
     notFound();
   }
 
-  let rawCapiConfig: unknown = null;
-  if (!order.isFixture) {
-    const db = adminDb();
-    const { data: capiInt } = await db
-      .from("integrations")
-      .select("config")
-      .eq("workspace_id", order.workspaceId)
-      .eq("provider", "meta_capi")
-      .eq("status", "connected")
-      .maybeSingle();
-    rawCapiConfig = capiInt?.config ?? null;
-  }
-
-  const capiConfig = parseMetaCapiConfig(rawCapiConfig);
-  const purchaseVal = computeCapiValue(order.totalTiyin, capiConfig);
-
   const addressParts = [order.region, order.district, order.address].filter(
     Boolean,
   );
@@ -60,7 +38,8 @@ async function ResultServerContent({ params, searchParams }: ResultPageProps) {
         pixelId={order.workspace.metaPixelId}
         productId={order.product.id}
         productName={order.product.name}
-        priceSom={toSoumNumber(order.totalTiyin)}
+        priceTiyin={order.totalTiyin.toString()}
+        metaCurrency={order.workspace.metaCurrency}
         trackViewContent={false}
       />
       <OrderResultClient
@@ -77,11 +56,7 @@ async function ResultServerContent({ params, searchParams }: ResultPageProps) {
         initialTotalTiyin={order.totalTiyin.toString()}
         orderNumber={order.number}
         addressText={addressParts.length > 0 ? addressParts.join(", ") : null}
-        purchaseCurrency={purchaseVal.ok ? purchaseVal.currency : "UZS"}
-        purchaseValue={
-          purchaseVal.ok ? purchaseVal.value : toSoumNumber(order.totalTiyin)
-        }
-        canFirePurchase={purchaseVal.ok}
+        metaCurrency={order.workspace.metaCurrency}
       />
     </>
   );

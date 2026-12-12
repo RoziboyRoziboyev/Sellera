@@ -24,7 +24,12 @@ const mockOrder = {
   region: null,
   district: null,
   address: null,
-  workspace: { id: "ws-1", name: "Shop", metaPixelId: null },
+  workspace: {
+    id: "ws-1",
+    name: "Shop",
+    metaPixelId: null,
+    metaCurrency: { currency: "UZS" as const },
+  },
   funnel: {
     id: "fun-1",
     slug: "test",

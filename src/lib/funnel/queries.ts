@@ -5,6 +5,8 @@ import {
   isE2EFixturesEnabled,
 } from "@/lib/funnel/fixtures";
 import { parseFunnelContent, type FunnelContent } from "@/lib/funnel/schema";
+import { parseMetaPixelCurrency } from "@/lib/integrations/meta-capi";
+import type { MetaPixelCurrency } from "@/lib/integrations/meta-currency";
 
 export interface LandingOffer {
   id: string;
@@ -31,6 +33,7 @@ export interface LandingFunnelData {
     name: string;
     slug: string;
     metaPixelId: string | null;
+    metaCurrency: MetaPixelCurrency;
   };
   product: {
     id: string;
@@ -90,7 +93,7 @@ async function fetchActiveFunnelCached(
 
   const workspaceId = String(funnel.workspace_id);
 
-  const [workspaceRes, productRes, offersRes] = await Promise.all([
+  const [workspaceRes, productRes, offersRes, capiIntRes] = await Promise.all([
     db
       .from("workspaces")
       .select("id, name, slug, meta_pixel_id")
@@ -109,6 +112,13 @@ async function fetchActiveFunnelCached(
       .eq("funnel_id", funnel.id)
       .order("sort", { ascending: true })
       .order("price_tiyin", { ascending: true }),
+    db
+      .from("integrations")
+      .select("config")
+      .eq("workspace_id", workspaceId)
+      .eq("provider", "meta_capi")
+      .eq("status", "connected")
+      .maybeSingle(),
   ]);
 
   if (workspaceRes.error || !workspaceRes.data) {
@@ -157,6 +167,7 @@ async function fetchActiveFunnelCached(
       metaPixelId: workspace.meta_pixel_id
         ? String(workspace.meta_pixel_id)
         : null,
+      metaCurrency: parseMetaPixelCurrency(capiIntRes.data?.config),
     },
     product: {
       id: String(product.id),

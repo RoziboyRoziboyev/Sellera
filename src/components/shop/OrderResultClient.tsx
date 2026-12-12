@@ -5,6 +5,10 @@ import Link from "next/link";
 import { AlertCircle, CheckCircle2, Clock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { t } from "@/lib/i18n";
+import {
+  buildPixelMonetaryParams,
+  type MetaPixelCurrency,
+} from "@/lib/integrations/meta-currency";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import type { OrderStage, PaymentStatus } from "@/lib/orders/transitions";
 
@@ -22,9 +26,7 @@ interface OrderResultClientProps {
   initialTotalTiyin: string;
   orderNumber: number;
   addressText: string | null;
-  purchaseCurrency: "UZS" | "USD";
-  purchaseValue: number;
-  canFirePurchase: boolean;
+  metaCurrency: MetaPixelCurrency;
 }
 
 const POLL_INTERVAL_MS = 3000;
@@ -44,9 +46,7 @@ export function OrderResultClient({
   initialTotalTiyin,
   orderNumber,
   addressText,
-  purchaseCurrency,
-  purchaseValue,
-  canFirePurchase,
+  metaCurrency,
 }: OrderResultClientProps) {
   const [stage, setStage] = useState<OrderStage>(initialStage);
   const [paymentStatus, setPaymentStatus] =
@@ -105,7 +105,7 @@ export function OrderResultClient({
   }, [isPendingStage, timedOut, token]);
 
   useEffect(() => {
-    if (paymentStatus !== "paid" || !canFirePurchase) return;
+    if (paymentStatus !== "paid") return;
 
     const storageKey = `sellera_px_purchase:${orderId}`;
     try {
@@ -113,6 +113,11 @@ export function OrderResultClient({
     } catch {
       // sessionStorage bloklangan bo'lsa ham davom etamiz
     }
+
+    const monetaryParams = buildPixelMonetaryParams(
+      parseDbTiyin(totalTiyin),
+      metaCurrency,
+    );
 
     const firePurchase = (): boolean => {
       const fbqFn = (
@@ -123,8 +128,7 @@ export function OrderResultClient({
         "track",
         "Purchase",
         {
-          value: purchaseValue,
-          currency: purchaseCurrency,
+          ...monetaryParams,
           content_ids: [productId],
           content_type: "product",
         },
@@ -154,14 +158,7 @@ export function OrderResultClient({
       window.clearInterval(checkInterval);
       window.clearTimeout(stopTimeout);
     };
-  }, [
-    canFirePurchase,
-    orderId,
-    paymentStatus,
-    productId,
-    purchaseCurrency,
-    purchaseValue,
-  ]);
+  }, [metaCurrency, orderId, paymentStatus, productId, totalTiyin]);
 
   const total = parseDbTiyin(totalTiyin);
   const paid = parseDbTiyin(paidTiyin);

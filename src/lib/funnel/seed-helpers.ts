@@ -127,3 +127,111 @@ export function buildFunnelWritePlan(input: {
     },
   };
 }
+
+export type MetaCurrencySeedConfig =
+  | { currency: "UZS" }
+  | { currency: "USD"; usd_rate_uzs: number };
+
+export interface ParsedMetaCurrencyEnv {
+  config: MetaCurrencySeedConfig;
+  hasExplicitConfig: boolean;
+}
+
+/**
+ * .env / muhit o'zgaruvchilaridan META_CURRENCY (UZS|USD) va META_USD_RATE_UZS ni tekshiradi.
+ * USD bo'lsa kurs majburiy va musbat son bo'lishi shart.
+ */
+export function parseMetaCurrencyEnv(
+  env: Record<string, string | undefined>,
+): ParsedMetaCurrencyEnv {
+  const rawCurrency = env.META_CURRENCY?.trim().toUpperCase();
+  const rawRate = env.META_USD_RATE_UZS?.trim();
+  const hasExplicitConfig = Boolean(rawCurrency || rawRate);
+  const currency = rawCurrency || "UZS";
+
+  if (currency !== "UZS" && currency !== "USD") {
+    throw new Error(
+      `META_CURRENCY faqat UZS yoki USD bo'lishi mumkin (keldi: ${currency})`,
+    );
+  }
+
+  if (currency === "USD") {
+    const rate = rawRate ? Number(rawRate) : NaN;
+    if (!rawRate || !Number.isFinite(rate) || rate <= 0) {
+      throw new Error(
+        "META_CURRENCY=USD uchun META_USD_RATE_UZS musbat son bo'lishi shart",
+      );
+    }
+    return {
+      config: { currency: "USD", usd_rate_uzs: rate },
+      hasExplicitConfig,
+    };
+  }
+
+  return {
+    config: { currency: "UZS" },
+    hasExplicitConfig,
+  };
+}
+
+export interface MetaCapiSeedStore {
+  getExisting(workspaceId: string): Promise<{ id: string } | null>;
+  createSecret(workspaceId: string, accessToken: string): Promise<string>;
+  upsertWithSecret(
+    workspaceId: string,
+    config: MetaCurrencySeedConfig,
+    secretId: string,
+  ): Promise<void>;
+  updateConfigOnly(
+    workspaceId: string,
+    config: MetaCurrencySeedConfig,
+  ): Promise<void>;
+  insertConfigOnly(
+    workspaceId: string,
+    config: MetaCurrencySeedConfig,
+  ): Promise<void>;
+}
+
+export type SyncMetaCapiResult =
+  | { mode: "skipped" }
+  | { mode: "connected_with_token"; config: MetaCurrencySeedConfig }
+  | { mode: "config_updated"; config: MetaCurrencySeedConfig }
+  | { mode: "config_inserted"; config: MetaCurrencySeedConfig };
+
+/**
+ * Meta CAPI integratsiyasini sinxronlaydi:
+ * - META_CAPI_TOKEN berilsa: Vault'ga yozib config + secret_id ni upsert qiladi.
+ * - Token berilmasa, lekin META_CURRENCY/META_USD_RATE_UZS berilsa:
+ *   mavjud integratsiyada faqat config ni yangilaydi (Vault/secret_id ga tegmaydi).
+ */
+export async function syncMetaCapiIntegration(
+  store: MetaCapiSeedStore,
+  input: {
+    workspaceId: string;
+    env: Record<string, string | undefined>;
+  },
+): Promise<SyncMetaCapiResult> {
+  const token = input.env.META_CAPI_TOKEN?.trim() || "";
+  const rawCurrency = input.env.META_CURRENCY?.trim();
+  const rawRate = input.env.META_USD_RATE_UZS?.trim();
+  if (!token && !rawCurrency && !rawRate) {
+    return { mode: "skipped" };
+  }
+
+  const { config } = parseMetaCurrencyEnv(input.env);
+
+  if (token) {
+    const secretId = await store.createSecret(input.workspaceId, token);
+    await store.upsertWithSecret(input.workspaceId, config, secretId);
+    return { mode: "connected_with_token", config };
+  }
+
+  const existing = await store.getExisting(input.workspaceId);
+  if (existing) {
+    await store.updateConfigOnly(input.workspaceId, config);
+    return { mode: "config_updated", config };
+  }
+
+  await store.insertConfigOnly(input.workspaceId, config);
+  return { mode: "config_inserted", config };
+}
