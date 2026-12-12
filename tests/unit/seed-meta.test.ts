@@ -1,17 +1,38 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   parseMetaCurrencyEnv,
+  syncAtmosIntegration,
   syncMetaCapiIntegration,
+  type AtmosSeedStore,
   type MetaCapiSeedStore,
 } from "@/lib/funnel/seed-helpers";
 
-function makeStore(existing: { id: string } | null) {
+function makeMetaStore(
+  existing: { id: string; secret_id: string | null } | null,
+  secretExists = true,
+) {
   const store: MetaCapiSeedStore = {
     getExisting: vi.fn().mockResolvedValue(existing),
-    createSecret: vi.fn().mockResolvedValue("vault-secret-1"),
+    secretExists: vi.fn().mockResolvedValue(secretExists),
+    createSecret: vi.fn().mockResolvedValue("vault-secret-new"),
+    updateSecret: vi.fn().mockResolvedValue(undefined),
     upsertWithSecret: vi.fn().mockResolvedValue(undefined),
     updateConfigOnly: vi.fn().mockResolvedValue(undefined),
     insertConfigOnly: vi.fn().mockResolvedValue(undefined),
+  };
+  return store;
+}
+
+function makeAtmosStore(
+  existing: { id: string; secret_id: string | null } | null,
+  secretExists = true,
+) {
+  const store: AtmosSeedStore = {
+    getExisting: vi.fn().mockResolvedValue(existing),
+    secretExists: vi.fn().mockResolvedValue(secretExists),
+    createSecret: vi.fn().mockResolvedValue("atmos-secret-new"),
+    updateSecret: vi.fn().mockResolvedValue(undefined),
+    upsertWithSecret: vi.fn().mockResolvedValue(undefined),
   };
   return store;
 }
@@ -49,7 +70,7 @@ describe("onboard:seller Meta currency & integration sync", () => {
   });
 
   it("updates only config on existing integration without touching Vault/token when META_CAPI_TOKEN is omitted", async () => {
-    const store = makeStore({ id: "int-1" });
+    const store = makeMetaStore({ id: "int-1", secret_id: "vault-secret-1" });
     const res = await syncMetaCapiIntegration(store, {
       workspaceId: "ws-1",
       env: { META_CURRENCY: "USD", META_USD_RATE_UZS: "12850" },
@@ -60,6 +81,8 @@ describe("onboard:seller Meta currency & integration sync", () => {
       config: { currency: "USD", usd_rate_uzs: 12850 },
     });
     expect(store.createSecret).not.toHaveBeenCalled();
+    expect(store.updateSecret).not.toHaveBeenCalled();
+    expect(store.secretExists).not.toHaveBeenCalled();
     expect(store.upsertWithSecret).not.toHaveBeenCalled();
     expect(store.updateConfigOnly).toHaveBeenCalledWith("ws-1", {
       currency: "USD",
@@ -68,7 +91,7 @@ describe("onboard:seller Meta currency & integration sync", () => {
   });
 
   it("inserts config without secret when no integration and no token yet", async () => {
-    const store = makeStore(null);
+    const store = makeMetaStore(null);
     const res = await syncMetaCapiIntegration(store, {
       workspaceId: "ws-1",
       env: { META_CURRENCY: "USD", META_USD_RATE_UZS: "12500" },
@@ -79,14 +102,15 @@ describe("onboard:seller Meta currency & integration sync", () => {
       config: { currency: "USD", usd_rate_uzs: 12500 },
     });
     expect(store.createSecret).not.toHaveBeenCalled();
+    expect(store.updateSecret).not.toHaveBeenCalled();
     expect(store.insertConfigOnly).toHaveBeenCalledWith("ws-1", {
       currency: "USD",
       usd_rate_uzs: 12500,
     });
   });
 
-  it("creates Vault secret and upserts integration when META_CAPI_TOKEN is provided", async () => {
-    const store = makeStore({ id: "int-1" });
+  it("first run with META_CAPI_TOKEN creates Vault secret and upserts integration", async () => {
+    const store = makeMetaStore(null);
     const res = await syncMetaCapiIntegration(store, {
       workspaceId: "ws-1",
       env: {
@@ -99,13 +123,157 @@ describe("onboard:seller Meta currency & integration sync", () => {
     expect(res).toEqual({
       mode: "connected_with_token",
       config: { currency: "USD", usd_rate_uzs: 12500 },
+      secretAction: "created",
     });
     expect(store.createSecret).toHaveBeenCalledWith("ws-1", "EAA_TEST");
+    expect(store.updateSecret).not.toHaveBeenCalled();
     expect(store.upsertWithSecret).toHaveBeenCalledWith(
       "ws-1",
       { currency: "USD", usd_rate_uzs: 12500 },
-      "vault-secret-1",
+      "vault-secret-new",
     );
     expect(store.updateConfigOnly).not.toHaveBeenCalled();
+  });
+
+  it("second run with META_CAPI_TOKEN updates existing Vault secret without creating a new one", async () => {
+    const store = makeMetaStore({ id: "int-1", secret_id: "vault-existing-1" }, true);
+    const res = await syncMetaCapiIntegration(store, {
+      workspaceId: "ws-1",
+      env: {
+        META_CAPI_TOKEN: "EAA_NEW",
+        META_CURRENCY: "USD",
+        META_USD_RATE_UZS: "12900",
+      },
+    });
+
+    expect(res).toEqual({
+      mode: "connected_with_token",
+      config: { currency: "USD", usd_rate_uzs: 12900 },
+      secretAction: "updated",
+    });
+    expect(store.secretExists).toHaveBeenCalledWith("vault-existing-1");
+    expect(store.updateSecret).toHaveBeenCalledWith("vault-existing-1", "EAA_NEW");
+    expect(store.createSecret).not.toHaveBeenCalled();
+    expect(store.upsertWithSecret).toHaveBeenCalledWith(
+      "ws-1",
+      { currency: "USD", usd_rate_uzs: 12900 },
+      "vault-existing-1",
+    );
+  });
+
+  it("creates new Vault secret when restored DB has stale secret_id missing from Vault", async () => {
+    const store = makeMetaStore({ id: "int-1", secret_id: "orphaned-uuid" }, false);
+    const res = await syncMetaCapiIntegration(store, {
+      workspaceId: "ws-1",
+      env: {
+        META_CAPI_TOKEN: "EAA_RESTORED",
+        META_CURRENCY: "USD",
+        META_USD_RATE_UZS: "12500",
+      },
+    });
+
+    expect(res).toEqual({
+      mode: "connected_with_token",
+      config: { currency: "USD", usd_rate_uzs: 12500 },
+      secretAction: "created",
+    });
+    expect(store.secretExists).toHaveBeenCalledWith("orphaned-uuid");
+    expect(store.updateSecret).not.toHaveBeenCalled();
+    expect(store.createSecret).toHaveBeenCalledWith("ws-1", "EAA_RESTORED");
+    expect(store.upsertWithSecret).toHaveBeenCalledWith(
+      "ws-1",
+      { currency: "USD", usd_rate_uzs: 12500 },
+      "vault-secret-new",
+    );
+  });
+});
+
+describe("onboard:seller Atmos Vault sync", () => {
+  const atmosEnv = {
+    ATMOS_STORE_ID: "42",
+    ATMOS_CONSUMER_KEY: "ck_1",
+    ATMOS_CONSUMER_SECRET: "cs_1",
+    ATMOS_API_KEY: "ak_1",
+    ATMOS_TEST_MODE: "false",
+  };
+
+  it("skips when Atmos env vars are incomplete", async () => {
+    const store = makeAtmosStore(null);
+    expect(
+      await syncAtmosIntegration(store, { workspaceId: "ws-1", env: {} }),
+    ).toEqual({ mode: "skipped" });
+    expect(store.getExisting).not.toHaveBeenCalled();
+  });
+
+  it("first run creates Atmos Vault secret and upserts config", async () => {
+    const store = makeAtmosStore(null);
+    const res = await syncAtmosIntegration(store, {
+      workspaceId: "ws-1",
+      env: atmosEnv,
+    });
+
+    expect(res).toEqual({
+      mode: "connected",
+      config: { store_id: 42, test_mode: false },
+      secretAction: "created",
+    });
+    expect(store.createSecret).toHaveBeenCalledWith("ws-1", {
+      consumer_key: "ck_1",
+      consumer_secret: "cs_1",
+      api_key: "ak_1",
+    });
+    expect(store.updateSecret).not.toHaveBeenCalled();
+    expect(store.upsertWithSecret).toHaveBeenCalledWith(
+      "ws-1",
+      { store_id: 42, test_mode: false },
+      "atmos-secret-new",
+    );
+  });
+
+  it("second run updates existing Vault secret AND updates config (store_id, test_mode)", async () => {
+    const store = makeAtmosStore({ id: "int-a", secret_id: "atmos-existing-1" }, true);
+    const res = await syncAtmosIntegration(store, {
+      workspaceId: "ws-1",
+      env: { ...atmosEnv, ATMOS_STORE_ID: "99", ATMOS_TEST_MODE: "true" },
+    });
+
+    expect(res).toEqual({
+      mode: "connected",
+      config: { store_id: 99, test_mode: true },
+      secretAction: "updated",
+    });
+    expect(store.secretExists).toHaveBeenCalledWith("atmos-existing-1");
+    expect(store.updateSecret).toHaveBeenCalledWith("atmos-existing-1", {
+      consumer_key: "ck_1",
+      consumer_secret: "cs_1",
+      api_key: "ak_1",
+    });
+    expect(store.createSecret).not.toHaveBeenCalled();
+    expect(store.upsertWithSecret).toHaveBeenCalledWith(
+      "ws-1",
+      { store_id: 99, test_mode: true },
+      "atmos-existing-1",
+    );
+  });
+
+  it("restored DB with orphaned secret_id creates new Vault secret and links it", async () => {
+    const store = makeAtmosStore({ id: "int-a", secret_id: "stale-id" }, false);
+    const res = await syncAtmosIntegration(store, {
+      workspaceId: "ws-1",
+      env: atmosEnv,
+    });
+
+    expect(res).toEqual({
+      mode: "connected",
+      config: { store_id: 42, test_mode: false },
+      secretAction: "created",
+    });
+    expect(store.updateSecret).not.toHaveBeenCalled();
+    expect(store.createSecret).toHaveBeenCalledOnce();
+    expect(store.upsertWithSecret).toHaveBeenCalledWith(
+      "ws-1",
+      { store_id: 42, test_mode: false },
+      "atmos-secret-new",
+    );
   });
 });

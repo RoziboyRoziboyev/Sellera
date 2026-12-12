@@ -174,9 +174,35 @@ export function parseMetaCurrencyEnv(
   };
 }
 
-export interface MetaCapiSeedStore {
-  getExisting(workspaceId: string): Promise<{ id: string } | null>;
-  createSecret(workspaceId: string, accessToken: string): Promise<string>;
+export interface VaultSecretStore<TPayload> {
+  getExisting(
+    workspaceId: string,
+  ): Promise<{ id: string; secret_id: string | null } | null>;
+  secretExists(secretId: string): Promise<boolean>;
+  createSecret(workspaceId: string, payload: TPayload): Promise<string>;
+  updateSecret(secretId: string, payload: TPayload): Promise<void>;
+}
+
+/**
+ * Mavjud Vault siri bo'lsa va vault.secrets da topilsa — app_update_secret orqali yangilaydi;
+ * aks holda yangi Vault siri yaratadi. Yangi loyihaga tiklanganda secret_id yetim qolsa ham xavfsiz.
+ */
+async function upsertVaultSecret<TPayload>(
+  store: VaultSecretStore<TPayload>,
+  workspaceId: string,
+  payload: TPayload,
+): Promise<{ secretId: string; secretAction: "created" | "updated" }> {
+  const existing = await store.getExisting(workspaceId);
+  if (existing?.secret_id && (await store.secretExists(existing.secret_id))) {
+    await store.updateSecret(existing.secret_id, payload);
+    return { secretId: existing.secret_id, secretAction: "updated" };
+  }
+
+  const secretId = await store.createSecret(workspaceId, payload);
+  return { secretId, secretAction: "created" };
+}
+
+export interface MetaCapiSeedStore extends VaultSecretStore<string> {
   upsertWithSecret(
     workspaceId: string,
     config: MetaCurrencySeedConfig,
@@ -194,13 +220,17 @@ export interface MetaCapiSeedStore {
 
 export type SyncMetaCapiResult =
   | { mode: "skipped" }
-  | { mode: "connected_with_token"; config: MetaCurrencySeedConfig }
+  | {
+      mode: "connected_with_token";
+      config: MetaCurrencySeedConfig;
+      secretAction: "created" | "updated";
+    }
   | { mode: "config_updated"; config: MetaCurrencySeedConfig }
   | { mode: "config_inserted"; config: MetaCurrencySeedConfig };
 
 /**
  * Meta CAPI integratsiyasini sinxronlaydi:
- * - META_CAPI_TOKEN berilsa: Vault'ga yozib config + secret_id ni upsert qiladi.
+ * - META_CAPI_TOKEN berilsa: mavjud secret_id Vault'da bo'lsa app_update_secret, aks holda app_create_secret.
  * - Token berilmasa, lekin META_CURRENCY/META_USD_RATE_UZS berilsa:
  *   mavjud integratsiyada faqat config ni yangilaydi (Vault/secret_id ga tegmaydi).
  */
@@ -221,9 +251,13 @@ export async function syncMetaCapiIntegration(
   const { config } = parseMetaCurrencyEnv(input.env);
 
   if (token) {
-    const secretId = await store.createSecret(input.workspaceId, token);
+    const { secretId, secretAction } = await upsertVaultSecret(
+      store,
+      input.workspaceId,
+      token,
+    );
     await store.upsertWithSecret(input.workspaceId, config, secretId);
-    return { mode: "connected_with_token", config };
+    return { mode: "connected_with_token", config, secretAction };
   }
 
   const existing = await store.getExisting(input.workspaceId);
@@ -234,4 +268,75 @@ export async function syncMetaCapiIntegration(
 
   await store.insertConfigOnly(input.workspaceId, config);
   return { mode: "config_inserted", config };
+}
+
+export interface AtmosSecretPayload {
+  consumer_key: string;
+  consumer_secret: string;
+  api_key: string;
+}
+
+export interface AtmosSeedConfig {
+  store_id: number;
+  test_mode: boolean;
+}
+
+export interface AtmosSeedStore extends VaultSecretStore<AtmosSecretPayload> {
+  upsertWithSecret(
+    workspaceId: string,
+    config: AtmosSeedConfig,
+    secretId: string,
+  ): Promise<void>;
+}
+
+export type SyncAtmosResult =
+  | { mode: "skipped" }
+  | {
+      mode: "connected";
+      config: AtmosSeedConfig;
+      secretAction: "created" | "updated";
+    };
+
+/**
+ * Atmos integratsiyasini sinxronlaydi:
+ * kalitlar berilmasa o'tkazib yuboradi; berilsa mavjud Vault sirini yangilaydi yoki yaratadi,
+ * hamda config (store_id, test_mode) ni ham yangilaydi.
+ */
+export async function syncAtmosIntegration(
+  store: AtmosSeedStore,
+  input: {
+    workspaceId: string;
+    env: Record<string, string | undefined>;
+  },
+): Promise<SyncAtmosResult> {
+  const storeIdRaw = input.env.ATMOS_STORE_ID?.trim();
+  const consumerKey = input.env.ATMOS_CONSUMER_KEY?.trim();
+  const consumerSecret = input.env.ATMOS_CONSUMER_SECRET?.trim();
+  const apiKey = input.env.ATMOS_API_KEY?.trim();
+  if (!storeIdRaw || !consumerKey || !consumerSecret || !apiKey) {
+    return { mode: "skipped" };
+  }
+
+  const storeId = Number(storeIdRaw);
+  if (!Number.isInteger(storeId) || storeId <= 0) {
+    throw new Error("ATMOS_STORE_ID musbat butun son bo'lishi kerak");
+  }
+
+  const config: AtmosSeedConfig = {
+    store_id: storeId,
+    test_mode: input.env.ATMOS_TEST_MODE !== "false",
+  };
+  const payload: AtmosSecretPayload = {
+    consumer_key: consumerKey,
+    consumer_secret: consumerSecret,
+    api_key: apiKey,
+  };
+
+  const { secretId, secretAction } = await upsertVaultSecret(
+    store,
+    input.workspaceId,
+    payload,
+  );
+  await store.upsertWithSecret(input.workspaceId, config, secretId);
+  return { mode: "connected", config, secretAction };
 }

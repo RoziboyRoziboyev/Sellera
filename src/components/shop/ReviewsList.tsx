@@ -58,7 +58,7 @@ export function ReviewsList({ reviews }: ReviewsListProps) {
                 {rating !== null && (
                   <div
                     className="flex items-center gap-0.5"
-                    aria-label={`${rating} / 5 yulduz`}
+                    aria-label={t("landing.ratingLabel", { rating })}
                   >
                     {Array.from({ length: 5 }).map((_, starIdx) => (
                       <Star
