@@ -57,6 +57,7 @@ export function ReviewsList({ reviews }: ReviewsListProps) {
                 </div>
                 {rating !== null && (
                   <div
+                    role="img"
                     className="flex items-center gap-0.5"
                     aria-label={t("landing.ratingLabel", { rating })}
                   >

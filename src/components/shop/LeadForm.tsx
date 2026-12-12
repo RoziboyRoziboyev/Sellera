@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Lock, Phone as PhoneIcon, User } from "lucide-react";
@@ -21,6 +21,9 @@ import {
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import { formatInput, normalize as normalizePhone } from "@/lib/phone";
 import { readStoredAttribution } from "@/lib/tracking/attribution";
+import { createTokenWaiter } from "@/lib/turnstile-wait";
+
+const TURNSTILE_WAIT_TIMEOUT_MS = 10_000;
 
 interface LeadFormProps {
   funnelId: string;
@@ -30,6 +33,9 @@ interface LeadFormProps {
   ctaText: string;
   privacyUrl: string;
   metaCurrency: MetaPixelCurrency;
+  shouldLoadTurnstile?: boolean;
+  onRequestTurnstile?: () => void;
+  turnstileSiteKey?: string;
 }
 
 function createIdempotencyKey(): string {
@@ -58,6 +64,9 @@ export function LeadForm({
   ctaText,
   privacyUrl,
   metaCurrency,
+  shouldLoadTurnstile = true,
+  onRequestTurnstile,
+  turnstileSiteKey,
 }: LeadFormProps) {
   const router = useRouter();
   const isHydrated = useSyncExternalStore(
@@ -69,9 +78,12 @@ export function LeadForm({
   const [phoneValue, setPhoneValue] = useState("+998 ");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isWaitingTurnstile, setIsWaitingTurnstile] = useState(false);
   const submittingRef = useRef(false);
   const [idempotencyKey] = useState<string>(createIdempotencyKey);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileTokenRef = useRef<string | null>(null);
+  const tokenWaiterRef = useRef(createTokenWaiter());
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   const displayPrice = formatMoney(
@@ -84,10 +96,19 @@ export function LeadForm({
   };
 
   const handleTurnstileToken = useCallback((token: string | null) => {
+    turnstileTokenRef.current = token;
     setTurnstileToken(token);
     if (token) {
       setErrorMessage(null);
+      tokenWaiterRef.current.resolve(token);
     }
+  }, []);
+
+  useEffect(() => {
+    const waiter = tokenWaiterRef.current;
+    return () => {
+      waiter.cancel();
+    };
   }, []);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -118,16 +139,25 @@ export function LeadForm({
       return;
     }
 
-    if (isTurnstileClientEnabled() && !turnstileToken) {
-      setErrorMessage(t("landing.turnstileRequired"));
-      return;
-    }
-
     submittingRef.current = true;
-    setIsSubmitting(true);
     let navigated = false;
 
     try {
+      let activeToken = turnstileTokenRef.current ?? turnstileToken;
+      if (isTurnstileClientEnabled(turnstileSiteKey) && !activeToken) {
+        onRequestTurnstile?.();
+        setIsWaitingTurnstile(true);
+        activeToken = await tokenWaiterRef.current.wait(
+          TURNSTILE_WAIT_TIMEOUT_MS,
+        );
+        setIsWaitingTurnstile(false);
+        if (!activeToken) {
+          setErrorMessage(t("landing.turnstileRequired"));
+          return;
+        }
+      }
+
+      setIsSubmitting(true);
       const stored = readStoredAttribution();
       const response = await fetch("/api/v1/orders", {
         method: "POST",
@@ -143,7 +173,7 @@ export function LeadForm({
           landingUrl:
             stored?.landingUrl ??
             (typeof window !== "undefined" ? window.location.href : undefined),
-          ...(turnstileToken ? { turnstileToken } : {}),
+          ...(activeToken ? { turnstileToken: activeToken } : {}),
         }),
       });
 
@@ -162,6 +192,7 @@ export function LeadForm({
             : t("landing.orderError"),
         );
         // Turnstile tokeni bir martalik: xatoda vidjetni yangilaymiz, idempotencyKey saqlanadi.
+        turnstileTokenRef.current = null;
         setTurnstileToken(null);
         setTurnstileResetKey((k) => k + 1);
         return;
@@ -185,12 +216,14 @@ export function LeadForm({
       router.push(target);
     } catch {
       setErrorMessage(t("landing.orderError"));
+      turnstileTokenRef.current = null;
       setTurnstileToken(null);
       setTurnstileResetKey((k) => k + 1);
     } finally {
       // Muvaffaqiyatda navigatsiya tugaguncha tugma qulflangan holda qoladi.
       if (!navigated) {
         submittingRef.current = false;
+        setIsWaitingTurnstile(false);
         setIsSubmitting(false);
       }
     }
@@ -201,6 +234,8 @@ export function LeadForm({
       id="order-form"
       data-hydrated={isHydrated ? "true" : "false"}
       aria-labelledby="order-form-heading"
+      onFocusCapture={onRequestTurnstile}
+      onPointerDownCapture={onRequestTurnstile}
     >
       <Card className="rounded-2xl border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 space-y-1">
@@ -284,6 +319,8 @@ export function LeadForm({
           <TurnstileWidget
             onToken={handleTurnstileToken}
             resetKey={turnstileResetKey}
+            shouldLoad={shouldLoadTurnstile}
+            siteKey={turnstileSiteKey}
           />
 
           {errorMessage && (
@@ -297,10 +334,14 @@ export function LeadForm({
 
           <Button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isWaitingTurnstile}
             className="h-13 w-full rounded-xl bg-brand text-base font-bold text-white shadow-sm hover:bg-brand-strong"
           >
-            {isSubmitting ? t("landing.submitting") : ctaText}
+            {isWaitingTurnstile
+              ? t("landing.verifyingTurnstile")
+              : isSubmitting
+                ? t("landing.submitting")
+                : ctaText}
           </Button>
 
           <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-500">

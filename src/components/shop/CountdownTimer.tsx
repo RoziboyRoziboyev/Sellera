@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Clock } from "lucide-react";
 import { t } from "@/lib/i18n";
 
@@ -32,6 +32,21 @@ function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
+const emptySubscribe = () => () => {};
+
+function subscribeSeconds(callback: () => void): () => void {
+  const id = window.setInterval(callback, 1000);
+  return () => window.clearInterval(id);
+}
+
+function getNowSecSnapshot(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+function getServerSnapshot(): null {
+  return null;
+}
+
 /**
  * docs/MVP.md 3.1-bo'lim: countdown.endsAt haqiqiy sana bo'lishi kerak.
  * Soxta qayta boshlanadigan taymer YO'Q — muddat tugaganda blok ko'rinmaydi.
@@ -40,21 +55,28 @@ export function CountdownTimer({ enabled, endsAt }: CountdownTimerProps) {
   const targetMs = enabled && endsAt ? Date.parse(endsAt) : Number.NaN;
   const isValidTarget = Number.isFinite(targetMs);
 
-  const [remaining, setRemaining] = useState<RemainingTime | null>(null);
+  const nowSec = useSyncExternalStore(
+    isValidTarget ? subscribeSeconds : emptySubscribe,
+    getNowSecSnapshot,
+    getServerSnapshot,
+  );
 
-  useEffect(() => {
-    if (!isValidTarget) return;
+  if (!isValidTarget) {
+    return null;
+  }
 
-    const tick = () => {
-      setRemaining(computeRemaining(targetMs, Date.now()));
-    };
+  // SSR da joyni ushlab turamiz — hydration vaqtida layout shift (CLS) bo'lmasin
+  if (nowSec === null) {
+    return (
+      <div
+        aria-hidden="true"
+        className="min-h-[54px] rounded-xl border border-amber-200/60 bg-amber-50/50"
+      />
+    );
+  }
 
-    tick();
-    const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
-  }, [isValidTarget, targetMs]);
-
-  if (!isValidTarget || !remaining) {
+  const remaining = computeRemaining(targetMs, nowSec * 1000);
+  if (!remaining) {
     return null;
   }
 
@@ -70,7 +92,7 @@ export function CountdownTimer({ enabled, endsAt }: CountdownTimerProps) {
   return (
     <div
       data-testid="countdown-timer"
-      className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-amber-950"
+      className="flex min-h-[54px] items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-amber-950"
     >
       <div className="flex items-center gap-2 text-xs font-semibold">
         <Clock className="size-4 shrink-0 text-urgent" aria-hidden="true" />

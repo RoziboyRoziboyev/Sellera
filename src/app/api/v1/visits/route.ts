@@ -4,6 +4,7 @@ import { AppError, jsonError } from "@/lib/errors";
 import {
   E2E_FIXTURE_ATMOS_FUNNEL_ID,
   E2E_FIXTURE_FUNNEL_ID,
+  E2E_FIXTURE_TURNSTILE_FUNNEL_ID,
   E2E_FIXTURE_USD_FUNNEL_ID,
   isE2EFixturesEnabled,
 } from "@/lib/funnel/fixtures";
@@ -77,7 +78,8 @@ export async function POST(request: Request): Promise<Response> {
       isE2EFixturesEnabled() &&
       (parsed.funnelId === E2E_FIXTURE_FUNNEL_ID ||
         parsed.funnelId === E2E_FIXTURE_ATMOS_FUNNEL_ID ||
-        parsed.funnelId === E2E_FIXTURE_USD_FUNNEL_ID)
+        parsed.funnelId === E2E_FIXTURE_USD_FUNNEL_ID ||
+        parsed.funnelId === E2E_FIXTURE_TURNSTILE_FUNNEL_ID)
     ) {
       return new Response(null, { status: 204 });
     }

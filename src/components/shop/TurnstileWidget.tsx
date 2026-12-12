@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import Script from "next/script";
 
 declare global {
@@ -25,19 +25,31 @@ declare global {
 interface TurnstileWidgetProps {
   onToken: (token: string | null) => void;
   resetKey: number;
+  shouldLoad: boolean;
+  siteKey?: string;
 }
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? "";
 
-export function isTurnstileClientEnabled(): boolean {
-  return Boolean(SITE_KEY);
+export function resolveTurnstileSiteKey(siteKey?: string): string {
+  return siteKey?.trim() || SITE_KEY;
+}
+
+export function isTurnstileClientEnabled(siteKey?: string): boolean {
+  return Boolean(resolveTurnstileSiteKey(siteKey));
 }
 
 /**
  * Cloudflare Turnstile vidjeti (NEXT_PUBLIC_TURNSTILE_SITE_KEY bo'sh bo'lsa ko'rsatilmaydi).
- * resetKey o'zgarganda bir martalik token yangilanadi.
+ * Skript faqat `shouldLoad` true bo'lganda (forma yaqinida, CTA bosilganda yoki formaga tegilganda) yuklanadi.
  */
-export function TurnstileWidget({ onToken, resetKey }: TurnstileWidgetProps) {
+export function TurnstileWidget({
+  onToken,
+  resetKey,
+  shouldLoad,
+  siteKey,
+}: TurnstileWidgetProps) {
+  const effectiveSiteKey = resolveTurnstileSiteKey(siteKey);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   const onTokenRef = useRef(onToken);
@@ -46,21 +58,28 @@ export function TurnstileWidget({ onToken, resetKey }: TurnstileWidgetProps) {
     onTokenRef.current = onToken;
   }, [onToken]);
 
-  const renderWidget = () => {
-    if (!SITE_KEY || !containerRef.current || !window.turnstile) return;
+  const renderWidget = useCallback(() => {
+    if (
+      !shouldLoad ||
+      !effectiveSiteKey ||
+      !containerRef.current ||
+      !window.turnstile
+    ) {
+      return;
+    }
     if (widgetIdRef.current !== null) return;
 
     widgetIdRef.current = window.turnstile.render(containerRef.current, {
-      sitekey: SITE_KEY,
+      sitekey: effectiveSiteKey,
       theme: "light",
       callback: (token) => onTokenRef.current(token),
       "expired-callback": () => onTokenRef.current(null),
       "error-callback": () => onTokenRef.current(null),
     });
-  };
+  }, [shouldLoad, effectiveSiteKey]);
 
   useEffect(() => {
-    if (!SITE_KEY) return;
+    if (!effectiveSiteKey || !shouldLoad) return;
     renderWidget();
 
     return () => {
@@ -69,27 +88,29 @@ export function TurnstileWidget({ onToken, resetKey }: TurnstileWidgetProps) {
         widgetIdRef.current = null;
       }
     };
-  }, []);
+  }, [effectiveSiteKey, shouldLoad, renderWidget]);
 
   useEffect(() => {
-    if (!SITE_KEY || resetKey === 0) return;
+    if (!effectiveSiteKey || resetKey === 0) return;
     onTokenRef.current(null);
     if (widgetIdRef.current !== null && window.turnstile) {
       window.turnstile.reset(widgetIdRef.current);
     }
-  }, [resetKey]);
+  }, [effectiveSiteKey, resetKey]);
 
-  if (!SITE_KEY) {
+  if (!effectiveSiteKey) {
     return null;
   }
 
   return (
-    <div className="flex justify-center">
-      <Script
-        src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-        strategy="afterInteractive"
-        onReady={renderWidget}
-      />
+    <div className="flex min-h-[65px] items-center justify-center">
+      {shouldLoad && (
+        <Script
+          src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+          strategy="afterInteractive"
+          onReady={renderWidget}
+        />
+      )}
       <div ref={containerRef} data-testid="turnstile-widget" />
     </div>
   );

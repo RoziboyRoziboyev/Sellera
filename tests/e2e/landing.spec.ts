@@ -29,6 +29,33 @@ test.describe("M1 — Landing (/shop/[slug])", () => {
     await expect(page.getByTestId("countdown-timer")).toBeVisible();
 
     await expect(page.getByText("2 + 1 sovg'a").first()).toBeVisible();
+
+    // OfferSelector native radio + ekran o'quvchi va klaviatura navigatsiyasi
+    const radioGroup = page.getByRole("radiogroup", {
+      name: "Paketni tanlang",
+    });
+    await expect(radioGroup).toBeVisible();
+    const radios = radioGroup.getByRole("radio");
+    await expect(radios).toHaveCount(3);
+    await expect(radios.nth(2)).toBeChecked();
+
+    await radios.nth(2).focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(radios.nth(1)).toBeChecked();
+    await expect(
+      page.locator("#order-form").getByText("349 000 so'm"),
+    ).toBeVisible();
+
+    await page.keyboard.press("ArrowUp");
+    await expect(radios.nth(0)).toBeChecked();
+    await expect(
+      page.locator("#order-form").getByText("199 000 so'm"),
+    ).toBeVisible();
+
+    await page.getByTestId("offer-card-2").click();
+    await expect(
+      page.locator("#order-form").getByText("349 000 so'm"),
+    ).toBeVisible();
     await page.getByTestId("offer-card-1").click();
     await expect(
       page.locator("#order-form").getByText("199 000 so'm"),

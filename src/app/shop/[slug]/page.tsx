@@ -121,7 +121,7 @@ export default async function ShopLandingPage({ params }: ShopPageProps) {
                 {formatMoney(priceTiyin)}
               </span>
               {oldPriceTiyin !== null && (
-                <span className="text-base font-medium text-slate-400 line-through">
+                <span className="text-base font-medium text-slate-600 line-through">
                   {formatMoney(oldPriceTiyin)}
                 </span>
               )}
@@ -151,6 +151,7 @@ export default async function ShopLandingPage({ params }: ShopPageProps) {
             ctaText={funnel.content.ctaText || t("landing.defaultCta")}
             privacyUrl={funnel.content.privacyUrl || "/maxfiylik"}
             metaCurrency={funnel.workspace.metaCurrency}
+            turnstileSiteKey={funnel.e2eTurnstileSiteKey}
           />
 
           <DeliveryBanner
