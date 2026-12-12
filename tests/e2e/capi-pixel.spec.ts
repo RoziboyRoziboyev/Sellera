@@ -125,4 +125,62 @@ test.describe("M7 — Meta Pixel Purchase on result page", () => {
     });
     expect(purchaseCalls).toHaveLength(0);
   });
+
+  test("fires ViewContent and Lead in USD when workspace uses USD currency config", async ({
+    page,
+  }) => {
+    await page.route("https://connect.facebook.net/**", (route) => route.abort());
+    await page.addInitScript(() => {
+      const w = window as unknown as {
+        __fbqCalls?: unknown[][];
+        fbq?: (...args: unknown[]) => void;
+      };
+      w.__fbqCalls = [];
+      w.fbq = (...args: unknown[]) => {
+        w.__fbqCalls?.push(args);
+      };
+    });
+
+    await page.goto("/shop/test-usd");
+    await expect(page.locator("#order-form")).toHaveAttribute(
+      "data-hydrated",
+      "true",
+    );
+
+    const viewContentCalls = await page.evaluate(() => {
+      const w = window as unknown as { __fbqCalls?: unknown[][] };
+      return (w.__fbqCalls ?? []).filter(
+        (args) => args[0] === "track" && args[1] === "ViewContent",
+      );
+    });
+    expect(viewContentCalls).toHaveLength(1);
+    expect(viewContentCalls[0]?.[2]).toEqual({
+      content_name: "Test mahsulot",
+      content_ids: ["33333333-3333-4333-8333-333333333333"],
+      content_type: "product",
+      value: 15.92,
+      currency: "USD",
+    });
+
+    // Lead ham USD valyutasida (default paket 398 000 / 12 500 = 31.84 USD) ketadi
+    await page.getByLabel("Ismingiz").fill("USD Pixel");
+    await page.getByLabel("Telefon raqamingiz").fill("903334455");
+    await page.locator('#order-form button[type="submit"]').click();
+    await page.waitForURL(/\/shop\/test-usd\/checkout\?t=.+/);
+
+    const leadCalls = await page.evaluate(() => {
+      const w = window as unknown as { __fbqCalls?: unknown[][] };
+      return (w.__fbqCalls ?? []).filter(
+        (args) => args[0] === "track" && args[1] === "Lead",
+      );
+    });
+    expect(leadCalls).toHaveLength(1);
+    expect(leadCalls[0]?.[2]).toEqual({
+      value: 31.84,
+      currency: "USD",
+    });
+    expect(leadCalls[0]?.[3]).toEqual({
+      eventID: expect.stringMatching(/:Lead$/),
+    });
+  });
 });

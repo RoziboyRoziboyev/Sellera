@@ -6,6 +6,8 @@ import {
 } from "@/lib/funnel/fixtures";
 import { parseFunnelContent, type PaymentSettings } from "@/lib/funnel/schema";
 import { t } from "@/lib/i18n";
+import { parseMetaPixelCurrency } from "@/lib/integrations/meta-capi";
+import type { MetaPixelCurrency } from "@/lib/integrations/meta-currency";
 import { parseDbTiyin, type Tiyin } from "@/lib/money";
 import { parsePaymentSettings, type PaymentMethod } from "@/lib/orders/pricing";
 import type {
@@ -39,6 +41,7 @@ export interface OrderByTokenData {
     id: string;
     name: string;
     metaPixelId: string | null;
+    metaCurrency: MetaPixelCurrency;
   };
   funnel: {
     id: string;
@@ -102,33 +105,41 @@ export async function getOrderByToken(
 
   const workspaceId = String(order.workspace_id);
 
-  const [workspaceRes, funnelRes, productRes, offerRes] = await Promise.all([
-    db
-      .from("workspaces")
-      .select("id, name, meta_pixel_id")
-      .eq("id", workspaceId)
-      .maybeSingle(),
-    db
-      .from("funnels")
-      .select("id, slug, locale, content, delivery_fee_tiyin, payment_settings")
-      .eq("workspace_id", workspaceId)
-      .eq("id", order.funnel_id)
-      .maybeSingle(),
-    db
-      .from("products")
-      .select("id, name, mxik_code")
-      .eq("workspace_id", workspaceId)
-      .eq("id", order.product_id)
-      .maybeSingle(),
-    order.offer_id
-      ? db
-          .from("funnel_offers")
-          .select("id, title, quantity, price_tiyin")
-          .eq("workspace_id", workspaceId)
-          .eq("id", order.offer_id)
-          .maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-  ]);
+  const [workspaceRes, funnelRes, productRes, offerRes, capiIntRes] =
+    await Promise.all([
+      db
+        .from("workspaces")
+        .select("id, name, meta_pixel_id")
+        .eq("id", workspaceId)
+        .maybeSingle(),
+      db
+        .from("funnels")
+        .select("id, slug, locale, content, delivery_fee_tiyin, payment_settings")
+        .eq("workspace_id", workspaceId)
+        .eq("id", order.funnel_id)
+        .maybeSingle(),
+      db
+        .from("products")
+        .select("id, name, mxik_code")
+        .eq("workspace_id", workspaceId)
+        .eq("id", order.product_id)
+        .maybeSingle(),
+      order.offer_id
+        ? db
+            .from("funnel_offers")
+            .select("id, title, quantity, price_tiyin")
+            .eq("workspace_id", workspaceId)
+            .eq("id", order.offer_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      db
+        .from("integrations")
+        .select("config")
+        .eq("workspace_id", workspaceId)
+        .eq("provider", "meta_capi")
+        .eq("status", "connected")
+        .maybeSingle(),
+    ]);
 
   if (
     workspaceRes.error ||
@@ -191,6 +202,7 @@ export async function getOrderByToken(
       metaPixelId: workspace.meta_pixel_id
         ? String(workspace.meta_pixel_id)
         : null,
+      metaCurrency: parseMetaPixelCurrency(capiIntRes.data?.config),
     },
     funnel: {
       id: String(funnel.id),

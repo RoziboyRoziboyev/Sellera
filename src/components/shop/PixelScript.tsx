@@ -1,12 +1,18 @@
 "use client";
 
 import Script from "next/script";
+import {
+  buildViewContentPayload,
+  type MetaPixelCurrency,
+} from "@/lib/integrations/meta-currency";
+import { parseDbTiyin } from "@/lib/money";
 
 interface PixelScriptProps {
   pixelId: string | null;
   productId: string;
   productName: string;
-  priceSom: number;
+  priceTiyin: string;
+  metaCurrency: MetaPixelCurrency;
   trackViewContent?: boolean;
 }
 
@@ -30,7 +36,8 @@ export function PixelScript({
   pixelId,
   productId,
   productName,
-  priceSom,
+  priceTiyin,
+  metaCurrency,
   trackViewContent = true,
 }: PixelScriptProps) {
   if (!pixelId) {
@@ -42,13 +49,14 @@ export function PixelScript({
     return null;
   }
 
-  const viewContentPayload = serializeJsonForScript({
-    content_name: productName,
-    content_ids: [productId],
-    content_type: "product",
-    value: priceSom,
-    currency: "UZS",
-  });
+  const viewContentPayload = serializeJsonForScript(
+    buildViewContentPayload({
+      productId,
+      productName,
+      priceTiyin: parseDbTiyin(priceTiyin),
+      metaCurrency,
+    }),
+  );
 
   const viewContentLine = trackViewContent
     ? `fbq('track', 'ViewContent', ${viewContentPayload});`

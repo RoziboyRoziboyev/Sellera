@@ -8,7 +8,10 @@ import {
   hashNameParts,
   hashPhone,
   hashSha256,
+  parseMetaCapiConfig,
 } from "@/lib/integrations/meta-capi";
+import { buildPixelMonetaryParams } from "@/lib/integrations/meta-currency";
+import { fromSoum } from "@/lib/money";
 import {
   handleCapiOutbox,
   type CapiEventRecord,
@@ -377,5 +380,69 @@ describe("M7 — Meta CAPI hashing, fbc, currency & handler", () => {
       error: "Meta CAPI timeout (10 s)",
       countAttempt: true,
     });
+  });
+
+  it("sends identical USD value (199000 / 12500 = 15.92) in CAPI Lead and browser Pixel", async () => {
+    const config = parseMetaCapiConfig({ currency: "USD", usd_rate_uzs: 12500 });
+    expect(config).toEqual({ currency: "USD", usd_rate_uzs: 12500 });
+
+    const bundle = makeBundle({ config });
+    bundle.order.subtotalTiyin = fromSoum(199_000).toString();
+    const { store } = makeStore(bundle);
+
+    let sentBody: Record<string, unknown> = {};
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      sentBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({ events_received: 1 }), { status: 200 });
+    });
+
+    const res = await handleCapiOutbox(
+      makeRow({
+        payload: {
+          order_id: "11111111-1111-4111-8111-111111111111",
+          event_name: "Lead",
+        },
+      }),
+      {
+        store,
+        fetchImpl: fetchMock as unknown as typeof fetch,
+        now: () => Date.parse("2026-12-06T10:06:00.000Z"),
+        testEventCode: "",
+      },
+    );
+    expect(res).toEqual({ outcome: "done" });
+
+    const customData = (sentBody.data as Array<Record<string, unknown>>)[0]
+      ?.custom_data as Record<string, unknown>;
+    const browserParams = buildPixelMonetaryParams(fromSoum(199_000), {
+      currency: "USD",
+      usdRateUzs: 12500,
+    });
+    expect(customData.currency).toBe("USD");
+    expect(customData.value).toBe(15.92);
+    expect(browserParams).toEqual({
+      currency: customData.currency,
+      value: customData.value,
+    });
+  });
+
+  it("skips CAPI with skipped:currency_rate when currency=USD has invalid/missing rate (no UZS fallback)", async () => {
+    for (const badConfig of [
+      { currency: "USD" },
+      { currency: "USD", usd_rate_uzs: 0 },
+      { currency: "USD", usd_rate_uzs: -100 },
+      { currency: "USD", usd_rate_uzs: "abc" },
+    ]) {
+      expect(parseMetaCapiConfig(badConfig)).toEqual({ currency: "USD" });
+      const { store } = makeStore(makeBundle({ config: badConfig }));
+      const fetchMock = vi.fn();
+      const res = await handleCapiOutbox(makeRow(), {
+        store,
+        fetchImpl: fetchMock as unknown as typeof fetch,
+        now: () => Date.parse("2026-12-06T10:06:00.000Z"),
+      });
+      expect(res).toEqual({ outcome: "done", note: "skipped:currency_rate" });
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
   });
 });

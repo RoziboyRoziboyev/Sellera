@@ -9,7 +9,6 @@ import {
   isE2EFixturesEnabled,
 } from "@/lib/funnel/fixtures";
 import { t } from "@/lib/i18n";
-import { toSoumNumber } from "@/lib/money";
 import { getOrderByToken } from "@/lib/orders/by-token";
 import { computeCheckoutOptions } from "@/lib/orders/pricing";
 import { isAtmosConnected } from "@/lib/payments/atmos";
@@ -66,7 +65,8 @@ async function CheckoutServerContent({
         pixelId={order.workspace.metaPixelId}
         productId={order.product.id}
         productName={order.product.name}
-        priceSom={toSoumNumber(order.offer.priceTiyin)}
+        priceTiyin={order.offer.priceTiyin.toString()}
+        metaCurrency={order.workspace.metaCurrency}
         trackViewContent={false}
       />
       <CheckoutClient
@@ -84,6 +84,7 @@ async function CheckoutServerContent({
         initialDistrict={order.district}
         initialAddress={order.address}
         options={options}
+        metaCurrency={order.workspace.metaCurrency}
       />
     </>
   );

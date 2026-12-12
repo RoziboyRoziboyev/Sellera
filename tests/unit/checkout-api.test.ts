@@ -61,6 +61,7 @@ function makeOrder(overrides: Partial<OrderByTokenData> = {}): OrderByTokenData 
       id: WORKSPACE_ID,
       name: "TechMarket",
       metaPixelId: null,
+      metaCurrency: { currency: "UZS" },
     },
     funnel: {
       id: "33333333-3333-4333-8333-333333333333",

@@ -284,6 +284,7 @@ Holat emojilari: 🟡 lid · 🧾 to'lov sahifasida · 🔴 tashlab ketilgan · 
 
 - Pixel: `workspaces.meta_pixel_id` bo'lsa landing va checkout'da yuklanadi.
 - CAPI token: `integrations` provider=`meta_capi`, Vault'da. Graph API versiyasi `META_GRAPH_VERSION` env'dan.
+- **Valyuta:** bazada narxlar `bigint` tiyin (UZS) da saqlanadi; Meta Pixel va CAPI eventlari esa `integrations.config` (`currency`, `usd_rate_uzs`) asosida yagona formula bilan hisoblab yuboriladi (asoschi qarori: USD; kurs bo'lmasa brauzerda `value`/`currency` yuborilmaydi, CAPI `skipped`).
 - `event_id = "<order_id>:<EventName>"` — brauzer va server bir xil yuboradi.
 
 | Event | Qachon | Brauzer | Server | value |

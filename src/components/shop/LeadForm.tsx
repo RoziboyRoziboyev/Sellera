@@ -14,7 +14,11 @@ import {
 } from "@/components/shop/TurnstileWidget";
 import type { LandingOffer } from "@/lib/funnel/queries";
 import { t } from "@/lib/i18n";
-import { format as formatMoney, parseDbTiyin, toSoumNumber } from "@/lib/money";
+import {
+  buildPixelMonetaryParams,
+  type MetaPixelCurrency,
+} from "@/lib/integrations/meta-currency";
+import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import { formatInput, normalize as normalizePhone } from "@/lib/phone";
 import { readStoredAttribution } from "@/lib/tracking/attribution";
 
@@ -25,6 +29,7 @@ interface LeadFormProps {
   fallbackPriceTiyin: string;
   ctaText: string;
   privacyUrl: string;
+  metaCurrency: MetaPixelCurrency;
 }
 
 function createIdempotencyKey(): string {
@@ -52,6 +57,7 @@ export function LeadForm({
   fallbackPriceTiyin,
   ctaText,
   privacyUrl,
+  metaCurrency,
 }: LeadFormProps) {
   const router = useRouter();
   const isHydrated = useSyncExternalStore(
@@ -162,13 +168,14 @@ export function LeadForm({
       }
 
       if (typeof window !== "undefined") {
-        const valueSom = toSoumNumber(
+        const monetaryParams = buildPixelMonetaryParams(
           parseDbTiyin(selectedOffer.priceTiyin ?? fallbackPriceTiyin),
+          metaCurrency,
         );
         (window as FbqWindow).fbq?.(
           "track",
           "Lead",
-          { value: valueSom, currency: "UZS" },
+          monetaryParams,
           { eventID: body.data.eventId },
         );
       }

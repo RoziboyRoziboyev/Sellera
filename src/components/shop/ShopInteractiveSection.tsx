@@ -6,6 +6,7 @@ import { OfferSelector } from "@/components/shop/OfferSelector";
 import { StickyBottomCta } from "@/components/shop/StickyBottomCta";
 import type { LandingOffer } from "@/lib/funnel/queries";
 import { t } from "@/lib/i18n";
+import type { MetaPixelCurrency } from "@/lib/integrations/meta-currency";
 
 interface ShopInteractiveSectionProps {
   funnelId: string;
@@ -14,6 +15,7 @@ interface ShopInteractiveSectionProps {
   fallbackPriceTiyin: string;
   ctaText: string;
   privacyUrl: string;
+  metaCurrency: MetaPixelCurrency;
 }
 
 export function ShopInteractiveSection({
@@ -23,6 +25,7 @@ export function ShopInteractiveSection({
   fallbackPriceTiyin,
   ctaText,
   privacyUrl,
+  metaCurrency,
 }: ShopInteractiveSectionProps) {
   const defaultOffer = offers.find((o) => o.isDefault) ?? offers[0] ?? null;
   const [selectedOfferId, setSelectedOfferId] = useState<string>(
@@ -48,6 +51,7 @@ export function ShopInteractiveSection({
           fallbackPriceTiyin={fallbackPriceTiyin}
           ctaText={ctaText}
           privacyUrl={privacyUrl}
+          metaCurrency={metaCurrency}
         />
       </div>
 

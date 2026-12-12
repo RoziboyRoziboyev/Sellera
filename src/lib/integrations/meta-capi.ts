@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { parseDbTiyin, toSoumNumber, type Tiyin } from "@/lib/money";
+import {
+  computeMetaValue,
+  type MetaPixelCurrency,
+  type MetaValueResult,
+} from "@/lib/integrations/meta-currency";
+import { parseDbTiyin, type Tiyin } from "@/lib/money";
 import { normalize as normalizePhone } from "@/lib/phone";
+
+export type { MetaPixelCurrency, MetaValueResult };
 
 export const DEFAULT_META_GRAPH_VERSION = "v27.0";
 const META_CAPI_TIMEOUT_MS = 10_000;
@@ -119,26 +126,51 @@ export function formatFbc(
 }
 
 export function parseMetaCapiConfig(raw: unknown): MetaCapiConfig {
+  if (
+    raw &&
+    typeof raw === "object" &&
+    !Array.isArray(raw) &&
+    (raw as Record<string, unknown>).currency === "USD"
+  ) {
+    const rawRate = (raw as Record<string, unknown>).usd_rate_uzs;
+    if (rawRate !== undefined && rawRate !== null && rawRate !== "") {
+      const rateParsed = z.coerce.number().positive().safeParse(rawRate);
+      if (rateParsed.success && Number.isFinite(rateParsed.data)) {
+        return { currency: "USD", usd_rate_uzs: rateParsed.data };
+      }
+    }
+    return { currency: "USD" };
+  }
   const parsed = metaCapiConfigSchema.safeParse(raw ?? {});
   return parsed.success ? parsed.data : { currency: "UZS" };
+}
+
+export function toMetaPixelCurrency(config: MetaCapiConfig): MetaPixelCurrency {
+  if (config.currency === "UZS") {
+    return { currency: "UZS" };
+  }
+  const rate = config.usd_rate_uzs;
+  return {
+    currency: "USD",
+    usdRateUzs:
+      typeof rate === "number" && Number.isFinite(rate) && rate > 0
+        ? rate
+        : null,
+  };
+}
+
+export function parseMetaPixelCurrency(raw: unknown): MetaPixelCurrency {
+  return toMetaPixelCurrency(parseMetaCapiConfig(raw));
 }
 
 export function computeCapiValue(
   amountTiyin: Tiyin | string | number,
   config: MetaCapiConfig,
-):
-  | { ok: true; currency: "UZS" | "USD"; value: number }
-  | { ok: false; reason: string } {
-  const soum = toSoumNumber(parseDbTiyin(amountTiyin));
-  if (config.currency === "UZS") {
-    return { ok: true, currency: "UZS", value: soum };
-  }
-  const rate = config.usd_rate_uzs;
-  if (typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0) {
-    return { ok: false, reason: "USD kursi (usd_rate_uzs) sozlanmagan" };
-  }
-  const usd = Math.round((soum / rate) * 100) / 100;
-  return { ok: true, currency: "USD", value: usd };
+): MetaValueResult {
+  return computeMetaValue(
+    parseDbTiyin(amountTiyin),
+    toMetaPixelCurrency(config),
+  );
 }
 
 export interface MetaCapiUserData {
