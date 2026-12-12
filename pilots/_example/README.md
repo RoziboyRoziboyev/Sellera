@@ -19,6 +19,8 @@ pilots/
 - `funnelSlug`: `onboard:seller` (yoki `seed:pilot`) bilan yaratilgan voronka `slug`i.
 - `content.images[]`: `images/1.jpg` ko'rinishidagi lokal yo'l yoki tashqi `https://...` URL.
 - `content.reviews[].image`: `null`, `images/...` lokal yo'l yoki `https://...` URL.
+- `content.reviews[].verified`: `boolean` (ixtiyoriy, default `false`). **Muhim:** `verified: true` faqat sotuvchida haqiqiy buyurtma isboti bo'lsa qo'yiladi.
+- `content.reviews[].rating`: `1` dan `5` gacha butun son yoki `null` (ixtiyoriy, default `null` — bo'lmasa yulduzlar ko'rsatilmaydi).
 - `content.videoUrl`: `null` yoki `https://...` URL.
 - `content.countdown`:
   - `enabled`: `true` yoki `false`.

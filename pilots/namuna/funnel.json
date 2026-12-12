@@ -39,17 +39,20 @@
       {
         "name": "Jasur (namuna)",
         "text": "Toshkentga ertasi kuni yetib keldi. Ekrani yorqin, qo'ng'iroqda ovozi tiniq eshitiladi.",
-        "image": null
+        "image": null,
+        "rating": 5
       },
       {
         "name": "Malika (namuna)",
         "text": "Turmush o'rtog'imga sovg'aga oldim, qo'lda juda chiroyli turadi. Kuryer tekshirtirib berdi.",
-        "image": null
+        "image": null,
+        "rating": 5
       },
       {
         "name": "Sardor (namuna)",
         "text": "Zaryadi haqiqatan 6–7 kunga yetar ekan. Sport va yurish qadamlarini aniq sanaydi.",
-        "image": null
+        "image": null,
+        "rating": 4
       }
     ],
     "faq": [
