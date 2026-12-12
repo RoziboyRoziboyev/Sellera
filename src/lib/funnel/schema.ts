@@ -30,6 +30,8 @@ export const reviewItemSchema = z.object({
   name: z.string().trim().min(1),
   text: z.string().trim().min(1),
   image: safeUrlSchema.nullable().optional().default(null),
+  verified: z.boolean().optional().default(false),
+  rating: z.number().int().min(1).max(5).nullable().optional().default(null),
 });
 
 export const faqItemSchema = z.object({

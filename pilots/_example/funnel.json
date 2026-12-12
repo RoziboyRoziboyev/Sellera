@@ -30,7 +30,9 @@
       {
         "name": "Aziz",
         "text": "Sifati yaxshi ekan, ertasi kuni yetib keldi.",
-        "image": null
+        "image": null,
+        "verified": false,
+        "rating": 5
       }
     ],
     "faq": [

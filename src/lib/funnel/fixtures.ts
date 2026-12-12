@@ -88,6 +88,8 @@ const TEST_FUNNEL: LandingFunnelData = {
         name: "Dilshod",
         text: "Juda sifatli mahsulot, ertasi kuniyoq yetkazib berishdi.",
         image: null,
+        verified: false,
+        rating: 5,
       },
     ],
     faq: [

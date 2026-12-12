@@ -101,7 +101,7 @@ To'liq SQL: `supabase/migrations/0001_mvp_schema.sql`. Asosiy jadvallar:
   "countdown": { "enabled": true, "endsAt": "2026-12-31T23:59:00+05:00" },
   "stockBadge": { "enabled": true },
   "benefits": [{ "title": "Ko'rib to'lash", "text": "Kuryerdan olib, tekshirib to'laysiz" }],
-  "reviews": [{ "name": "Dilshod", "text": "...", "image": null }],
+  "reviews": [{ "name": "Dilshod", "text": "...", "image": null, "verified": false, "rating": 5 }],
   "faq": [{ "q": "Yetkazish qancha vaqt?", "a": "Toshkent 1 kun, viloyatlar 1–3 kun" }],
   "ctaText": "Buyurtma berish",
   "deliveryInfo": "Toshkent bo'ylab bepul, viloyatlarga 25 000 so'm",
