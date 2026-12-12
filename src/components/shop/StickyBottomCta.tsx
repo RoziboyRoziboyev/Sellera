@@ -8,12 +8,14 @@ interface StickyBottomCtaProps {
   offerTitle: string;
   priceTiyin: string;
   ctaText: string;
+  onCtaClick?: () => void;
 }
 
 export function StickyBottomCta({
   offerTitle,
   priceTiyin,
   ctaText,
+  onCtaClick,
 }: StickyBottomCtaProps) {
   const [visible, setVisible] = useState(true);
 
@@ -42,6 +44,7 @@ export function StickyBottomCta({
   }
 
   const scrollToForm = () => {
+    onCtaClick?.();
     const formEl = document.getElementById("order-form");
     formEl?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -57,6 +60,7 @@ export function StickyBottomCta({
         </div>
         <Button
           type="button"
+          data-testid="sticky-cta-button"
           onClick={scrollToForm}
           className="h-11 shrink-0 rounded-xl bg-brand px-5 text-sm font-bold text-white hover:bg-brand-strong"
         >

@@ -42,6 +42,8 @@ export interface LandingFunnelData {
   };
   content: FunnelContent;
   offers: LandingOffer[];
+  /** Faqat E2E fixture testlari uchun (haqiqiy DB so'rovlarida hech qachon to'ldirilmaydi). */
+  e2eTurnstileSiteKey?: string;
 }
 
 export const FUNNEL_REVALIDATE_SECONDS = 60;

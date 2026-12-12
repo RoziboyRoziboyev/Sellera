@@ -66,4 +66,73 @@ test.describe("M2 — Lead creation (/shop/[slug] -> checkout)", () => {
     await page.waitForURL(/\/shop\/test\/checkout\?t=.+/);
     expect(orderPostCount).toBe(1);
   });
+
+  test("lazy-loads Turnstile on CTA click and waits for delayed token on submit", async ({
+    page,
+  }) => {
+    let turnstileScriptRequests = 0;
+    await page.route(
+      "https://challenges.cloudflare.com/turnstile/v0/api.js*",
+      async (route) => {
+        turnstileScriptRequests += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/javascript",
+          body: `
+            window.turnstile = {
+              render: function (_el, opts) {
+                setTimeout(function () {
+                  opts.callback("e2e-turnstile-token-ok");
+                }, 600);
+                return "w-1";
+              },
+              reset: function () {},
+              remove: function () {}
+            };
+          `,
+        });
+      },
+    );
+
+    await page.goto("/shop/test-turnstile");
+    await expect(page.locator("#order-form")).toHaveAttribute(
+      "data-hydrated",
+      "true",
+    );
+
+    // (a) Sahifa ochilganda Turnstile skripti so'ralmaydi
+    expect(turnstileScriptRequests).toBe(0);
+
+    // (b) StickyBottomCta bosilganda Turnstile skripti yuklanadi
+    await page.getByTestId("sticky-cta-button").click();
+    await expect.poll(() => turnstileScriptRequests).toBe(1);
+
+    // (c) Token hali yetib kelmasdan yuborish bosilsa, "Tekshirilmoqda..." holatida kutib keyin yuboradi
+    await page.getByLabel("Ismingiz").fill("Turnstile User");
+    await page.getByLabel("Telefon raqamingiz").fill("901119988");
+
+    let capturedTurnstileToken: string | undefined;
+    const orderPromise = page.waitForResponse(async (res) => {
+      if (
+        res.url().includes("/api/v1/orders") &&
+        res.request().method() === "POST"
+      ) {
+        const body = JSON.parse(res.request().postData() ?? "{}") as {
+          turnstileToken?: string;
+        };
+        capturedTurnstileToken = body.turnstileToken;
+        return true;
+      }
+      return false;
+    });
+
+    const submitBtn = page.locator('#order-form button[type="submit"]');
+    await submitBtn.click();
+    await expect(submitBtn).toContainText("Tekshirilmoqda...");
+
+    const orderRes = await orderPromise;
+    expect(orderRes.status()).toBe(201);
+    expect(capturedTurnstileToken).toBe("e2e-turnstile-token-ok");
+    await page.waitForURL(/\/shop\/test-turnstile\/checkout\?t=.+/);
+  });
 });

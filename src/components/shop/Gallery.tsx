@@ -40,7 +40,8 @@ export function Gallery({
             src={activeImage}
             alt={headline}
             fill
-            priority={activeIndex === 0}
+            loading={activeIndex === 0 ? "eager" : "lazy"}
+            fetchPriority={activeIndex === 0 ? "high" : undefined}
             sizes="(max-width: 440px) 100vw, 430px"
             className="object-cover"
           />
@@ -104,7 +105,7 @@ export function Gallery({
               key={`${src}-${idx}`}
               type="button"
               onClick={() => setActiveIndex(idx)}
-              aria-label={`${idx + 1}-rasm`}
+              aria-label={t("landing.thumbnailLabel", { index: idx + 1 })}
               className={`relative size-14 shrink-0 overflow-hidden rounded-lg border-2 transition ${
                 idx === activeIndex
                   ? "border-brand ring-2 ring-brand/20"
@@ -115,6 +116,7 @@ export function Gallery({
                 src={src}
                 alt={`${headline} ${idx + 1}`}
                 fill
+                loading="lazy"
                 sizes="56px"
                 className="object-cover"
               />

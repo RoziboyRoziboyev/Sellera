@@ -18,6 +18,7 @@ import {
 export const E2E_FIXTURE_FUNNEL_ID = "11111111-1111-4111-8111-111111111111";
 export const E2E_FIXTURE_ATMOS_FUNNEL_ID = "11111111-1111-4111-8111-111111111112";
 export const E2E_FIXTURE_USD_FUNNEL_ID = "11111111-1111-4111-8111-111111111113";
+export const E2E_FIXTURE_TURNSTILE_FUNNEL_ID = "11111111-1111-4111-8111-111111111114";
 export const E2E_FIXTURE_WORKSPACE_ID = "22222222-2222-4222-8222-222222222222";
 export const E2E_FIXTURE_PRODUCT_ID = "33333333-3333-4333-8333-333333333333";
 
@@ -161,6 +162,14 @@ export function getE2EFixtureFunnel(slug: string): LandingFunnelData | null {
       },
     };
   }
+  if (slug === "test-turnstile") {
+    return {
+      ...TEST_FUNNEL,
+      id: E2E_FIXTURE_TURNSTILE_FUNNEL_ID,
+      slug: "test-turnstile",
+      e2eTurnstileSiteKey: "e2e-test-turnstile-sitekey",
+    };
+  }
   return null;
 }
 
@@ -273,7 +282,8 @@ export function createE2EFixtureLeadOrder(input: {
   if (
     input.funnelId !== E2E_FIXTURE_FUNNEL_ID &&
     input.funnelId !== E2E_FIXTURE_ATMOS_FUNNEL_ID &&
-    input.funnelId !== E2E_FIXTURE_USD_FUNNEL_ID
+    input.funnelId !== E2E_FIXTURE_USD_FUNNEL_ID &&
+    input.funnelId !== E2E_FIXTURE_TURNSTILE_FUNNEL_ID
   ) {
     throw new AppError("FUNNEL_INACTIVE", "Voronka topilmadi");
   }
@@ -282,7 +292,9 @@ export function createE2EFixtureLeadOrder(input: {
       ? "test-atmos"
       : input.funnelId === E2E_FIXTURE_USD_FUNNEL_ID
         ? "test-usd"
-        : "test";
+        : input.funnelId === E2E_FIXTURE_TURNSTILE_FUNNEL_ID
+          ? "test-turnstile"
+          : "test";
   const offer = TEST_FUNNEL.offers.find((o) => o.id === input.offerId);
   if (!offer) {
     throw new AppError("INVALID_OFFER", "Tanlangan paket topilmadi");

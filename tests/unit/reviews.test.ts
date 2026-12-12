@@ -160,6 +160,7 @@ describe("ReviewsList komponenti", () => {
     );
     const expectedLabel = t("landing.ratingLabel", { rating: 4 });
     expect(expectedLabel).toBe("4 / 5 yulduz");
+    expect(ratedHtml).toContain('role="img"');
     expect(ratedHtml).toContain(`aria-label="${expectedLabel}"`);
 
     const filledCount = (ratedHtml.match(/fill-amber-400/g) ?? []).length;

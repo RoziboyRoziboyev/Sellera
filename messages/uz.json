@@ -177,6 +177,8 @@
     "photoCounter": "{current} / {total}",
     "previousImage": "Oldingi rasm",
     "nextImage": "Keyingi rasm",
+    "thumbnailLabel": "{index}-rasm",
+    "verifyingTurnstile": "Tekshirilmoqda...",
     "turnstileRequired": "Iltimos, xavfsizlik tekshiruvini tasdiqlang"
   },
   "checkout": {
