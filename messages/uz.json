@@ -172,6 +172,7 @@
     "deliveryFree": "Bepul yetkazib berish",
     "deliveryFee": "Yetkazib berish: {price}",
     "verifiedBuyer": "Tasdiqlangan xaridor",
+    "ratingLabel": "{rating} / 5 yulduz",
     "videoLabel": "Video sharh",
     "photoCounter": "{current} / {total}",
     "previousImage": "Oldingi rasm",

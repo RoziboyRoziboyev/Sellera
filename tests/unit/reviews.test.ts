@@ -2,6 +2,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ReviewsList } from "@/components/shop/ReviewsList";
+import { t } from "@/lib/i18n";
 import {
   funnelPackSchema,
   replaceContentAssetPaths,
@@ -157,7 +158,9 @@ describe("ReviewsList komponenti", () => {
         reviews: [{ name: "Ali", text: "Yaxshi", rating: 4 }],
       }),
     );
-    expect(ratedHtml).toContain('aria-label="4 / 5 yulduz"');
+    const expectedLabel = t("landing.ratingLabel", { rating: 4 });
+    expect(expectedLabel).toBe("4 / 5 yulduz");
+    expect(ratedHtml).toContain(`aria-label="${expectedLabel}"`);
 
     const filledCount = (ratedHtml.match(/fill-amber-400/g) ?? []).length;
     const emptyCount = (ratedHtml.match(/text-slate-300/g) ?? []).length;

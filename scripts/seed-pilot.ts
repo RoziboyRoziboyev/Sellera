@@ -18,6 +18,7 @@ import {
   assertFunnelOwnership,
   buildFunnelWritePlan,
   parseMetaCurrencyEnv,
+  syncAtmosIntegration,
   syncMetaCapiIntegration,
   upsertPilotProduct,
   type ExistingFunnelRef,
@@ -275,59 +276,84 @@ async function main() {
   const { error: offersError } = await db.from("funnel_offers").insert(offers);
   if (offersError) throw offersError;
 
-  // 5. Ixtiyoriy Atmos integratsiyasi (.env.local dagi kalitlar Vault'ga yoziladi)
-  const atmosStoreIdRaw = process.env.ATMOS_STORE_ID?.trim();
-  const atmosKey = process.env.ATMOS_CONSUMER_KEY?.trim();
-  const atmosSecret = process.env.ATMOS_CONSUMER_SECRET?.trim();
-  const atmosApiKey = process.env.ATMOS_API_KEY?.trim();
-  let atmosConfigured = false;
-  if (atmosStoreIdRaw && atmosKey && atmosSecret && atmosApiKey) {
-    const storeId = Number(atmosStoreIdRaw);
-    if (!Number.isInteger(storeId) || storeId <= 0) {
-      throw new Error("ATMOS_STORE_ID musbat butun son bo'lishi kerak");
+  // Vault'da sir mavjudligini tekshirish (qiymati o'zgaruvchida saqlanmaydi va logga chiqmaydi)
+  async function checkVaultSecretExists(secretId: string): Promise<boolean> {
+    const res = await db.rpc("app_read_secret", { p_id: secretId });
+    if (res.error) {
+      throw new Error(`Vault tekshiruvida xato: ${res.error.message}`);
     }
-    const testMode = process.env.ATMOS_TEST_MODE !== "false";
-    const { data: secretId, error: vaultErr } = await db.rpc(
-      "app_create_secret",
-      {
-        p_secret: JSON.stringify({
-          consumer_key: atmosKey,
-          consumer_secret: atmosSecret,
-          api_key: atmosApiKey,
-        }),
-        p_name: `atmos:${ws.id}`,
-      },
-    );
-    if (vaultErr || !secretId) {
-      throw new Error(`Atmos Vault xatosi: ${vaultErr?.message ?? "bo'sh"}`);
-    }
-    const { error: intErr } = await db.from("integrations").upsert(
-      {
-        workspace_id: ws.id,
-        provider: "atmos",
-        status: "connected",
-        config: { store_id: storeId, test_mode: testMode },
-        secret_id: secretId,
-      },
-      { onConflict: "workspace_id,provider" },
-    );
-    if (intErr) throw intErr;
-    atmosConfigured = true;
+    return res.data !== null && res.data !== undefined;
   }
+
+  async function getExistingIntegration(
+    workspaceId: string,
+    provider: "atmos" | "meta_capi",
+  ): Promise<{ id: string; secret_id: string | null } | null> {
+    const { data, error } = await db
+      .from("integrations")
+      .select("id, secret_id")
+      .eq("workspace_id", workspaceId)
+      .eq("provider", provider)
+      .maybeSingle();
+    if (error) throw error;
+    return data
+      ? {
+          id: String(data.id),
+          secret_id: data.secret_id ? String(data.secret_id) : null,
+        }
+      : null;
+  }
+
+  // 5. Ixtiyoriy Atmos integratsiyasi (.env.local dagi kalitlar Vault'ga yoziladi/yangilanadi)
+  const atmosResult = await syncAtmosIntegration(
+    {
+      getExisting: (workspaceId) => getExistingIntegration(workspaceId, "atmos"),
+      secretExists: checkVaultSecretExists,
+      async createSecret(workspaceId, payload) {
+        const { data: secretId, error: vaultErr } = await db.rpc(
+          "app_create_secret",
+          {
+            p_secret: JSON.stringify(payload),
+            p_name: `atmos:${workspaceId}`,
+          },
+        );
+        if (vaultErr || !secretId) {
+          throw new Error(`Atmos Vault xatosi: ${vaultErr?.message ?? "bo'sh"}`);
+        }
+        return String(secretId);
+      },
+      async updateSecret(secretId, payload) {
+        const { error: vaultErr } = await db.rpc("app_update_secret", {
+          p_id: secretId,
+          p_secret: JSON.stringify(payload),
+        });
+        if (vaultErr) {
+          throw new Error(`Atmos Vault yangilash xatosi: ${vaultErr.message}`);
+        }
+      },
+      async upsertWithSecret(workspaceId, config, secretId) {
+        const { error: intErr } = await db.from("integrations").upsert(
+          {
+            workspace_id: workspaceId,
+            provider: "atmos",
+            status: "connected",
+            config,
+            secret_id: secretId,
+          },
+          { onConflict: "workspace_id,provider" },
+        );
+        if (intErr) throw intErr;
+      },
+    },
+    { workspaceId: ws.id, env: process.env },
+  );
 
   // 6. Ixtiyoriy Meta CAPI integratsiyasi va valyuta sozlamasi
   const metaResult = await syncMetaCapiIntegration(
     {
-      async getExisting(workspaceId) {
-        const { data, error } = await db
-          .from("integrations")
-          .select("id")
-          .eq("workspace_id", workspaceId)
-          .eq("provider", "meta_capi")
-          .maybeSingle();
-        if (error) throw error;
-        return data ? { id: String(data.id) } : null;
-      },
+      getExisting: (workspaceId) =>
+        getExistingIntegration(workspaceId, "meta_capi"),
+      secretExists: checkVaultSecretExists,
       async createSecret(workspaceId, accessToken) {
         const { data: capiSecretId, error: capiVaultErr } = await db.rpc(
           "app_create_secret",
@@ -342,6 +368,17 @@ async function main() {
           );
         }
         return String(capiSecretId);
+      },
+      async updateSecret(secretId, accessToken) {
+        const { error: capiVaultErr } = await db.rpc("app_update_secret", {
+          p_id: secretId,
+          p_secret: JSON.stringify({ access_token: accessToken }),
+        });
+        if (capiVaultErr) {
+          throw new Error(
+            `Meta CAPI Vault yangilash xatosi: ${capiVaultErr.message}`,
+          );
+        }
       },
       async upsertWithSecret(workspaceId, config, secretId) {
         const { error: capiIntErr } = await db.from("integrations").upsert(
@@ -386,8 +423,12 @@ async function main() {
   if (funnelPlan.mode === "update") {
     console.log("   Mazmun saqlab qolindi (funnel:content bilan yangilang)");
   }
-  if (atmosConfigured) {
-    console.log("   Atmos integratsiyasi: ulandi (sirlar Vault'da)");
+  if (atmosResult.mode === "connected") {
+    const atmosAction =
+      atmosResult.secretAction === "updated"
+        ? "sir va config yangilandi"
+        : "ulandi (sirlar Vault'da)";
+    console.log(`   Atmos integratsiyasi: ${atmosAction}`);
   }
   if (metaPixelId) {
     console.log(`   Meta Pixel ID: ${metaPixelId}`);
@@ -399,7 +440,9 @@ async function main() {
         : "UZS";
     const modeNote =
       metaResult.mode === "connected_with_token"
-        ? "ulandi (token Vault'da)"
+        ? metaResult.secretAction === "updated"
+          ? "token va config yangilandi"
+          : "ulandi (token Vault'da)"
         : "faqat config yangilandi (token o'zgarmadi)";
     console.log(`   Meta CAPI: ${modeNote}, valyuta=${rateInfo}`);
   }

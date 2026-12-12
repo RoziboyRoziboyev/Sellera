@@ -50,3 +50,6 @@ supabase/.temp
 pilots/*
 !pilots/_example/
 !pilots/namuna/
+
+# graphify
+graphify-out/

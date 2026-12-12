@@ -148,14 +148,21 @@ npm run funnel:content:prod -- --dir pilots/namuna --prod
 Meta reklama kabinetida event qiymatlari USD da yuboriladi (bazadagi narxlar esa so'm/tiyinda qoladi):
 - **Qachon:** oyda bir marta yoki kurs **~3% dan ko'p** o'zgarganda.
 - **Manba:** O'zbekiston Respublikasi Markaziy bankining rasmiy kursi ([cbu.uz](https://cbu.uz)).
-- **1-usul (`onboard:seller` orqali):** `.env.production.local` da `META_CURRENCY=USD` va `META_USD_RATE_UZS=<YANGI_KURS>` qiymatlarini qo'yib (`META_CAPI_TOKEN` bo'sh bo'lsa Vault'dagi mavjud tokenga tegmaydi, faqat `config` yangilanadi) sotuvchi uchun `npm run onboard:seller` ni qayta ishga tushiring.
-- **2-usul (Supabase SQL Editor orqali):**
+- **1-usul (asosiy tavsiya — Supabase SQL Editor):** `integrations.config` ichida faqat `usd_rate_uzs` ni `jsonb_set` bilan yangilang (`<KURS>` o'rniga Markaziy bank kursini qo'ying):
   ```sql
   update public.integrations
-  set config = jsonb_build_object('currency', 'USD', 'usd_rate_uzs', 12850)
+  set config = jsonb_set(
+    coalesce(config, '{}'::jsonb),
+    '{usd_rate_uzs}',
+    to_jsonb(<KURS>::numeric),
+    true
+  )
   where workspace_id = '<WORKSPACE_ID>'
-    and provider = 'meta_capi';
+    and provider = 'meta_capi'
+    and config->>'currency' = 'USD';
   ```
+  *(Natija `UPDATE 1` bo'lishi kerak; `UPDATE 0` chiqsa `<WORKSPACE_ID>` yoki valyutani (`config->>'currency' = 'USD'`) tekshiring.)*
+- **2-usul (muqobil — `onboard:seller`):** `.env.production.local` da `META_CURRENCY=USD` va `META_USD_RATE_UZS=<KURS>` qiymatlarini qo'yib (`META_CAPI_TOKEN` bo'sh bo'lsa Vault'dagi mavjud tokenga tegmaydi, faqat `config` yangilanadi) sotuvchi uchun `npm run onboard:seller` ni qayta ishga tushiring.
 - **Kesh:** Landing sahifasi `60` soniya keshlanadi (`FUNNEL_REVALIDATE_SECONDS`), yangilangan kurs 1 daqiqagacha ko'rinadi.
 
 ---
@@ -234,7 +241,19 @@ Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tik
    pg_restore --no-owner --schema=public -d "$TARGET_DB_URL" sellera.dump
    ```
    Tiklashdan keyin vaqtinchalik `sellera.dump` faylini o'chiring (`rm -f sellera.dump`), so'ng quyidagi tartibda xizmatlarni tiklang:
-   1. **Vault sirlari:** Supabase SQL Editor'da `sellera_site_url`, `sellera_cron_secret` hamda Atmos/Meta kalitlarini qayta kiriting.
+   1. **Vault sirlari va `secret_id` bog'lanishi:**
+      Yangi Supabase loyihasiga tiklashda `vault` sxemasi olinmagani uchun Vault sirlari yangi `id` (UUID) oladi va `integrations.secret_id` (hamda boshqa `*_secret_id` ustunlari) eski UUID'larga ishora qilib qoladi:
+      - Platforma sirlari (`sellera_site_url`, `sellera_cron_secret`) ni Supabase SQL Editor'da `vault.create_secret(...)` bilan qayta kiriting.
+      - Sotuvchi integratsiyalari (`atmos`, `meta_capi`) uchun **eng oson yo'l**: har bir sotuvchi uchun `npm run onboard:seller` ni kalitlari bilan qayta ishga tushiring — skript `vault.secrets` da eski `secret_id` topilmasa avtomatik yangi Vault siri yaratib `integrations.secret_id` ga bog'laydi.
+      - **Tekshiruv SQL** (`secret_id`'si `vault.secrets` da yo'q integratsiyalar — `0` qator qaytishi shart):
+        ```sql
+        select i.id, i.workspace_id, w.slug as workspace_slug, i.provider, i.status, i.secret_id
+        from public.integrations i
+        join public.workspaces w on w.id = i.workspace_id
+        left join vault.secrets s on s.id = i.secret_id
+        where i.secret_id is not null
+          and s.id is null;
+        ```
    2. **`pg_cron` jadvallari:** `supabase/cron.sql` skriptini SQL Editor'da qayta ishga tushiring.
    3. **Telegram webhook:** `npm run telegram:set-webhook` orqali Telegram webhookni qayta ulang.
    4. **Storage rasmlari:** har bir faol voronka uchun `npm run funnel:content:prod -- --dir pilots/<slug> --prod` bilan `funnel-media` rasmlarini qayta yuklang.
