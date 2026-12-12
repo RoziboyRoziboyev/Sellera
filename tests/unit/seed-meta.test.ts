@@ -8,7 +8,11 @@ import {
 } from "@/lib/funnel/seed-helpers";
 
 function makeMetaStore(
-  existing: { id: string; secret_id: string | null } | null,
+  existing: {
+    id: string;
+    secret_id: string | null;
+    config?: Record<string, unknown> | null;
+  } | null,
   secretExists = true,
 ) {
   const store: MetaCapiSeedStore = {
@@ -183,6 +187,55 @@ describe("onboard:seller Meta currency & integration sync", () => {
     expect(store.upsertWithSecret).toHaveBeenCalledWith(
       "ws-1",
       { currency: "USD", usd_rate_uzs: 12500 },
+      "vault-secret-new",
+    );
+  });
+
+  it("preserves existing USD config when only META_CAPI_TOKEN is provided", async () => {
+    const store = makeMetaStore(
+      {
+        id: "int-1",
+        secret_id: "vault-existing-1",
+        config: { currency: "USD", usd_rate_uzs: 12850 },
+      },
+      true,
+    );
+    const res = await syncMetaCapiIntegration(store, {
+      workspaceId: "ws-1",
+      env: { META_CAPI_TOKEN: "EAA_ONLY_TOKEN" },
+    });
+
+    expect(res).toEqual({
+      mode: "connected_with_token",
+      config: { currency: "USD", usd_rate_uzs: 12850 },
+      secretAction: "updated",
+    });
+    expect(store.updateSecret).toHaveBeenCalledWith(
+      "vault-existing-1",
+      "EAA_ONLY_TOKEN",
+    );
+    expect(store.upsertWithSecret).toHaveBeenCalledWith(
+      "ws-1",
+      { currency: "USD", usd_rate_uzs: 12850 },
+      "vault-existing-1",
+    );
+  });
+
+  it("defaults to UZS when no existing integration exists and only META_CAPI_TOKEN is provided", async () => {
+    const store = makeMetaStore(null);
+    const res = await syncMetaCapiIntegration(store, {
+      workspaceId: "ws-1",
+      env: { META_CAPI_TOKEN: "EAA_FIRST_TOKEN" },
+    });
+
+    expect(res).toEqual({
+      mode: "connected_with_token",
+      config: { currency: "UZS" },
+      secretAction: "created",
+    });
+    expect(store.upsertWithSecret).toHaveBeenCalledWith(
+      "ws-1",
+      { currency: "UZS" },
       "vault-secret-new",
     );
   });

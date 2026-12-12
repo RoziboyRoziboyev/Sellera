@@ -169,17 +169,26 @@ Quyidagilarni ketma-ket tekshiring:
 Atmos shartnomasi va Meta Business kabineti tayyor bo'lganda:
 1. **Atmos:** `.env.production.local` ga `ATMOS_STORE_ID`, `ATMOS_CONSUMER_KEY`, `ATMOS_CONSUMER_SECRET`, `ATMOS_API_KEY` va `ATMOS_TEST_MODE=false` yozib, `npm run onboard:seller` ni qayta ishga tushiring — sirlar avtomatik Supabase Vault'ga saqlanadi. Vercel'da `ATMOS_CHECKOUT_BASE` ni `https://checkout.pays.uz/invoice/get` ga o'zgartiring.
 2. **Meta Pixel + CAPI (USD valyutasida):**
-   - Lokal `.env.production.local` fayliga (git'ga qo'yilmaydi) quyidagilarni yozib `npm run onboard:seller` ni ishga tushiring:
+   - Lokal `.env.production.local` fayliga (git'ga qo'yilmaydi) quyidagilarni yozing:
      - `META_PIXEL_ID=<PIXEL_ID>` (`workspaces.meta_pixel_id` ga yoziladi, CAPI tokendan mustaqil);
      - `META_CAPI_TOKEN=<TOKEN>` (Supabase Vault'ga yoziladi; keyinchalik faqat kursni yangilashda bo'sh qoldirish mumkin);
      - `META_CURRENCY=USD`
      - `META_USD_RATE_UZS=<MARKAZIY_BANK_KURSI>` (masalan `12850`).
-   - **Sinov vaqtida** Vercel → Settings → Environment Variables'ga `META_TEST_EVENT_CODE` qo'shib redeploy qiling; **sinov tugagach uni o'chiring**.
-   - Events Manager → **Test events** tekshiruv ro'yxati:
-     - [ ] `PageView` va `ViewContent` — landing sahifasida USD da ko'rinadi;
-     - [ ] `Lead` — **Browser** va **Server** dan bir xil `event_id` / USD summa bilan kelib **"Deduplicated"** bo'ladi;
-     - [ ] `InitiateCheckout` — checkout sahifasida USD da keladi;
-     - [ ] `Purchase` — faqat onlayn to'liq to'lov (`paid`) holatida keladi (COD'da kelmaydi).
+   - Mavjud sotuvchining mahsuloti, voronkasi va paketlariga tegmasdan Meta'ni ulash uchun avval `--dry-run` bilan tekshiring, keyin qo'llang:
+     ```bash
+     npm run meta:connect -- --shop-slug <slug> --dry-run
+     npm run meta:connect -- --shop-slug <slug>
+     ```
+     Har ishga tushirishdan keyin `META_PIXEL_ID` va `META_CAPI_TOKEN` ni `.env.production.local` dan o'chiring (keyingi sotuvchiga eski token yozilmasligi uchun).
+   - **Sinov tartibi:**
+     1. Vercel → Settings → Environment Variables'ga `META_TEST_EVENT_CODE` qo'shib **Redeploy** qiling;
+     2. Landing sahifasini oching → lid yuboring → checkout sahifasini ochib **Kuryerga naqd (COD)** buyurtma bering;
+     3. Meta Events Manager → **Test events** bo'limida tekshiring:
+        - [ ] `PageView` va `ViewContent` — landing sahifasida **USD** da ko'rinadi;
+        - [ ] `Lead` — **Browser** va **Server** dan bir xil `event_id` / USD summa bilan kelib **"Deduplicated"** bo'ladi;
+        - [ ] `InitiateCheckout` — checkout sahifasida USD da keladi;
+        - [ ] `Purchase` — **COD buyurtmada kelmaydi** (faqat onlayn to'liq to'lov `paid` holatida keladi).
+     4. Sinov tugagach Vercel'dan `META_TEST_EVENT_CODE` ni **o'chiring** va **Redeploy** qiling.
 
 ---
 

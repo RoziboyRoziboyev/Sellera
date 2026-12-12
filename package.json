@@ -13,6 +13,7 @@
     "test:e2e": "playwright test",
     "seed:pilot": "tsx --env-file=.env.local scripts/seed-pilot.ts",
     "onboard:seller": "tsx --env-file=.env.production.local scripts/seed-pilot.ts",
+    "meta:connect": "tsx --env-file=.env.production.local scripts/meta-connect.ts",
     "funnel:content": "tsx --env-file=.env.local scripts/funnel-content.ts",
     "funnel:content:prod": "tsx --env-file=.env.production.local scripts/funnel-content.ts",
     "outbox:status": "tsx --env-file=.env.local scripts/outbox-status.ts",

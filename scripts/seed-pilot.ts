@@ -15,14 +15,23 @@ import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { createClient } from "@supabase/supabase-js";
 import {
+  applyFunnelOffersSync,
   assertFunnelOwnership,
   buildFunnelWritePlan,
   parseMetaCurrencyEnv,
+  planFunnelOffersSync,
   syncAtmosIntegration,
   syncMetaCapiIntegration,
   upsertPilotProduct,
+  type DesiredFunnelOffer,
   type ExistingFunnelRef,
+  type FunnelOffersSyncPlan,
+  type FunnelOffersSyncStore,
 } from "../src/lib/funnel/seed-helpers";
+import {
+  createSupabaseAtmosStore,
+  createSupabaseMetaCapiStore,
+} from "../src/lib/funnel/supabase-integration-store";
 import { fromSoum } from "../src/lib/money";
 
 const { values } = parseArgs({
@@ -115,8 +124,107 @@ async function main() {
     parseMetaCurrencyEnv(process.env);
   }
 
-  await confirmProductionIfNeeded();
-  // 1. Workspace va voronka egasini tekshirish (boshqa do'kon slugi bo'lsa hech narsa yozilmaydi)
+  const desiredOffers: DesiredFunnelOffer[] = [
+    {
+      title: "1 dona",
+      quantity: 1,
+      price_tiyin: price.toString(),
+      badge: null,
+      is_default: !offer3,
+      sort: 0,
+    },
+    ...(offer2
+      ? [
+          {
+            title: "2 dona",
+            quantity: 2,
+            price_tiyin: offer2.toString(),
+            badge: null,
+            is_default: false,
+            sort: 1,
+          },
+        ]
+      : []),
+    ...(offer3
+      ? [
+          {
+            title: "2 + 1 sovg'a",
+            quantity: 3,
+            price_tiyin: offer3.toString(),
+            badge: "Eng mashhur",
+            is_default: true,
+            sort: 2,
+          },
+        ]
+      : []),
+  ];
+
+  const offersStore: FunnelOffersSyncStore = {
+    async listOffers(workspaceId, funnelId) {
+      const { data, error } = await db
+        .from("funnel_offers")
+        .select("id, title, quantity, price_tiyin, badge, is_default, sort")
+        .eq("workspace_id", workspaceId)
+        .eq("funnel_id", funnelId);
+      if (error) throw error;
+      return (data ?? []).map((row) => ({
+        id: String(row.id),
+        title: String(row.title),
+        quantity: Number(row.quantity),
+        price_tiyin: String(row.price_tiyin),
+        badge: row.badge ? String(row.badge) : null,
+        is_default: Boolean(row.is_default),
+        sort: Number(row.sort),
+      }));
+    },
+    async countOrdersForOffer(workspaceId, offerId) {
+      const { count, error } = await db
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", workspaceId)
+        .eq("offer_id", offerId);
+      if (error) throw error;
+      return count ?? 0;
+    },
+    async countOpenOrdersForOffer(workspaceId, offerId) {
+      const { count, error } = await db
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", workspaceId)
+        .eq("offer_id", offerId)
+        .eq("payment_status", "unpaid")
+        .neq("stage", "abandoned")
+        .neq("fulfillment_status", "cancelled");
+      if (error) throw error;
+      return count ?? 0;
+    },
+    async updateOffer(workspaceId, offerId, patch) {
+      const { error } = await db
+        .from("funnel_offers")
+        .update(patch)
+        .eq("id", offerId)
+        .eq("workspace_id", workspaceId);
+      if (error) throw error;
+    },
+    async insertOffer(workspaceId, funnelId, offer) {
+      const { error } = await db.from("funnel_offers").insert({
+        ...offer,
+        workspace_id: workspaceId,
+        funnel_id: funnelId,
+      });
+      if (error) throw error;
+    },
+    async deleteOffer(workspaceId, offerId) {
+      const { error } = await db
+        .from("funnel_offers")
+        .delete()
+        .eq("id", offerId)
+        .eq("workspace_id", workspaceId);
+      if (error) throw error;
+    },
+  };
+
+  // 1. Pre-flight: workspace, voronka egasi va paketlar sinxronizatsiya rejasi (hech narsa yozishdan oldin)
   const envMetaPixelId = process.env.META_PIXEL_ID?.trim() || null;
   const metaPixelId = values.pixel?.trim() || envMetaPixelId;
   const { data: existingWs } = await db
@@ -139,6 +247,25 @@ async function main() {
       }
     : null;
   assertFunnelOwnership(existingFunnel, existingWs?.id ?? null, funnelSlug);
+
+  const offersPlan: FunnelOffersSyncPlan = existingFunnel
+    ? await planFunnelOffersSync(offersStore, {
+        workspaceId: existingFunnel.workspace_id,
+        funnelId: existingFunnel.id,
+        desiredOffers,
+      })
+    : {
+        toUpdate: [],
+        toInsert: desiredOffers,
+        toDelete: [],
+        warnings: [],
+      };
+
+  for (const warning of offersPlan.warnings) {
+    console.warn(warning);
+  }
+
+  await confirmProductionIfNeeded();
 
   const wsPayload = {
     name: shopName,
@@ -264,154 +391,22 @@ async function main() {
         ).data;
   if (!funnel) throw new Error("Voronka yaratilmadi");
 
-  // 4. Paketlar (qayta yaratiladi)
-  await db.from("funnel_offers").delete().eq("funnel_id", funnel.id);
-  const offers = [
-    { title: "1 dona", quantity: 1, price_tiyin: price.toString(), badge: null, is_default: !offer3, sort: 0 },
-    ...(offer2 ? [{ title: "2 dona", quantity: 2, price_tiyin: offer2.toString(), badge: null, is_default: false, sort: 1 }] : []),
-    ...(offer3
-      ? [{ title: "2 + 1 sovg'a", quantity: 3, price_tiyin: offer3.toString(), badge: "Eng mashhur", is_default: true, sort: 2 }]
-      : []),
-  ].map((offer) => ({ ...offer, workspace_id: ws.id, funnel_id: funnel.id }));
-  const { error: offersError } = await db.from("funnel_offers").insert(offers);
-  if (offersError) throw offersError;
-
-  // Vault'da sir mavjudligini tekshirish (qiymati o'zgaruvchida saqlanmaydi va logga chiqmaydi)
-  async function checkVaultSecretExists(secretId: string): Promise<boolean> {
-    const res = await db.rpc("app_read_secret", { p_id: secretId });
-    if (res.error) {
-      throw new Error(`Vault tekshiruvida xato: ${res.error.message}`);
-    }
-    return res.data !== null && res.data !== undefined;
-  }
-
-  async function getExistingIntegration(
-    workspaceId: string,
-    provider: "atmos" | "meta_capi",
-  ): Promise<{ id: string; secret_id: string | null } | null> {
-    const { data, error } = await db
-      .from("integrations")
-      .select("id, secret_id")
-      .eq("workspace_id", workspaceId)
-      .eq("provider", provider)
-      .maybeSingle();
-    if (error) throw error;
-    return data
-      ? {
-          id: String(data.id),
-          secret_id: data.secret_id ? String(data.secret_id) : null,
-        }
-      : null;
-  }
+  // 4. Paketlar (mavjudlari quantity bo'yicha joyida yangilanadi)
+  await applyFunnelOffersSync(offersStore, {
+    workspaceId: ws.id,
+    funnelId: funnel.id,
+    plan: offersPlan,
+  });
 
   // 5. Ixtiyoriy Atmos integratsiyasi (.env.local dagi kalitlar Vault'ga yoziladi/yangilanadi)
   const atmosResult = await syncAtmosIntegration(
-    {
-      getExisting: (workspaceId) => getExistingIntegration(workspaceId, "atmos"),
-      secretExists: checkVaultSecretExists,
-      async createSecret(workspaceId, payload) {
-        const { data: secretId, error: vaultErr } = await db.rpc(
-          "app_create_secret",
-          {
-            p_secret: JSON.stringify(payload),
-            p_name: `atmos:${workspaceId}`,
-          },
-        );
-        if (vaultErr || !secretId) {
-          throw new Error(`Atmos Vault xatosi: ${vaultErr?.message ?? "bo'sh"}`);
-        }
-        return String(secretId);
-      },
-      async updateSecret(secretId, payload) {
-        const { error: vaultErr } = await db.rpc("app_update_secret", {
-          p_id: secretId,
-          p_secret: JSON.stringify(payload),
-        });
-        if (vaultErr) {
-          throw new Error(`Atmos Vault yangilash xatosi: ${vaultErr.message}`);
-        }
-      },
-      async upsertWithSecret(workspaceId, config, secretId) {
-        const { error: intErr } = await db.from("integrations").upsert(
-          {
-            workspace_id: workspaceId,
-            provider: "atmos",
-            status: "connected",
-            config,
-            secret_id: secretId,
-          },
-          { onConflict: "workspace_id,provider" },
-        );
-        if (intErr) throw intErr;
-      },
-    },
+    createSupabaseAtmosStore(db),
     { workspaceId: ws.id, env: process.env },
   );
 
   // 6. Ixtiyoriy Meta CAPI integratsiyasi va valyuta sozlamasi
   const metaResult = await syncMetaCapiIntegration(
-    {
-      getExisting: (workspaceId) =>
-        getExistingIntegration(workspaceId, "meta_capi"),
-      secretExists: checkVaultSecretExists,
-      async createSecret(workspaceId, accessToken) {
-        const { data: capiSecretId, error: capiVaultErr } = await db.rpc(
-          "app_create_secret",
-          {
-            p_secret: JSON.stringify({ access_token: accessToken }),
-            p_name: `meta_capi:${workspaceId}`,
-          },
-        );
-        if (capiVaultErr || !capiSecretId) {
-          throw new Error(
-            `Meta CAPI Vault xatosi: ${capiVaultErr?.message ?? "bo'sh"}`,
-          );
-        }
-        return String(capiSecretId);
-      },
-      async updateSecret(secretId, accessToken) {
-        const { error: capiVaultErr } = await db.rpc("app_update_secret", {
-          p_id: secretId,
-          p_secret: JSON.stringify({ access_token: accessToken }),
-        });
-        if (capiVaultErr) {
-          throw new Error(
-            `Meta CAPI Vault yangilash xatosi: ${capiVaultErr.message}`,
-          );
-        }
-      },
-      async upsertWithSecret(workspaceId, config, secretId) {
-        const { error: capiIntErr } = await db.from("integrations").upsert(
-          {
-            workspace_id: workspaceId,
-            provider: "meta_capi",
-            status: "connected",
-            config,
-            secret_id: secretId,
-          },
-          { onConflict: "workspace_id,provider" },
-        );
-        if (capiIntErr) throw capiIntErr;
-      },
-      async updateConfigOnly(workspaceId, config) {
-        const { error: capiIntErr } = await db
-          .from("integrations")
-          .update({ config })
-          .eq("workspace_id", workspaceId)
-          .eq("provider", "meta_capi");
-        if (capiIntErr) throw capiIntErr;
-      },
-      async insertConfigOnly(workspaceId, config) {
-        const { error: capiIntErr } = await db.from("integrations").insert({
-          workspace_id: workspaceId,
-          provider: "meta_capi",
-          status: "connected",
-          config,
-          secret_id: null,
-        });
-        if (capiIntErr) throw capiIntErr;
-      },
-    },
+    createSupabaseMetaCapiStore(db),
     { workspaceId: ws.id, env: process.env },
   );
 

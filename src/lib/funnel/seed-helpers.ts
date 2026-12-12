@@ -174,10 +174,40 @@ export function parseMetaCurrencyEnv(
   };
 }
 
-export interface VaultSecretStore<TPayload> {
-  getExisting(
-    workspaceId: string,
-  ): Promise<{ id: string; secret_id: string | null } | null>;
+/**
+ * Mavjud integrations.config dan valyuta sozlamasini xavfsiz ajratib oladi.
+ * Noto'g'ri yoki bo'sh bo'lsa null qaytaradi.
+ */
+export function extractExistingMetaCurrencyConfig(
+  raw: Record<string, unknown> | null | undefined,
+): MetaCurrencySeedConfig | null {
+  if (!raw || typeof raw.currency !== "string") {
+    return null;
+  }
+  if (raw.currency === "USD") {
+    const rate =
+      typeof raw.usd_rate_uzs === "number"
+        ? raw.usd_rate_uzs
+        : Number(raw.usd_rate_uzs);
+    if (Number.isFinite(rate) && rate > 0) {
+      return { currency: "USD", usd_rate_uzs: rate };
+    }
+    return null;
+  }
+  if (raw.currency === "UZS") {
+    return { currency: "UZS" };
+  }
+  return null;
+}
+
+export interface VaultSecretStore<
+  TPayload,
+  TExisting extends { id: string; secret_id: string | null } = {
+    id: string;
+    secret_id: string | null;
+  },
+> {
+  getExisting(workspaceId: string): Promise<TExisting | null>;
   secretExists(secretId: string): Promise<boolean>;
   createSecret(workspaceId: string, payload: TPayload): Promise<string>;
   updateSecret(secretId: string, payload: TPayload): Promise<void>;
@@ -187,22 +217,36 @@ export interface VaultSecretStore<TPayload> {
  * Mavjud Vault siri bo'lsa va vault.secrets da topilsa — app_update_secret orqali yangilaydi;
  * aks holda yangi Vault siri yaratadi. Yangi loyihaga tiklanganda secret_id yetim qolsa ham xavfsiz.
  */
-async function upsertVaultSecret<TPayload>(
-  store: VaultSecretStore<TPayload>,
+async function upsertVaultSecret<
+  TPayload,
+  TExisting extends { id: string; secret_id: string | null },
+>(
+  store: VaultSecretStore<TPayload, TExisting>,
   workspaceId: string,
   payload: TPayload,
-): Promise<{ secretId: string; secretAction: "created" | "updated" }> {
+): Promise<{
+  existing: TExisting | null;
+  secretId: string;
+  secretAction: "created" | "updated";
+}> {
   const existing = await store.getExisting(workspaceId);
   if (existing?.secret_id && (await store.secretExists(existing.secret_id))) {
     await store.updateSecret(existing.secret_id, payload);
-    return { secretId: existing.secret_id, secretAction: "updated" };
+    return { existing, secretId: existing.secret_id, secretAction: "updated" };
   }
 
   const secretId = await store.createSecret(workspaceId, payload);
-  return { secretId, secretAction: "created" };
+  return { existing, secretId, secretAction: "created" };
 }
 
-export interface MetaCapiSeedStore extends VaultSecretStore<string> {
+export interface ExistingMetaCapiIntegration {
+  id: string;
+  secret_id: string | null;
+  config?: Record<string, unknown> | null;
+}
+
+export interface MetaCapiSeedStore
+  extends VaultSecretStore<string, ExistingMetaCapiIntegration> {
   upsertWithSecret(
     workspaceId: string,
     config: MetaCurrencySeedConfig,
@@ -231,6 +275,7 @@ export type SyncMetaCapiResult =
 /**
  * Meta CAPI integratsiyasini sinxronlaydi:
  * - META_CAPI_TOKEN berilsa: mavjud secret_id Vault'da bo'lsa app_update_secret, aks holda app_create_secret.
+ *   META_CURRENCY va META_USD_RATE_UZS bo'sh bo'lsa va mavjud config.currency bo'lsa — mavjud config saqlanadi.
  * - Token berilmasa, lekin META_CURRENCY/META_USD_RATE_UZS berilsa:
  *   mavjud integratsiyada faqat config ni yangilaydi (Vault/secret_id ga tegmaydi).
  */
@@ -248,16 +293,24 @@ export async function syncMetaCapiIntegration(
     return { mode: "skipped" };
   }
 
-  const { config } = parseMetaCurrencyEnv(input.env);
+  const { config, hasExplicitConfig } = parseMetaCurrencyEnv(input.env);
 
   if (token) {
-    const { secretId, secretAction } = await upsertVaultSecret(
+    const { existing, secretId, secretAction } = await upsertVaultSecret(
       store,
       input.workspaceId,
       token,
     );
-    await store.upsertWithSecret(input.workspaceId, config, secretId);
-    return { mode: "connected_with_token", config, secretAction };
+    const preservedConfig = !hasExplicitConfig
+      ? extractExistingMetaCurrencyConfig(existing?.config)
+      : null;
+    const effectiveConfig = preservedConfig ?? config;
+    await store.upsertWithSecret(input.workspaceId, effectiveConfig, secretId);
+    return {
+      mode: "connected_with_token",
+      config: effectiveConfig,
+      secretAction,
+    };
   }
 
   const existing = await store.getExisting(input.workspaceId);
@@ -339,4 +392,184 @@ export async function syncAtmosIntegration(
   );
   await store.upsertWithSecret(input.workspaceId, config, secretId);
   return { mode: "connected", config, secretAction };
+}
+
+export interface DesiredFunnelOffer {
+  title: string;
+  quantity: number;
+  price_tiyin: string;
+  badge: string | null;
+  is_default: boolean;
+  sort: number;
+}
+
+export interface ExistingFunnelOffer extends DesiredFunnelOffer {
+  id: string;
+}
+
+export interface FunnelOffersSyncStore {
+  listOffers(
+    workspaceId: string,
+    funnelId: string,
+  ): Promise<ExistingFunnelOffer[]>;
+  countOrdersForOffer(workspaceId: string, offerId: string): Promise<number>;
+  countOpenOrdersForOffer(
+    workspaceId: string,
+    offerId: string,
+  ): Promise<number>;
+  updateOffer(
+    workspaceId: string,
+    offerId: string,
+    patch: Omit<DesiredFunnelOffer, "quantity">,
+  ): Promise<void>;
+  insertOffer(
+    workspaceId: string,
+    funnelId: string,
+    offer: DesiredFunnelOffer,
+  ): Promise<void>;
+  deleteOffer(workspaceId: string, offerId: string): Promise<void>;
+}
+
+export interface FunnelOffersSyncPlan {
+  toUpdate: Array<{
+    offerId: string;
+    quantity: number;
+    patch: Omit<DesiredFunnelOffer, "quantity">;
+  }>;
+  toInsert: DesiredFunnelOffer[];
+  toDelete: Array<{
+    offerId: string;
+    title: string;
+    quantity: number;
+  }>;
+  warnings: string[];
+}
+
+/**
+ * Mavjud paketlarni quantity bo'yicha solishtirib, xavfsiz yangilash rejasini tuzadi:
+ * - Takroriy quantity bo'lsa pre-flight'da xato bilan to'xtaydi;
+ * - Buyurtmaga bog'langan paket argumentlardan olib tashlansa pre-flight'da xato bilan to'xtaydi;
+ * - Narxi o'zgargan paketda ochiq buyurtmalar bo'lsa ogohlantirish qaytaradi (to'xtatmaydi).
+ */
+export async function planFunnelOffersSync(
+  store: Pick<
+    FunnelOffersSyncStore,
+    "listOffers" | "countOrdersForOffer" | "countOpenOrdersForOffer"
+  >,
+  input: {
+    workspaceId: string;
+    funnelId: string;
+    desiredOffers: DesiredFunnelOffer[];
+  },
+): Promise<FunnelOffersSyncPlan> {
+  const existingOffers = await store.listOffers(
+    input.workspaceId,
+    input.funnelId,
+  );
+
+  const existingByQty = new Map<number, ExistingFunnelOffer>();
+  for (const offer of existingOffers) {
+    if (existingByQty.has(offer.quantity)) {
+      throw new Error(
+        `Voronkada quantity=${offer.quantity} bo'lgan bir nechta paket topildi — avval dublikat paketlarni bazada bartaraf qiling`,
+      );
+    }
+    existingByQty.set(offer.quantity, offer);
+  }
+
+  const desiredByQty = new Map<number, DesiredFunnelOffer>();
+  for (const desired of input.desiredOffers) {
+    if (desiredByQty.has(desired.quantity)) {
+      throw new Error(
+        `Argumentlarda quantity=${desired.quantity} takrorlangan`,
+      );
+    }
+    desiredByQty.set(desired.quantity, desired);
+  }
+
+  const toUpdate: FunnelOffersSyncPlan["toUpdate"] = [];
+  const toInsert: FunnelOffersSyncPlan["toInsert"] = [];
+  const toDelete: FunnelOffersSyncPlan["toDelete"] = [];
+  const warnings: string[] = [];
+
+  for (const desired of input.desiredOffers) {
+    const existing = existingByQty.get(desired.quantity);
+    if (!existing) {
+      toInsert.push(desired);
+      continue;
+    }
+
+    toUpdate.push({
+      offerId: existing.id,
+      quantity: desired.quantity,
+      patch: {
+        title: desired.title,
+        price_tiyin: desired.price_tiyin,
+        badge: desired.badge,
+        is_default: desired.is_default,
+        sort: desired.sort,
+      },
+    });
+
+    if (BigInt(existing.price_tiyin) !== BigInt(desired.price_tiyin)) {
+      const openCount = await store.countOpenOrdersForOffer(
+        input.workspaceId,
+        existing.id,
+      );
+      if (openCount > 0) {
+        warnings.push(
+          `⚠️ ${existing.title} paketida ${openCount} ta ochiq buyurtma checkout'da yangi narxni ko'radi`,
+        );
+      }
+    }
+  }
+
+  for (const existing of existingOffers) {
+    if (desiredByQty.has(existing.quantity)) {
+      continue;
+    }
+
+    const totalOrders = await store.countOrdersForOffer(
+      input.workspaceId,
+      existing.id,
+    );
+    if (totalOrders > 0) {
+      throw new Error(
+        `${existing.title} paketida ${totalOrders} ta buyurtma bor, uni olib tashlab bo'lmaydi — argumentlarda shu paketni qoldiring`,
+      );
+    }
+
+    toDelete.push({
+      offerId: existing.id,
+      title: existing.title,
+      quantity: existing.quantity,
+    });
+  }
+
+  return { toUpdate, toInsert, toDelete, warnings };
+}
+
+/**
+ * Rejalashtirilgan paket o'zgarishlarini joyida qo'llaydi (mavjud ID'lar saqlanadi).
+ */
+export async function applyFunnelOffersSync(
+  store: Pick<
+    FunnelOffersSyncStore,
+    "updateOffer" | "insertOffer" | "deleteOffer"
+  >,
+  input: {
+    workspaceId: string;
+    funnelId: string;
+    plan: FunnelOffersSyncPlan;
+  },
+): Promise<void> {
+  for (const item of input.plan.toUpdate) {
+    await store.updateOffer(input.workspaceId, item.offerId, item.patch);
+  }
+  for (const offer of input.plan.toInsert) {
+    await store.insertOffer(input.workspaceId, input.funnelId, offer);
+  }
+  for (const item of input.plan.toDelete) {
+    await store.deleteOffer(input.workspaceId, item.offerId);
+  }
 }
