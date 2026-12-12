@@ -42,7 +42,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends curl ca-certificates gnupg postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y --no-install-recommends postgresql-client-17
-          pg_dump --version
+          PG_DUMP_VER="$(/usr/lib/postgresql/17/bin/pg_dump --version)"
+          echo "$PG_DUMP_VER"
+          if ! echo "$PG_DUMP_VER" | grep -Eq '\(PostgreSQL\) 17(\.|$)'; then
+            echo "Error: expected PostgreSQL 17 pg_dump, got: ${PG_DUMP_VER}" >&2
+            exit 1
+          fi
 
       - name: Dump public schema and encrypt
         id: dump
@@ -60,7 +65,7 @@ jobs:
           }
           trap cleanup EXIT
 
-          pg_dump \
+          /usr/lib/postgresql/17/bin/pg_dump \
             --format=custom \
             --no-owner \
             --schema=public \
