@@ -208,10 +208,19 @@ Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tik
 3. Yangi/bo'sh lokal Postgres 17 bazasiga avval `supabase/tests/ci-prelude.sql` ni (Supabase'ning `anon`, `authenticated`, `service_role` rollari va `auth`/`vault` stub'lari, chunki RLS policy va FK'lar ularga bog'liq), so'ng dump'ni tiklang:
    ```bash
    psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/ci-prelude.sql
-   pg_restore --no-owner --no-privileges --clean --if-exists --schema=public -d "$TARGET_DB_URL" sellera.dump
+   pg_restore --no-owner --clean --if-exists --schema=public -d "$TARGET_DB_URL" sellera.dump
    ```
    *(Eslatma: maqsadli bo'sh bazada `public` sxemasi allaqachon borligi sababli `pg_restore --clean --if-exists` oxirida `"schema public already exists"` ogohlantirishi chiqishi normal — xato emas.)*
-4. Haqiqiy yangi Supabase loyihasiga tiklashda `ci-prelude.sql` kerak emas (u yerda rollar va `auth`/`vault` allaqachon bor), faqat `pg_restore --no-owner --no-privileges --schema=public` ishlatiladi. Tiklashdan keyin vaqtinchalik `sellera.dump` faylini o'chiring (`rm -f sellera.dump`).
+4. Haqiqiy yangi Supabase loyihasiga tiklashda `ci-prelude.sql` kerak emas (u yerda rollar va `auth`/`vault` allaqachon bor), faqat quyidagi buyruq ishlatiladi:
+   ```bash
+   pg_restore --no-owner --schema=public -d "$TARGET_DB_URL" sellera.dump
+   ```
+   Tiklashdan keyin vaqtinchalik `sellera.dump` faylini o'chiring (`rm -f sellera.dump`), so'ng quyidagi tartibda xizmatlarni tiklang:
+   1. **Vault sirlari:** Supabase SQL Editor'da `sellera_site_url`, `sellera_cron_secret` hamda Atmos/Meta kalitlarini qayta kiriting.
+   2. **`pg_cron` jadvallari:** `supabase/cron.sql` skriptini SQL Editor'da qayta ishga tushiring.
+   3. **Telegram webhook:** `npm run telegram:set-webhook` orqali Telegram webhookni qayta ulang.
+   4. **Storage rasmlari:** har bir faol voronka uchun `npm run funnel:content:prod -- --dir pilots/<slug> --prod` bilan `funnel-media` rasmlarini qayta yuklang.
+   5. **Health tekshiruvi:** `https://sellera.uz/api/health` manzilini ochib, `ok: true` va `db: true` qaytishini tasdiqlang.
 
 ### 4. Nima zaxiralanmaydi
 - **Storage fayllari** (`funnel-media` bucket rasmlari — manbalari `pilots/` papkalarida saqlanadi).
