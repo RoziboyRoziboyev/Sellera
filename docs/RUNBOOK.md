@@ -144,11 +144,17 @@ npm run funnel:content:prod -- --dir pilots/namuna --prod
    - `InitiateCheckout` (checkout sahifasida Browser + Server);
    - `Purchase` (faqat `paid` onlayn to'lovda; COD buyurtmada yuborilmaydi).
 
-### USD kursini yangilash
+### Meta'ni ulash va USD kursini yangilash
 Meta reklama kabinetida event qiymatlari USD da yuboriladi (bazadagi narxlar esa so'm/tiyinda qoladi):
-- **Qachon:** oyda bir marta yoki kurs **~3% dan ko'p** o'zgarganda.
+- **Qachon:** yangi sotuvchiga Pixel + CAPI ulashda, shuningdek oyda bir marta yoki kurs **~3% dan ko'p** o'zgarganda.
 - **Manba:** O'zbekiston Respublikasi Markaziy bankining rasmiy kursi ([cbu.uz](https://cbu.uz)).
-- **1-usul (asosiy tavsiya — Supabase SQL Editor):** `integrations.config` ichida faqat `usd_rate_uzs` ni `jsonb_set` bilan yangilang (`<KURS>` o'rniga Markaziy bank kursini qo'ying):
+- **1-usul (asosiy tavsiya — `meta:connect`):** `.env.production.local` da `META_PIXEL_ID`, `META_CAPI_TOKEN` (faqat token qo'shish/yangilashda), `META_CURRENCY=USD` va `META_USD_RATE_UZS=<KURS>` ni yozib, avval `--dry-run`, keyin haqiqiy ishga tushiring (mahsulot, voronka, paketlar, Telegram va Atmos'ga tegmaydi):
+  ```bash
+  npm run meta:connect -- --shop-slug <slug> --dry-run
+  npm run meta:connect -- --shop-slug <slug>
+  ```
+  *(Faqat kursni yangilashda `META_CAPI_TOKEN` ni bo'sh qoldiring — Vault'dagi mavjud tokenga tegilmaydi.)*
+- **2-usul (Supabase SQL Editor — faqat USD kursini yangilash):** `integrations.config` ichida `usd_rate_uzs` ni `jsonb_set` bilan yangilang (`<KURS>` o'rniga Markaziy bank kursini qo'ying):
   ```sql
   update public.integrations
   set config = jsonb_set(
@@ -162,7 +168,6 @@ Meta reklama kabinetida event qiymatlari USD da yuboriladi (bazadagi narxlar esa
     and config->>'currency' = 'USD';
   ```
   *(Natija `UPDATE 1` bo'lishi kerak; `UPDATE 0` chiqsa `<WORKSPACE_ID>` yoki valyutani (`config->>'currency' = 'USD'`) tekshiring.)*
-- **2-usul (muqobil — `onboard:seller`):** `.env.production.local` da `META_CURRENCY=USD` va `META_USD_RATE_UZS=<KURS>` qiymatlarini qo'yib (`META_CAPI_TOKEN` bo'sh bo'lsa Vault'dagi mavjud tokenga tegmaydi, faqat `config` yangilanadi) sotuvchi uchun `npm run onboard:seller` ni qayta ishga tushiring.
 - **Kesh:** Landing sahifasi `60` soniya keshlanadi (`FUNNEL_REVALIDATE_SECONDS`), yangilangan kurs 1 daqiqagacha ko'rinadi.
 
 ---
@@ -244,7 +249,9 @@ Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tik
    1. **Vault sirlari va `secret_id` bog'lanishi:**
       Yangi Supabase loyihasiga tiklashda `vault` sxemasi olinmagani uchun Vault sirlari yangi `id` (UUID) oladi va `integrations.secret_id` (hamda boshqa `*_secret_id` ustunlari) eski UUID'larga ishora qilib qoladi:
       - Platforma sirlari (`sellera_site_url`, `sellera_cron_secret`) ni Supabase SQL Editor'da `vault.create_secret(...)` bilan qayta kiriting.
-      - Sotuvchi integratsiyalari (`atmos`, `meta_capi`) uchun **eng oson yo'l**: har bir sotuvchi uchun `npm run onboard:seller` ni kalitlari bilan qayta ishga tushiring — skript `vault.secrets` da eski `secret_id` topilmasa avtomatik yangi Vault siri yaratib `integrations.secret_id` ga bog'laydi.
+      - Sotuvchi integratsiyalari uchun:
+        - **Meta (`meta_capi`):** har bir sotuvchi uchun `npm run meta:connect -- --shop-slug <slug>` ni `META_CAPI_TOKEN` bilan ishga tushiring (voronka/paketlarga tegmaydi; eski `secret_id` `vault.secrets` da topilmasa avtomatik yangi Vault siri yaratib bog'laydi);
+        - **Atmos (`atmos`):** `npm run onboard:seller` ni Atmos kalitlari va mavjud paket argumentlari bilan ishga tushiring.
       - **Tekshiruv SQL** (`secret_id`'si `vault.secrets` da yo'q integratsiyalar — `0` qator qaytishi shart):
         ```sql
         select i.id, i.workspace_id, w.slug as workspace_slug, i.provider, i.status, i.secret_id
