@@ -181,3 +181,48 @@ where customer_phone = '<TELEFON>';
 
 commit;
 ```
+
+---
+
+## 9. Zaxira nusxa (Backup va tiklash)
+
+Supabase Free tarifida avtomatik kunlik backup bo'lmagani uchun, `.github/workflows/db-backup.yml` har kecha (`22:17 UTC` = **03:17 Toshkent**) `public` sxemasini shifrlangan holda GitHub Artifact sifatida **14 kun** saqlaydi.
+
+### 1. GitHub Secrets qo'shish (bir marta)
+GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**:
+1. **`SUPABASE_DB_URL`:** Supabase Dashboard → `Sellera prod` → yuqoridagi **Connect** tugmasi → **Session pooler** (IPv4 bilan ishlaydigan `aws-0-...pooler.supabase.com:5432` ulanish satri; `[YOUR-PASSWORD]` o'rniga bazaning parolini qo'ying). *(Direct connection IPv6 bo'lgani uchun GitHub Actions'dan ulanmasligi mumkin — Session pooler ishlating.)*
+2. **`BACKUP_PASSPHRASE`:** uzun tasodifiy parol iborasi yarating (`openssl rand -base64 32`) va **parol menejeriga** (masalan, 1Password / Bitwarden) saqlab qo'ying.
+   > **Diqqat:** parol iborasi yo'qolsa, shifrlangan `.dump.gpg` fayllarni deshifrlashning imkoni yo'q.
+
+### 2. Qo'lda ishga tushirish va 60 kunlik GitHub cheklovi
+- Qo'lda zaxira olish uchun: GitHub → **Actions → DB Backup → Run workflow**.
+- **60 kunlik to'xtash:** GitHub public repoda 60 kun davomida yangi commit bo'lmasa, rejalashtirilgan (`schedule`) workflow'larni avtomatik o'chirib qo'yadi. Agar **Actions → DB Backup** sahifasida *"This scheduled workflow is disabled..."* yozuvi chiqsa, **Enable workflow** tugmasini bosing.
+
+### 3. Oylik tiklash mashqi va tiklash tartibi
+Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tiklashni sinab ko'ring:
+1. GitHub → **Actions → DB Backup** → oxirgi run → **Artifacts** dan `sellera-db-YYYY-MM-DD` ni yuklab oling (arxiv bo'lsa ochib, `sellera-db-YYYY-MM-DD.dump.gpg` ni oling).
+2. Deshifrlash (parol iborasini parol menejeridan kiritasiz):
+   ```bash
+   gpg --decrypt --output sellera.dump sellera-db-YYYY-MM-DD.dump.gpg
+   ```
+3. Yangi/bo'sh lokal Postgres 17 bazasiga avval `supabase/tests/ci-prelude.sql` ni (Supabase'ning `anon`, `authenticated`, `service_role` rollari va `auth`/`vault` stub'lari, chunki RLS policy va FK'lar ularga bog'liq), so'ng dump'ni tiklang:
+   ```bash
+   psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/ci-prelude.sql
+   pg_restore --no-owner --clean --if-exists --schema=public -d "$TARGET_DB_URL" sellera.dump
+   ```
+   *(Eslatma: maqsadli bo'sh bazada `public` sxemasi allaqachon borligi sababli `pg_restore --clean --if-exists` oxirida `"schema public already exists"` ogohlantirishi chiqishi normal — xato emas.)*
+4. Haqiqiy yangi Supabase loyihasiga tiklashda `ci-prelude.sql` kerak emas (u yerda rollar va `auth`/`vault` allaqachon bor), faqat quyidagi buyruq ishlatiladi:
+   ```bash
+   pg_restore --no-owner --schema=public -d "$TARGET_DB_URL" sellera.dump
+   ```
+   Tiklashdan keyin vaqtinchalik `sellera.dump` faylini o'chiring (`rm -f sellera.dump`), so'ng quyidagi tartibda xizmatlarni tiklang:
+   1. **Vault sirlari:** Supabase SQL Editor'da `sellera_site_url`, `sellera_cron_secret` hamda Atmos/Meta kalitlarini qayta kiriting.
+   2. **`pg_cron` jadvallari:** `supabase/cron.sql` skriptini SQL Editor'da qayta ishga tushiring.
+   3. **Telegram webhook:** `npm run telegram:set-webhook` orqali Telegram webhookni qayta ulang.
+   4. **Storage rasmlari:** har bir faol voronka uchun `npm run funnel:content:prod -- --dir pilots/<slug> --prod` bilan `funnel-media` rasmlarini qayta yuklang.
+   5. **Health tekshiruvi:** `https://sellera.uz/api/health` manzilini ochib, `ok: true` va `db: true` qaytishini tasdiqlang.
+
+### 4. Nima zaxiralanmaydi
+- **Storage fayllari** (`funnel-media` bucket rasmlari — manbalari `pilots/` papkalarida saqlanadi).
+- **Supabase Vault sirlari** (`vault` sxemasi xavfsizlik uchun olinmaydi — Atmos, Meta va `sellera_cron_secret` kalitlari tiklashdan keyin qayta kiritiladi).
+- **`pg_cron` jadvallari** (`supabase/cron.sql` faylidan qayta ishga tushiriladi).

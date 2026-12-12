@@ -169,3 +169,9 @@ Quyidagilarni ketma-ket tekshiring:
 Atmos shartnomasi va Meta Business kabineti tayyor bo'lganda:
 1. **Atmos:** `.env.production.local` ga `ATMOS_STORE_ID`, `ATMOS_CONSUMER_KEY`, `ATMOS_CONSUMER_SECRET`, `ATMOS_API_KEY` va `ATMOS_TEST_MODE=false` yozib, `npm run onboard:seller` ni qayta ishga tushiring — sirlar avtomatik Supabase Vault'ga saqlanadi. Vercel'da `ATMOS_CHECKOUT_BASE` ni `https://checkout.pays.uz/invoice/get` ga o'zgartiring.
 2. **Meta Pixel + CAPI:** `.env.production.local` ga `META_PIXEL_ID` va `META_CAPI_TOKEN` qo'shib (yoki `--pixel <ID>` bilan) `onboard:seller` ni ishga tushiring. Meta Events Manager → **Test events** orqali tekshiring.
+
+---
+
+## 13. Kechki zaxira nusxa (GitHub Actions Backup)
+
+Production ishga tushgandan so'ng GitHub → **Settings → Secrets and variables → Actions** ga `SUPABASE_DB_URL` (Session pooler IPv4) va `BACKUP_PASSPHRASE` sirlarini qo'shib, **Actions → DB Backup → Run workflow** orqali birinchi zaxirani tekshiring. Batafsil tartib va tiklash qo'llanmasi — [RUNBOOK.md](RUNBOOK.md) 9-bo'limda.

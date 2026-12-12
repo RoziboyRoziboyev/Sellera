@@ -1,0 +1,99 @@
+name: DB Backup
+
+on:
+  schedule:
+    # Har kecha 22:17 UTC (Toshkent vaqti bilan 03:17)
+    - cron: "17 22 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Encrypted PostgreSQL 17 public backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Validate required secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_DB_URL:-}" ]; then
+            echo "Error: GitHub Secret SUPABASE_DB_URL is missing." >&2
+            exit 1
+          fi
+          if [ -z "${BACKUP_PASSPHRASE:-}" ]; then
+            echo "Error: GitHub Secret BACKUP_PASSPHRASE is missing." >&2
+            exit 1
+          fi
+          echo "Required secrets are present."
+
+      - name: Install PostgreSQL 17 client and GnuPG
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl ca-certificates gnupg postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-17
+          pg_dump --version
+
+      - name: Dump public schema and encrypt
+        id: dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          DATE_UTC="$(date -u +%Y-%m-%d)"
+          RAW_DUMP="$(mktemp "/tmp/sellera-db-${DATE_UTC}.XXXXXX.dump")"
+          OUT_FILE="sellera-db-${DATE_UTC}.dump.gpg"
+
+          cleanup() {
+            rm -f "$RAW_DUMP"
+          }
+          trap cleanup EXIT
+
+          pg_dump \
+            --format=custom \
+            --no-owner \
+            --schema=public \
+            --dbname="$SUPABASE_DB_URL" \
+            --file="$RAW_DUMP"
+
+          RAW_SIZE="$(stat -c%s "$RAW_DUMP")"
+          if [ "$RAW_SIZE" -lt 1024 ]; then
+            echo "Error: dump file too small (${RAW_SIZE} bytes < 1024 bytes)" >&2
+            exit 1
+          fi
+
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg \
+            --batch \
+            --yes \
+            --symmetric \
+            --cipher-algo AES256 \
+            --pinentry-mode loopback \
+            --passphrase-fd 0 \
+            --output "$OUT_FILE" \
+            "$RAW_DUMP"
+
+          rm -f "$RAW_DUMP"
+
+          ENC_SIZE="$(stat -c%s "$OUT_FILE")"
+          echo "Encrypted backup ready: ${OUT_FILE} (raw=${RAW_SIZE} bytes, encrypted=${ENC_SIZE} bytes)"
+          echo "file=${OUT_FILE}" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=sellera-db-${DATE_UTC}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload encrypted backup artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.dump.outputs.artifact_name }}
+          path: ${{ steps.dump.outputs.file }}
+          retention-days: 14
+          if-no-files-found: error
