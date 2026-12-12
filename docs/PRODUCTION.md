@@ -179,6 +179,7 @@ Atmos shartnomasi va Meta Business kabineti tayyor bo'lganda:
      npm run meta:connect -- --shop-slug <slug> --dry-run
      npm run meta:connect -- --shop-slug <slug>
      ```
+     Har ishga tushirishdan keyin `META_PIXEL_ID` va `META_CAPI_TOKEN` ni `.env.production.local` dan o'chiring (keyingi sotuvchiga eski token yozilmasligi uchun).
    - **Sinov tartibi:**
      1. Vercel → Settings → Environment Variables'ga `META_TEST_EVENT_CODE` qo'shib **Redeploy** qiling;
      2. Landing sahifasini oching → lid yuboring → checkout sahifasini ochib **Kuryerga naqd (COD)** buyurtma bering;

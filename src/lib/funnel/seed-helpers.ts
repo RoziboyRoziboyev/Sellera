@@ -174,10 +174,40 @@ export function parseMetaCurrencyEnv(
   };
 }
 
-export interface VaultSecretStore<TPayload> {
-  getExisting(
-    workspaceId: string,
-  ): Promise<{ id: string; secret_id: string | null } | null>;
+/**
+ * Mavjud integrations.config dan valyuta sozlamasini xavfsiz ajratib oladi.
+ * Noto'g'ri yoki bo'sh bo'lsa null qaytaradi.
+ */
+export function extractExistingMetaCurrencyConfig(
+  raw: Record<string, unknown> | null | undefined,
+): MetaCurrencySeedConfig | null {
+  if (!raw || typeof raw.currency !== "string") {
+    return null;
+  }
+  if (raw.currency === "USD") {
+    const rate =
+      typeof raw.usd_rate_uzs === "number"
+        ? raw.usd_rate_uzs
+        : Number(raw.usd_rate_uzs);
+    if (Number.isFinite(rate) && rate > 0) {
+      return { currency: "USD", usd_rate_uzs: rate };
+    }
+    return null;
+  }
+  if (raw.currency === "UZS") {
+    return { currency: "UZS" };
+  }
+  return null;
+}
+
+export interface VaultSecretStore<
+  TPayload,
+  TExisting extends { id: string; secret_id: string | null } = {
+    id: string;
+    secret_id: string | null;
+  },
+> {
+  getExisting(workspaceId: string): Promise<TExisting | null>;
   secretExists(secretId: string): Promise<boolean>;
   createSecret(workspaceId: string, payload: TPayload): Promise<string>;
   updateSecret(secretId: string, payload: TPayload): Promise<void>;
@@ -187,22 +217,36 @@ export interface VaultSecretStore<TPayload> {
  * Mavjud Vault siri bo'lsa va vault.secrets da topilsa — app_update_secret orqali yangilaydi;
  * aks holda yangi Vault siri yaratadi. Yangi loyihaga tiklanganda secret_id yetim qolsa ham xavfsiz.
  */
-async function upsertVaultSecret<TPayload>(
-  store: VaultSecretStore<TPayload>,
+async function upsertVaultSecret<
+  TPayload,
+  TExisting extends { id: string; secret_id: string | null },
+>(
+  store: VaultSecretStore<TPayload, TExisting>,
   workspaceId: string,
   payload: TPayload,
-): Promise<{ secretId: string; secretAction: "created" | "updated" }> {
+): Promise<{
+  existing: TExisting | null;
+  secretId: string;
+  secretAction: "created" | "updated";
+}> {
   const existing = await store.getExisting(workspaceId);
   if (existing?.secret_id && (await store.secretExists(existing.secret_id))) {
     await store.updateSecret(existing.secret_id, payload);
-    return { secretId: existing.secret_id, secretAction: "updated" };
+    return { existing, secretId: existing.secret_id, secretAction: "updated" };
   }
 
   const secretId = await store.createSecret(workspaceId, payload);
-  return { secretId, secretAction: "created" };
+  return { existing, secretId, secretAction: "created" };
 }
 
-export interface MetaCapiSeedStore extends VaultSecretStore<string> {
+export interface ExistingMetaCapiIntegration {
+  id: string;
+  secret_id: string | null;
+  config?: Record<string, unknown> | null;
+}
+
+export interface MetaCapiSeedStore
+  extends VaultSecretStore<string, ExistingMetaCapiIntegration> {
   upsertWithSecret(
     workspaceId: string,
     config: MetaCurrencySeedConfig,
@@ -231,6 +275,7 @@ export type SyncMetaCapiResult =
 /**
  * Meta CAPI integratsiyasini sinxronlaydi:
  * - META_CAPI_TOKEN berilsa: mavjud secret_id Vault'da bo'lsa app_update_secret, aks holda app_create_secret.
+ *   META_CURRENCY va META_USD_RATE_UZS bo'sh bo'lsa va mavjud config.currency bo'lsa — mavjud config saqlanadi.
  * - Token berilmasa, lekin META_CURRENCY/META_USD_RATE_UZS berilsa:
  *   mavjud integratsiyada faqat config ni yangilaydi (Vault/secret_id ga tegmaydi).
  */
@@ -248,16 +293,24 @@ export async function syncMetaCapiIntegration(
     return { mode: "skipped" };
   }
 
-  const { config } = parseMetaCurrencyEnv(input.env);
+  const { config, hasExplicitConfig } = parseMetaCurrencyEnv(input.env);
 
   if (token) {
-    const { secretId, secretAction } = await upsertVaultSecret(
+    const { existing, secretId, secretAction } = await upsertVaultSecret(
       store,
       input.workspaceId,
       token,
     );
-    await store.upsertWithSecret(input.workspaceId, config, secretId);
-    return { mode: "connected_with_token", config, secretAction };
+    const preservedConfig = !hasExplicitConfig
+      ? extractExistingMetaCurrencyConfig(existing?.config)
+      : null;
+    const effectiveConfig = preservedConfig ?? config;
+    await store.upsertWithSecret(input.workspaceId, effectiveConfig, secretId);
+    return {
+      mode: "connected_with_token",
+      config: effectiveConfig,
+      secretAction,
+    };
   }
 
   const existing = await store.getExisting(input.workspaceId);

@@ -32,7 +32,11 @@ function makeStore(options?: {
     metaCapiStore: {
       getExisting: vi.fn().mockResolvedValue(
         integration
-          ? { id: integration.id, secret_id: integration.secret_id }
+          ? {
+              id: integration.id,
+              secret_id: integration.secret_id,
+              config: integration.config,
+            }
           : null,
       ),
       secretExists: vi.fn().mockResolvedValue(secretExistsVal),
@@ -323,5 +327,96 @@ describe("meta:connect", () => {
       warnSpy.mockRestore();
       errSpy.mockRestore();
     }
+  });
+
+  it("preserves existing USD config and displays unchanged currency when only META_CAPI_TOKEN is given", async () => {
+    const store = makeStore({
+      integration: {
+        id: "int-1",
+        config: { currency: "USD", usd_rate_uzs: 12850 },
+        secret_id: "vault-existing-1",
+      },
+      secretExists: true,
+    });
+
+    const dryLogs: string[] = [];
+    const dryRes = await runMetaConnect(store, {
+      shopSlug: "namuna",
+      env: { META_CAPI_TOKEN: "EAA_ROTATE_ONLY" },
+      supabaseUrl: "https://example.supabase.co",
+      dryRun: true,
+      log: (line) => dryLogs.push(line),
+    });
+
+    expect(dryRes).toEqual({
+      dryRun: true,
+      workspaceId: "ws-1",
+      pixelId: "111111111111111",
+      config: { currency: "USD", usd_rate_uzs: 12850 },
+      hasSecret: true,
+    });
+    expect(dryLogs.join("\n")).toContain(
+      "Valyuta:   o'zgarmaydi (USD, 1 USD = 12850 so'm)",
+    );
+    expectNoWrites(store);
+
+    const applyRes = await runMetaConnect(store, {
+      shopSlug: "namuna",
+      env: { META_CAPI_TOKEN: "EAA_ROTATE_ONLY" },
+      supabaseUrl: "https://example.supabase.co",
+      yes: true,
+      log: () => {},
+    });
+
+    expect(applyRes).toEqual({
+      dryRun: false,
+      workspaceId: "ws-1",
+      pixelId: "111111111111111",
+      capiResult: {
+        mode: "connected_with_token",
+        config: { currency: "USD", usd_rate_uzs: 12850 },
+        secretAction: "updated",
+      },
+      hasSecret: true,
+    });
+    expect(store.metaCapiStore.updateSecret).toHaveBeenCalledWith(
+      "vault-existing-1",
+      "EAA_ROTATE_ONLY",
+    );
+    expect(store.metaCapiStore.createSecret).not.toHaveBeenCalled();
+    expect(store.metaCapiStore.upsertWithSecret).toHaveBeenCalledWith(
+      "ws-1",
+      { currency: "USD", usd_rate_uzs: 12850 },
+      "vault-existing-1",
+    );
+  });
+
+  it("defaults to UZS when no existing integration exists and only META_CAPI_TOKEN is given", async () => {
+    const store = makeStore({ integration: null });
+
+    const res = await runMetaConnect(store, {
+      shopSlug: "namuna",
+      env: { META_CAPI_TOKEN: "EAA_FIRST_ONLY" },
+      supabaseUrl: "https://example.supabase.co",
+      yes: true,
+      log: () => {},
+    });
+
+    expect(res).toEqual({
+      dryRun: false,
+      workspaceId: "ws-1",
+      pixelId: "111111111111111",
+      capiResult: {
+        mode: "connected_with_token",
+        config: { currency: "UZS" },
+        secretAction: "created",
+      },
+      hasSecret: true,
+    });
+    expect(store.metaCapiStore.upsertWithSecret).toHaveBeenCalledWith(
+      "ws-1",
+      { currency: "UZS" },
+      "vault-new-1",
+    );
   });
 });

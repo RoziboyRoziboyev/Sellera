@@ -154,6 +154,7 @@ Meta reklama kabinetida event qiymatlari USD da yuboriladi (bazadagi narxlar esa
   npm run meta:connect -- --shop-slug <slug>
   ```
   *(Faqat kursni yangilashda `META_CAPI_TOKEN` ni bo'sh qoldiring — Vault'dagi mavjud tokenga tegilmaydi.)*
+  Har ishga tushirishdan keyin `META_PIXEL_ID` va `META_CAPI_TOKEN` ni `.env.production.local` dan o'chiring (keyingi sotuvchiga eski token yozilmasligi uchun).
 - **2-usul (Supabase SQL Editor — faqat USD kursini yangilash):** `integrations.config` ichida `usd_rate_uzs` ni `jsonb_set` bilan yangilang (`<KURS>` o'rniga Markaziy bank kursini qo'ying):
   ```sql
   update public.integrations

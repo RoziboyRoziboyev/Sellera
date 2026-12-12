@@ -1,4 +1,5 @@
 import {
+  extractExistingMetaCurrencyConfig,
   parseMetaCurrencyEnv,
   syncMetaCapiIntegration,
   type MetaCapiSeedStore,
@@ -84,6 +85,13 @@ function formatCurrencyDisplay(
   return config.currency;
 }
 
+function formatUnchangedCurrencyDisplay(config: MetaCurrencySeedConfig): string {
+  if (config.currency === "USD") {
+    return `o'zgarmaydi (USD, 1 USD = ${config.usd_rate_uzs} so'm)`;
+  }
+  return `o'zgarmaydi (${config.currency})`;
+}
+
 /**
  * Mavjud workspace'ga Meta Pixel + CAPI ni xavfsiz ulaydi / yangilaydi.
  * Mahsulot, voronka, paketlar, Telegram yoki Atmos'ga tegmaydi.
@@ -111,8 +119,7 @@ export async function runMetaConnect(
     );
   }
 
-  const parsedEnv =
-    hasToken || hasCurrencyOrRate ? parseMetaCurrencyEnv(input.env) : null;
+  const parsedEnv = hasCurrencyOrRate ? parseMetaCurrencyEnv(input.env) : null;
 
   const ws = await store.getWorkspaceBySlug(shopSlug);
   if (!ws) {
@@ -137,7 +144,26 @@ export async function runMetaConnect(
     existingSecretValid = true;
   }
 
-  const plannedConfig = parsedEnv ? parsedEnv.config : (existing?.config ?? null);
+  const existingCurrencyConfig = extractExistingMetaCurrencyConfig(
+    existing?.config,
+  );
+  let plannedConfig: MetaCurrencySeedConfig | Record<string, unknown> | null;
+  let currencyPlanDisplay: string;
+
+  if (parsedEnv) {
+    plannedConfig = parsedEnv.config;
+    currencyPlanDisplay = formatCurrencyDisplay(parsedEnv.config);
+  } else if (existingCurrencyConfig) {
+    plannedConfig = existingCurrencyConfig;
+    currencyPlanDisplay = formatUnchangedCurrencyDisplay(existingCurrencyConfig);
+  } else if (hasToken) {
+    plannedConfig = { currency: "UZS" };
+    currencyPlanDisplay = "UZS";
+  } else {
+    plannedConfig = existing?.config ?? null;
+    currencyPlanDisplay = "o'zgarmaydi";
+  }
+
   const nextPixelId = pixelId ?? ws.meta_pixel_id;
 
   log("Meta Pixel + CAPI ulash rejasi:");
@@ -150,7 +176,7 @@ export async function runMetaConnect(
         : `${ws.meta_pixel_id ?? "(yo'q)"} (tegilmaydi)`
     }`,
   );
-  log(`  Valyuta:   ${formatCurrencyDisplay(plannedConfig)}`);
+  log(`  Valyuta:   ${currencyPlanDisplay}`);
   log(`  Token:     ${tokenPlan}`);
 
   if (input.dryRun) {
