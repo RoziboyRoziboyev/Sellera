@@ -16,9 +16,17 @@ async function SellersContent() {
 
   return (
     <AdminShell activeNav="sellers" adminEmail={admin.email}>
-      <h1 className="text-xl font-bold text-slate-900">
-        {tAdmin("admin.sellers.title")}
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-slate-900">
+          {tAdmin("admin.sellers.title")}
+        </h1>
+        <Link
+          href="/admin/sellers/new"
+          className="inline-flex h-9 items-center rounded-lg bg-emerald-600 px-3.5 text-sm font-medium text-white hover:bg-emerald-700"
+        >
+          + {tAdmin("admin.sellers.newButton")}
+        </Link>
+      </div>
 
       {sellers.length === 0 ? (
         <Card className="mt-4 bg-white">
@@ -33,15 +41,28 @@ async function SellersContent() {
               <CardHeader>
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                   <CardTitle className="text-base">
-                    {seller.name}{" "}
+                    <Link
+                      href={`/admin/sellers/${encodeURIComponent(seller.slug)}`}
+                      className="hover:text-emerald-700 hover:underline"
+                    >
+                      {seller.name}
+                    </Link>{" "}
                     <span className="font-mono text-xs font-normal text-slate-500">
                       ({seller.slug})
                     </span>
                   </CardTitle>
-                  <span className="text-xs text-slate-500">
-                    {tAdmin("admin.sellers.createdAt")}:{" "}
-                    {formatTashkentDateTime(seller.createdAt)}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <Link
+                      href={`/admin/sellers/${encodeURIComponent(seller.slug)}`}
+                      className="font-medium text-emerald-700 hover:underline"
+                    >
+                      {tAdmin("admin.sellers.detailLink")}
+                    </Link>
+                    <span className="text-slate-500">
+                      {tAdmin("admin.sellers.createdAt")}:{" "}
+                      {formatTashkentDateTime(seller.createdAt)}
+                    </span>
+                  </div>
                 </div>
               </CardHeader>
 
@@ -147,7 +168,7 @@ async function SellersContent() {
                                 {funnel.priceFormatted}
                               </span>
                             </div>
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-3">
                               <span className="text-slate-600">
                                 {tAdmin("admin.sellers.leads7d")}:{" "}
                                 <strong className="tabular-nums">
@@ -155,10 +176,28 @@ async function SellersContent() {
                                 </strong>
                               </span>
                               <Link
+                                href={`/admin/funnels/${encodeURIComponent(funnel.slug)}/settings`}
+                                className="font-medium text-emerald-700 hover:underline"
+                              >
+                                {tAdmin("admin.sellers.settingsLink")}
+                              </Link>
+                              <Link
+                                href={`/admin/funnels/${encodeURIComponent(funnel.slug)}/content`}
+                                className="font-medium text-emerald-700 hover:underline"
+                              >
+                                {tAdmin("admin.sellers.contentLink")}
+                              </Link>
+                              <Link
+                                href={`/admin/funnels/${encodeURIComponent(funnel.slug)}/preview`}
+                                className="font-medium text-slate-700 hover:underline"
+                              >
+                                {tAdmin("admin.sellers.previewLink")}
+                              </Link>
+                              <Link
                                 href={`/shop/${encodeURIComponent(funnel.slug)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="font-medium text-emerald-700 hover:underline"
+                                className="font-medium text-slate-600 hover:underline"
                               >
                                 {tAdmin("admin.sellers.landingLink")} ↗
                               </Link>

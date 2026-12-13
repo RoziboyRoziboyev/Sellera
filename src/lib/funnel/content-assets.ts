@@ -290,3 +290,87 @@ export async function ensureFunnelMediaBucket(
     );
   }
 }
+
+export function validateImageMagicBytes(buffer: Buffer, ext: string): boolean {
+  const lower = ext.toLowerCase();
+  if (lower === ".jpg" || lower === ".jpeg") {
+    return (
+      buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff
+    );
+  }
+  if (lower === ".png") {
+    return (
+      buffer.length >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a
+    );
+  }
+  if (lower === ".webp") {
+    return (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buffer.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  }
+  return false;
+}
+
+export interface ValidatedUploadAsset {
+  ext: string;
+  contentType: string;
+  sha256Prefix: string;
+  size: number;
+}
+
+export function validateUploadedImageBuffer(
+  buffer: Buffer,
+  options: { fileName: string; mimeType?: string | null },
+): ValidatedUploadAsset {
+  if (buffer.length === 0) {
+    throw new Error("Yuklanayotgan rasm bo'sh");
+  }
+  if (buffer.length > MAX_ASSET_BYTES) {
+    throw new Error("Rasm hajmi 3 MB dan oshmasligi kerak");
+  }
+
+  const ext = path.extname(options.fileName).toLowerCase();
+  const contentType = ALLOWED_ASSET_MIME_BY_EXT[ext];
+  if (!contentType) {
+    throw new Error("Faqat JPG, JPEG, PNG yoki WebP rasm yuklash mumkin");
+  }
+
+  const normalizedMime = options.mimeType?.trim().toLowerCase() ?? "";
+  if (
+    normalizedMime &&
+    normalizedMime !== contentType &&
+    !(ext === ".jpeg" && normalizedMime === "image/jpeg") &&
+    !(ext === ".jpg" && normalizedMime === "image/jpg")
+  ) {
+    throw new Error("Rasm turi fayl kengaytmasiga mos emas");
+  }
+
+  if (!validateImageMagicBytes(buffer, ext)) {
+    throw new Error("Fayl tarkibi haqiqiy JPG, PNG yoki WebP rasm emas");
+  }
+
+  const sha256Prefix = createHash("sha256")
+    .update(buffer)
+    .digest("hex")
+    .slice(0, 12);
+
+  return {
+    ext,
+    contentType,
+    sha256Prefix,
+    size: buffer.length,
+  };
+}

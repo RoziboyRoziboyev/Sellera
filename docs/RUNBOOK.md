@@ -6,9 +6,22 @@ Ushbu qo'llanma production ishlayotganda tez-tez uchraydigan vazifalar va muammo
 
 ## 1. Yangi sotuvchini ulash (30 daqiqada)
 
+### 1-usul — Asoschi paneli orqali (asosiy yo'l, terminalsiz)
+
 1. Sotuvchidan oling: do'kon nomi, mahsulot nomi, narxlar (1/2/3 dona), rasmlar (3–5 ta, `jpg/jpeg/png/webp`, har biri `≤ 3 MB`), matnlar (afzalliklar, sharhlar, FAQ), Telegram guruh (yoki guruh admini), Pixel ID (bo'lsa).
-2. Kompyuterda `.env.production.local` faylida `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL`, `TELEGRAM_BOT_USERNAME` borligini tekshiring.
-3. **Voronka va paketlarni yaratish (`onboard:seller`):**
+2. `https://sellera.uz/admin/sellers` → **+ Yangi sotuvchi** (`/admin/sellers/new`) orqali do'kon nomi va slugini yarating (`telegram_connect_code` avtomatik beriladi).
+3. Do'kon sahifasida (`/admin/sellers/<slug>`) **+ Yangi voronka** tugmasini bosib, mahsulot nomi, MXIK (ixtiyoriy), voronka slugi, narx, paketlar (1/2/3 dona), to'lov usullari (COD/predoplata) va `abandon_after_sec` ni kiriting. Voronka **Qoralama (draft)** holatida yaratiladi.
+4. **Mazmun** tabida (`/admin/funnels/<slug>/content`) rasmlarni yuklang (bitta so'rovda 1 rasm, ≤ 3 MB), sarlavha, tavsif, afzalliklar, sharhlar (tasdiq belgisini faqat haqiqiy isbot bo'lganda yoqing), FAQ va aksiya taymerini (Toshkent vaqtida) kiriting.
+5. **Oldindan ko'rish** (`/admin/funnels/<slug>/preview`) orqali ko'rinishni tekshiring, so'ng **Sozlamalar** sahifasidagi holat panelida **Faollashtirish** tugmasini bosing (sarlavha, ≥1 rasm, ≥1 paket va narx > 0 bo'lishi shart; Telegram ulanmagan bo'lsa ogohlantirish chiqadi).
+6. Telegram va Meta ulash (C bosqichgacha — CLI orqali, 6-bo'lim va `PRODUCTION.md` 12-bo'lim).
+7. **Telefonda tekshirish:** `https://sellera.uz/shop/<mahsulot-slug>` sahifasini ochib, rasmlar, paketlar va taymerni ko'zdan kechiring hamda 1 ta test COD buyurtma yuboring.
+
+### 2-usul — CLI skriptlar (zaxira / avtomatlashtirish)
+
+Terminal orqali kiritish kerak bo'lganda (`onboard:seller` va `funnel:content:prod`):
+
+1. Kompyuterda `.env.production.local` faylida `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL`, `TELEGRAM_BOT_USERNAME` borligini tekshiring.
+2. **Voronka va paketlarni yaratish (`onboard:seller`):**
    ```bash
    npm run onboard:seller -- \
      --shop "Do'kon nomi" \
