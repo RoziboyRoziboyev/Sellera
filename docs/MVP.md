@@ -35,7 +35,9 @@
 
 ### 1.2. Kirmaydi (keyingi bosqich)
 
-Sotuvchi paneli va ro'yxatdan o'tish · voronka muharriri · Click/Payme to'g'ridan-to'g'ri · Oson Pochta · Exit-intent oynasi · A/B test · ROAS analitikasi · amoCRM/Bitrix24 · obuna to'lovi · ru/en tillar · o'z domeni · SMS.
+Sotuvchi paneli va ro'yxatdan o'tish · voronka muharriri (sotuvchi uchun) · Click/Payme to'g'ridan-to'g'ri · Oson Pochta · Exit-intent oynasi · A/B test · ROAS analitikasi · amoCRM/Bitrix24 · obuna to'lovi · ru/en tillar · o'z domeni · SMS.
+
+*(Eslatma: 1.2-bo'limdagi "sotuvchi paneli va voronka muharriri" tashqarida qoladi; **Asoschi paneli (M11)** esa faqat platforma egasi uchun ichki boshqaruv/ko'rish paneli bo'lib, sotuvchilar uchun emas va bu ro'yxatga zid emas.)*
 
 **Pilot qanday boshqariladi:** asoschi har bir sotuvchi uchun workspace, mahsulot va voronkani `scripts/seed-pilot.ts` (M0) yoki Supabase Studio orqali yaratadi. Sotuvchi ishni Telegram guruh va 5crm'da ko'radi.
 
@@ -343,7 +345,20 @@ SENTRY_DSN=
 NEXT_PUBLIC_SENTRY_DSN=
 SENTRY_ENVIRONMENT=production
 NEXT_PUBLIC_LEGAL_DRAFT=true
+ADMIN_EMAILS=
 ```
+
+---
+
+## 12.1. Asoschi paneli (M11)
+
+- **Maqsad:** platforma egasi (asoschi) `/admin` orqali platforma ishini — buyurtmalar, sotuvchilar, voronkalar, Telegram/Meta/webhook xatolarini — kuzatishi va keyingi bosqichlarda boshqarishi uchun ichki panel.
+- **Sotuvchi panelidan farqi:** sotuvchilar bu panelga kirmaydi, ommaviy ro'yxatdan o'tish yo'q; sotuvchi paneli va sotuvchi uchun voronka muharriri hamon 1.2-bo'limga ko'ra MVP'dan tashqarida qoladi.
+- **Xavfsizlik:** Supabase Auth (email + parol, foydalanuvchi Dashboard'da qo'lda yaratiladi) + `ADMIN_EMAILS` ruxsat ro'yxati (`ADMIN_EMAILS` bo'sh bo'lsa panel yopiq). Ikki qatlamli himoya: `src/proxy.ts` va har bir server sahifasi/route'ida `requireAdmin()` (`supabase.auth.getUser()`). Barcha sahifalar `noindex, nofollow`, keshsiz (`connection()`), Vault sirlariga murojaat yo'q.
+- **Bosqichlar:**
+  - **M11-A (faqat ko'rish / read-only):** `/admin` (umumiy ko'rinish), `/admin/orders` (ro'yxat va filtrlar), `/admin/orders/[number]` (buyurtma tafsiloti), `/admin/sellers` (sotuvchilar va voronkalar), `/admin/health` (outbox, CAPI, webhook, `/api/health`).
+  - **M11-B:** sotuvchi va voronkalarni yaratish hamda tahrirlash.
+  - **M11-C:** Telegram va Meta integratsiyalarini panel ichidan ulash.
 
 ---
 
@@ -480,6 +495,14 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Production'da to'liq oqim: reklama havolasi → lid → Telegram → COD va sandbox to'lov.
 - [ ] RUNBOOK bo'yicha yangi pilot sotuvchi 30 daqiqada ulanadi.
 - [ ] Birinchi pilot reklamasi ishga tushdi.
+
+### M11-A — Asoschi paneli (faqat ko'rish)
+**Qabul mezonlari:**
+- [ ] Supabase Auth (email + parol, sign-up yo'q) va `ADMIN_EMAILS` tekshiruvi (`proxy.ts` + har sahifa/route'da `requireAdmin()`).
+- [ ] Login/logout route'lari same-origin tekshiruvi va dual rate limit (IP 5/daq, sha256(email) 10/15 daq) bilan himoyalangan.
+- [ ] `/admin`, `/admin/orders`, `/admin/orders/[number]`, `/admin/sellers`, `/admin/health` faqat o'qish rejimida, `count: "exact", head: true` bilan sanash (1000-qator chegarasi yo'q).
+- [ ] Barcha `/admin` sahifalari `noindex, nofollow`, `robots.ts` da disallow, `sitemap.ts` da yo'q, `/shop` landing JS hajmi o'zgarmagan.
+- [ ] Vault sirlari o'qilmaydi, `provider_payload`/`payload`/`headers`/`body`/`public_token` chiqarilmaydi, xato matnlari `sanitizeSentryString` bilan tozalanadi.
 
 ---
 

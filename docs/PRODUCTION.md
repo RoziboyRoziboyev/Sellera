@@ -195,3 +195,16 @@ Atmos shartnomasi va Meta Business kabineti tayyor bo'lganda:
 ## 13. Kechki zaxira nusxa (GitHub Actions Backup)
 
 Production ishga tushgandan so'ng GitHub → **Settings → Secrets and variables → Actions** ga `SUPABASE_DB_URL` (Session pooler IPv4) va `BACKUP_PASSPHRASE` sirlarini qo'shib, **Actions → DB Backup → Run workflow** orqali birinchi zaxirani tekshiring. Batafsil tartib va tiklash qo'llanmasi — [RUNBOOK.md](RUNBOOK.md) 9-bo'limda.
+
+---
+
+## 14. Asoschi paneli (`/admin`)
+
+Panelga faqat asoschi kiradi; ommaviy ro'yxatdan o'tish yopiq bo'lishi shart:
+
+1. **Supabase'da sign-up ni o'chirish:** Supabase Dashboard → **Authentication → Sign In / Providers → Email** → **"Allow new users to sign up"** tugmasini **OFF (o'chirilgan)** holatga keltiring va saqlang.
+2. **Asoschi foydalanuvchisini yaratish:** Supabase Dashboard → **Authentication → Users → Add user → Create new user**:
+   - Email va kuchli parol kiriting;
+   - **Auto Confirm User** belgisini yoqib yarating.
+3. **Vercel env qo'shish:** Vercel → **Settings → Environment Variables** → `ADMIN_EMAILS` (Environment: **Production**, turi: Config/Plain) qiymatiga asoschi email'ini yozing (bir nechta bo'lsa vergul bilan, masalan `owner@sellera.uz`). So'ng **Redeploy** qiling.
+4. **Kirish:** `https://sellera.uz/admin` manziliga kiring (`/admin/login` ga yo'naltiriladi). `ADMIN_EMAILS` bo'sh bo'lsa panel hamma uchun yopiq bo'ladi.
