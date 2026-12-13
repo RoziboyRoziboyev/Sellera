@@ -100,18 +100,19 @@ begin
   );
 
   select * into v_pay from public.start_payment(
-    v_ws_id, v_lead2.order_id, 'full', 9000000, 1000000, 0, 9000000, 0,
+    v_ws_id, v_lead2.order_id, 'full', 14000000, 1000000, 0, 14000000, 0,
     null, null, null, null
   );
   if v_pay.payment_id is null then
     raise exception 'SMOKE_M13_FAIL: start_payment full delivery=0 o''tmadi';
   end if;
 
-  -- Abandoned holatiga o'tkazamiz va COD bilan yakunlaymiz (yetkazish 2 000 000 dan)
+  -- Abandoned holatiga o'tkazamiz va voronka yetkazishini yana o'zgartiramiz; COD v_lead2 ning 3 500 000 dan o'tadi
+  update public.funnels set delivery_fee_tiyin = 5000000 where id = v_funnel_id;
   update public.orders set stage = 'abandoned', abandoned_at = now() where id = v_lead2.order_id;
   select * into v_cod from public.place_cod_order(
     v_ws_id, v_lead2.order_id, 'Samarqand', 'Markaz', null, null,
-    0, 2000000, 12000000
+    0, 3500000, 18500000
   );
   if not v_cod.was_abandoned then
     raise exception 'SMOKE_M13_FAIL: abandoned -> COD was_abandoned=true bo''lishi kerak';
@@ -127,28 +128,28 @@ begin
 
   -- Noto'g'ri total
   begin
-    perform * from public.place_cod_order(v_ws_id, v_lead3.order_id, 'T', 'C', null, null, 0, 2000000, 9999999);
+    perform * from public.place_cod_order(v_ws_id, v_lead3.order_id, 'T', 'C', null, null, 0, 3500000, 9999999);
     raise exception 'SMOKE_M13_FAIL: noto''g''ri total o''tmasligi kerak';
   exception when sqlstate 'P0001' then null;
   end;
 
   -- Manfiy chegirma
   begin
-    perform * from public.start_payment(v_ws_id, v_lead3.order_id, 'full', 12000000, -1, 2000000, 12000001, 0);
+    perform * from public.start_payment(v_ws_id, v_lead3.order_id, 'full', 18500001, -1, 3500000, 18500001, 0);
     raise exception 'SMOKE_M13_FAIL: manfiy chegirma o''tmasligi kerak';
   exception when sqlstate 'P0001' then null;
   end;
 
   -- Chegirma > subtotal
   begin
-    perform * from public.start_payment(v_ws_id, v_lead3.order_id, 'full', 1000000, 11000000, 2000000, 1000000, 0);
+    perform * from public.start_payment(v_ws_id, v_lead3.order_id, 'full', 2500000, 16000000, 3500000, 2500000, 0);
     raise exception 'SMOKE_M13_FAIL: chegirma > subtotal o''tmasligi kerak';
   exception when sqlstate 'P0001' then null;
   end;
 
   -- Prepay > total
   begin
-    perform * from public.start_payment(v_ws_id, v_lead3.order_id, 'prepay', 15000000, 0, 2000000, 12000000, 15000000);
+    perform * from public.start_payment(v_ws_id, v_lead3.order_id, 'prepay', 20000000, 0, 3500000, 18500000, 20000000);
     raise exception 'SMOKE_M13_FAIL: prepay > total o''tmasligi kerak';
   exception when sqlstate 'P0001' then null;
   end;
