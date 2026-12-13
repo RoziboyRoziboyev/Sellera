@@ -209,3 +209,10 @@ Panelga faqat asoschi kiradi; ommaviy ro'yxatdan o'tish yopiq bo'lishi shart:
 3. **Vercel env qo'shish:** Vercel → **Settings → Environment Variables** → `ADMIN_EMAILS` (Environment: **Production**, turi: Config/Plain) qiymatiga asoschi email'ini yozing (bir nechta bo'lsa vergul bilan, masalan `owner@sellera.uz`). So'ng **Redeploy** qiling.
 4. **M11-B migratsiyasini qo'llash:** Supabase Dashboard → **SQL Editor** (yoki `supabase db push`) orqali `supabase/migrations/0009_m11_admin_audit.sql` ni ishga tushiring (`workspaces.updated_at` va `admin_audit_log` jadvali yaratiladi).
 5. **Kirish:** `https://sellera.uz/admin` manziliga kiring (`/admin/login` ga yo'naltiriladi). `ADMIN_EMAILS` bo'sh bo'lsa panel hamma uchun yopiq bo'ladi.
+
+---
+
+## 15. Sotuvchi kabineti (M12 — `0010_m12_seller_members.sql`)
+
+1. **Merge'dan OLDIN migratsiyani qo'llang:** Supabase Dashboard → **SQL Editor** (yoki `supabase db push`) orqali `supabase/migrations/0010_m12_seller_members.sql` ni ishga tushiring. Bu migratsiya `workspace_members` ni kengaytiradi hamda `0001` dan qolgan `is_member()` va `anon`/`authenticated` jadval grantlarini olib tashlaydi.
+2. **Tekshiruv:** `/admin/sellers/<slug>` dan pilot sotuvchiga kirish bering va `https://sellera.uz/kabinet` orqali faqat o'z do'koni buyurtmalari ko'rinishini tekshiring.

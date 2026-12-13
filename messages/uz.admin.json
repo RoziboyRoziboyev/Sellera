@@ -224,6 +224,24 @@
           "confirmYes": "Tasdiqlash",
           "confirmCancel": "Bekor qilish"
         },
+        "members": {
+          "title": "Kabinetga kirish (sotuvchi akkaunti)",
+          "description": "Sotuvchi /kabinet sahifasiga kirishi uchun email qo'shing. Vaqtinchalik parol bir marta ko'rsatiladi.",
+          "emailLabel": "Sotuvchi emaili",
+          "emailPlaceholder": "sotuvchi@misol.uz",
+          "addButton": "Kirish berish",
+          "addingButton": "Yaratilmoqda…",
+          "empty": "Hozircha kabinetga kirish berilmagan.",
+          "mustChangeBadge": "Parol almashtirilmagan",
+          "activeBadge": "Faol",
+          "resetButton": "Parolni tiklash",
+          "removeButton": "Kirishni o'chirish",
+          "removeConfirm": "{email} uchun kabinetga kirish o'chiriladi. Tasdiqlaysizmi?",
+          "tempPasswordTitle": "Vaqtinchalik parol (faqat bir marta ko'rsatiladi):",
+          "tempPasswordWarning": "Bu parol qayta ko'rsatilmaydi — hoziroq nusxalab sotuvchiga yuboring.",
+          "copyButton": "Nusxalash",
+          "copiedButton": "Nusxalandi"
+        },
         "meta": {
           "title": "Meta Pixel va CAPI",
           "pixelLabel": "Pixel ID",
@@ -391,7 +409,10 @@
       "telegramCodeRegenerated": "Telegram kodi yangilandi",
       "telegramDisconnected": "Telegram guruh uzildi",
       "telegramTestEnqueued": "Telegram test xabar",
-      "metaUpdated": "Meta sozlamalari"
+      "metaUpdated": "Meta sozlamalari",
+      "sellerMemberAdded": "Kabinet a'zosi qo'shildi",
+      "sellerMemberPasswordReset": "Kabinet paroli tiklandi",
+      "sellerMemberRemoved": "Kabinet a'zosi o'chirildi"
     },
     "health": {
       "title": "Tizim holati",

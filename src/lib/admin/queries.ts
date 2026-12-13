@@ -994,6 +994,12 @@ export interface AdminSellerDetailData {
     }[];
   }[];
   auditLog: AdminAuditLogItem[];
+  members: {
+    userId: string;
+    email: string;
+    mustChangePassword: boolean;
+    createdAt: string;
+  }[];
 }
 
 export async function getAdminSellerDetail(
@@ -1065,6 +1071,7 @@ export async function getAdminSellerDetail(
             },
           ],
           auditLog: [],
+          members: [],
         };
       }
     }
@@ -1095,38 +1102,44 @@ export async function getAdminSellerDetail(
   const workspaceId = String(ws.id);
   const sevenDaysAgoIso = getTashkentPeriodStartIso("7d");
 
-  const [productsRes, funnelsRes, offersRes, auditRes, intRes] = await Promise.all([
-    db
-      .from("products")
-      .select("id, name, mxik_code, created_at")
-      .eq("workspace_id", workspaceId)
-      .order("created_at", { ascending: false }),
-    db
-      .from("funnels")
-      .select(
-        "id, slug, status, product_id, price_tiyin, old_price_tiyin, delivery_fee_tiyin, created_at",
-      )
-      .eq("workspace_id", workspaceId)
-      .order("created_at", { ascending: false }),
-    db
-      .from("funnel_offers")
-      .select("id, funnel_id, title, quantity, price_tiyin, is_default, sort")
-      .eq("workspace_id", workspaceId)
-      .order("sort", { ascending: true }),
-    db
-      .from("admin_audit_log")
-      .select(
-        "id, actor_email, action, entity_type, entity_id, before, after, created_at",
-      )
-      .eq("workspace_id", workspaceId)
-      .order("created_at", { ascending: false })
-      .limit(20),
-    db
-      .from("integrations")
-      .select("provider, status, config, secret_id")
-      .eq("workspace_id", workspaceId)
-      .in("provider", ["meta_capi", "atmos"]),
-  ]);
+  const [productsRes, funnelsRes, offersRes, auditRes, intRes, membersRes] =
+    await Promise.all([
+      db
+        .from("products")
+        .select("id, name, mxik_code, created_at")
+        .eq("workspace_id", workspaceId)
+        .order("created_at", { ascending: false }),
+      db
+        .from("funnels")
+        .select(
+          "id, slug, status, product_id, price_tiyin, old_price_tiyin, delivery_fee_tiyin, created_at",
+        )
+        .eq("workspace_id", workspaceId)
+        .order("created_at", { ascending: false }),
+      db
+        .from("funnel_offers")
+        .select("id, funnel_id, title, quantity, price_tiyin, is_default, sort")
+        .eq("workspace_id", workspaceId)
+        .order("sort", { ascending: true }),
+      db
+        .from("admin_audit_log")
+        .select(
+          "id, actor_email, action, entity_type, entity_id, before, after, created_at",
+        )
+        .eq("workspace_id", workspaceId)
+        .order("created_at", { ascending: false })
+        .limit(20),
+      db
+        .from("integrations")
+        .select("provider, status, config, secret_id")
+        .eq("workspace_id", workspaceId)
+        .in("provider", ["meta_capi", "atmos"]),
+      db
+        .from("workspace_members")
+        .select("user_id, email, must_change_password, created_at")
+        .eq("workspace_id", workspaceId)
+        .order("created_at", { ascending: false }),
+    ]);
 
   if (productsRes.error) throw new Error(productsRes.error.message);
   if (funnelsRes.error) throw new Error(funnelsRes.error.message);
@@ -1285,6 +1298,12 @@ export async function getAdminSellerDetail(
           ? (row.after as Record<string, unknown>)
           : null,
       createdAt: String(row.created_at),
+    })),
+    members: (membersRes.data ?? []).map((m) => ({
+      userId: String(m.user_id),
+      email: String(m.email ?? ""),
+      mustChangePassword: Boolean(m.must_change_password),
+      createdAt: String(m.created_at),
     })),
   };
 }

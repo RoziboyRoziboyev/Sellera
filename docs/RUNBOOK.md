@@ -303,3 +303,12 @@ Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tik
 4. **Login'dan keyin qayta `/admin/login` ga qaytaraversa:**
    - Vercel'da `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` va `NEXT_PUBLIC_SITE_URL` (`https://sellera.uz`) to'g'ri ekanini tekshiring.
    - Brauzerda cookie'lar yoqilganini va `sellera.uz` domenidan kirayotganingizni tekshiring.
+
+---
+
+## 11. Sotuvchi kabineti (`/kabinet`): kirish berish, parol tiklash va o'chirish
+
+1. **Yangi sotuvchiga kirish berish:** `/admin/sellers/<slug>` sahifasining **"Kabinetga kirish"** bo'limida sotuvchi emailini kiriting → **"Kirish berish"**. Chiqadigan vaqtinchalik parolni nusxalab sotuvchiga yuboring (parol qayta ko'rsatilmaydi; birinchi kirishda sotuvchi o'zi yangi parol o'rnatadi).
+2. **Parolni unutsa:** shu bo'limda **"Parolni tiklash"** tugmasini bosing → yangi vaqtinchalik parolni yuboring.
+3. **Kirishni o'chirish:** **"Kirishni o'chirish"** tugmasi `workspace_members` yozuvini o'chiradi va Supabase Auth akkauntini bloklaydi (`ban_duration: 876000h`).
+4. **Cheklov:** MVP'da bitta email faqat bitta do'konga biriktirilishi mumkin; `ADMIN_EMAILS` dagi asoschi emaillarini sotuvchi sifatida qo'shib bo'lmaydi.

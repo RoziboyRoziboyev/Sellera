@@ -1,0 +1,667 @@
+import "server-only";
+import { z } from "zod";
+import { adminDb } from "@/lib/db/admin";
+import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
+import { parseDbTiyin } from "@/lib/money";
+import {
+  FULFILLMENT_STATUSES,
+  ORDER_STAGES,
+  PAYMENT_STATUSES,
+  type AdminPeriod,
+  type FulfillmentStatus,
+  type OrderStage,
+  type PaymentStatus,
+} from "@/lib/admin/filters";
+import {
+  computeConversionPct,
+  getTashkentPeriodStartIso,
+} from "@/lib/admin/stats";
+import { E2E_SELLER_WORKSPACE_ID } from "./auth";
+
+export interface SellerOrderSummary {
+  id: string;
+  number: number;
+  createdAt: string;
+  customerName: string;
+  customerPhone: string;
+  productTitle: string;
+  totalTiyin: string;
+  stage: string;
+  paymentStatus: string;
+  fulfillmentStatus: string;
+}
+
+export interface SellerOverviewData {
+  period: AdminPeriod;
+  visits: number;
+  leads: number;
+  placed: number;
+  paid: number;
+  abandoned: number;
+  conversionPct: number | null;
+  recentOrders: SellerOrderSummary[];
+}
+
+export interface SellerOrdersFilter {
+  q?: string;
+  stage?: OrderStage;
+  paymentStatus?: PaymentStatus;
+  fulfillmentStatus?: FulfillmentStatus;
+  page: number;
+}
+
+export interface SellerOrdersPageData {
+  items: SellerOrderSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface SellerOrderDetail {
+  id: string;
+  number: number;
+  createdAt: string;
+  stage: string;
+  paymentStatus: string;
+  fulfillmentStatus: string;
+  paymentMethod: string | null;
+  customerName: string;
+  customerPhone: string;
+  region: string | null;
+  district: string | null;
+  address: string | null;
+  comment: string | null;
+  productTitle: string;
+  offerTitle: string | null;
+  quantity: number;
+  unitPriceTiyin: string;
+  discountTiyin: string;
+  deliveryFeeTiyin: string;
+  totalTiyin: string;
+  prepayTiyin: string;
+  events: {
+    id: string;
+    type: string;
+    fromValue: string | null;
+    toValue: string | null;
+    createdAt: string;
+  }[];
+  payments: {
+    id: string;
+    provider: string;
+    kind: string;
+    state: string;
+    amountTiyin: string;
+    createdAt: string;
+    paidAt: string | null;
+  }[];
+}
+
+export interface SellerFunnelItem {
+  id: string;
+  slug: string;
+  productTitle: string;
+  status: string;
+  priceTiyin: string;
+  visits30d: number;
+  orders30d: number;
+}
+
+export interface SellerSettingsData {
+  workspaceName: string;
+  workspaceSlug: string;
+  telegramConnected: boolean;
+  telegramChatLast4: string | null;
+  metaPixelId: string | null;
+  metaCapiConnected: boolean;
+  metaCurrency: string;
+  atmosConnected: boolean;
+}
+
+const sellerOrdersFilterSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  stage: z.enum(ORDER_STAGES).optional(),
+  paymentStatus: z.enum(PAYMENT_STATUSES).optional(),
+  fulfillmentStatus: z.enum(FULFILLMENT_STATUSES).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+
+export function parseSellerOrdersSearchParams(
+  raw: Record<string, string | string[] | undefined>,
+): SellerOrdersFilter {
+  const first = (v: string | string[] | undefined) =>
+    Array.isArray(v) ? v[0] : v;
+  const parsed = sellerOrdersFilterSchema.safeParse({
+    q: first(raw.q) || undefined,
+    stage: first(raw.stage) || undefined,
+    paymentStatus: first(raw.payment) || undefined,
+    fulfillmentStatus: first(raw.fulfillment) || undefined,
+    page: first(raw.page) || 1,
+  });
+  if (!parsed.success) {
+    return { page: 1 };
+  }
+  return parsed.data;
+}
+
+function getE2ESellerFixtureOrders(): SellerOrderDetail[] {
+  return [
+    {
+      id: "00000000-0000-4000-8000-000000000101",
+      number: 1001,
+      createdAt: "2026-12-13T08:00:00.000Z",
+      stage: "placed",
+      paymentStatus: "unpaid",
+      fulfillmentStatus: "new",
+      paymentMethod: "cod",
+      customerName: "Alisher Valiyev",
+      customerPhone: "998901234567",
+      region: "Toshkent shahri",
+      district: "Chilonzor tumani",
+      address: null,
+      comment: null,
+      productTitle: "Aqlli soat Pro",
+      offerTitle: "1 dona",
+      quantity: 1,
+      unitPriceTiyin: "19900000",
+      discountTiyin: "0",
+      deliveryFeeTiyin: "0",
+      totalTiyin: "19900000",
+      prepayTiyin: "0",
+      events: [
+        {
+          id: "evt-1",
+          type: "lead_captured",
+          fromValue: null,
+          toValue: "lead_captured",
+          createdAt: "2026-12-13T08:00:00.000Z",
+        },
+        {
+          id: "evt-2",
+          type: "placed",
+          fromValue: "checkout_opened",
+          toValue: "placed",
+          createdAt: "2026-12-13T08:01:00.000Z",
+        },
+      ],
+      payments: [],
+    },
+  ];
+}
+
+function toOrderSummary(row: {
+  id: string;
+  number: number;
+  created_at: string;
+  total_tiyin: string | number;
+  stage: string;
+  payment_status: string;
+  fulfillment_status: string;
+  customers?: { name?: string | null; phone?: string | null } | { name?: string | null; phone?: string | null }[] | null;
+  products?: { title?: string | null } | { title?: string | null }[] | null;
+}): SellerOrderSummary {
+  const customer = Array.isArray(row.customers)
+    ? row.customers[0]
+    : row.customers;
+  const product = Array.isArray(row.products) ? row.products[0] : row.products;
+  return {
+    id: row.id,
+    number: row.number,
+    createdAt: row.created_at,
+    customerName: customer?.name ?? "—",
+    customerPhone: customer?.phone ?? "",
+    productTitle: product?.title ?? "—",
+    totalTiyin: parseDbTiyin(row.total_tiyin).toString(),
+    stage: row.stage,
+    paymentStatus: row.payment_status,
+    fulfillmentStatus: row.fulfillment_status,
+  };
+}
+
+export async function getSellerOverview(
+  workspaceId: string,
+  period: AdminPeriod,
+): Promise<SellerOverviewData> {
+  if (
+    isE2EFixturesEnabled() &&
+    workspaceId === E2E_SELLER_WORKSPACE_ID &&
+    (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+      !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  ) {
+    const orders = getE2ESellerFixtureOrders().map((o) => ({
+      id: o.id,
+      number: o.number,
+      createdAt: o.createdAt,
+      customerName: o.customerName,
+      customerPhone: o.customerPhone,
+      productTitle: o.productTitle,
+      totalTiyin: o.totalTiyin,
+      stage: o.stage,
+      paymentStatus: o.paymentStatus,
+      fulfillmentStatus: o.fulfillmentStatus,
+    }));
+    return {
+      period,
+      visits: 12,
+      leads: 3,
+      placed: 1,
+      paid: 0,
+      abandoned: 1,
+      conversionPct: 33,
+      recentOrders: orders,
+    };
+  }
+
+  const db = adminDb();
+  const sinceIso = getTashkentPeriodStartIso(period);
+
+  const [
+    visitsRes,
+    leadsRes,
+    placedRes,
+    paidRes,
+    abandonedRes,
+    recentRes,
+  ] = await Promise.all([
+    db
+      .from("visits")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .gte("created_at", sinceIso),
+    db
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .gte("created_at", sinceIso),
+    db
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .eq("stage", "placed")
+      .gte("created_at", sinceIso),
+    db
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .in("payment_status", ["paid", "partially_paid"])
+      .gte("created_at", sinceIso),
+    db
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .eq("stage", "abandoned")
+      .gte("created_at", sinceIso),
+    db
+      .from("orders")
+      .select(
+        "id, number, created_at, total_tiyin, stage, payment_status, fulfillment_status, customers(name, phone), products(title)",
+      )
+      .eq("workspace_id", workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(20),
+  ]);
+
+  const visits = visitsRes.count ?? 0;
+  const leads = leadsRes.count ?? 0;
+  const placed = placedRes.count ?? 0;
+  const paid = paidRes.count ?? 0;
+  const abandoned = abandonedRes.count ?? 0;
+
+  return {
+    period,
+    visits,
+    leads,
+    placed,
+    paid,
+    abandoned,
+    conversionPct: computeConversionPct(placed, leads),
+    recentOrders: (recentRes.data ?? []).map(toOrderSummary),
+  };
+}
+
+export async function getSellerOrders(
+  workspaceId: string,
+  filter: SellerOrdersFilter,
+): Promise<SellerOrdersPageData> {
+  const pageSize = 50;
+
+  if (
+    isE2EFixturesEnabled() &&
+    workspaceId === E2E_SELLER_WORKSPACE_ID &&
+    (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+      !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  ) {
+    const all = getE2ESellerFixtureOrders().map((o) => ({
+      id: o.id,
+      number: o.number,
+      createdAt: o.createdAt,
+      customerName: o.customerName,
+      customerPhone: o.customerPhone,
+      productTitle: o.productTitle,
+      totalTiyin: o.totalTiyin,
+      stage: o.stage,
+      paymentStatus: o.paymentStatus,
+      fulfillmentStatus: o.fulfillmentStatus,
+    }));
+    const filtered = all.filter((item) => {
+      if (filter.stage && item.stage !== filter.stage) return false;
+      if (filter.paymentStatus && item.paymentStatus !== filter.paymentStatus)
+        return false;
+      if (
+        filter.fulfillmentStatus &&
+        item.fulfillmentStatus !== filter.fulfillmentStatus
+      ) {
+        return false;
+      }
+      if (filter.q) {
+        const needle = filter.q.toLowerCase();
+        const hay =
+          `${item.number} ${item.customerName} ${item.customerPhone}`.toLowerCase();
+        if (!hay.includes(needle)) return false;
+      }
+      return true;
+    });
+    return {
+      items: filtered,
+      total: filtered.length,
+      page: 1,
+      pageSize,
+      totalPages: 1,
+    };
+  }
+
+  const db = adminDb();
+  let matchingCustomerIds: string[] | null = null;
+  let numericSearch: number | null = null;
+
+  if (filter.q) {
+    const trimmed = filter.q.trim();
+    if (/^\d{1,9}$/.test(trimmed)) {
+      numericSearch = Number(trimmed);
+    }
+    const { data: custRows } = await db
+      .from("customers")
+      .select("id")
+      .eq("workspace_id", workspaceId)
+      .or(`name.ilike.%${trimmed}%,phone.ilike.%${trimmed}%`)
+      .limit(100);
+    matchingCustomerIds = (custRows ?? []).map((c) => c.id);
+    if (numericSearch === null && matchingCustomerIds.length === 0) {
+      return { items: [], total: 0, page: filter.page, pageSize, totalPages: 1 };
+    }
+  }
+
+  let query = db
+    .from("orders")
+    .select(
+      "id, number, created_at, total_tiyin, stage, payment_status, fulfillment_status, customers(name, phone), products(title)",
+      { count: "exact" },
+    )
+    .eq("workspace_id", workspaceId);
+
+  if (filter.stage) query = query.eq("stage", filter.stage);
+  if (filter.paymentStatus)
+    query = query.eq("payment_status", filter.paymentStatus);
+  if (filter.fulfillmentStatus)
+    query = query.eq("fulfillment_status", filter.fulfillmentStatus);
+
+  if (numericSearch !== null && matchingCustomerIds && matchingCustomerIds.length > 0) {
+    query = query.or(
+      `number.eq.${numericSearch},customer_id.in.(${matchingCustomerIds.join(",")})`,
+    );
+  } else if (numericSearch !== null) {
+    query = query.eq("number", numericSearch);
+  } else if (matchingCustomerIds && matchingCustomerIds.length > 0) {
+    query = query.in("customer_id", matchingCustomerIds);
+  }
+
+  const from = (filter.page - 1) * pageSize;
+  const to = from + pageSize - 1;
+  const { data, count } = await query
+    .order("created_at", { ascending: false })
+    .range(from, to);
+
+  const total = count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  return {
+    items: (data ?? []).map(toOrderSummary),
+    total,
+    page: filter.page,
+    pageSize,
+    totalPages,
+  };
+}
+
+export async function getSellerOrderDetail(
+  workspaceId: string,
+  orderNumber: number,
+): Promise<SellerOrderDetail | null> {
+  if (
+    isE2EFixturesEnabled() &&
+    workspaceId === E2E_SELLER_WORKSPACE_ID &&
+    (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+      !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  ) {
+    return (
+      getE2ESellerFixtureOrders().find((o) => o.number === orderNumber) ?? null
+    );
+  }
+
+  const db = adminDb();
+  const { data: order, error } = await db
+    .from("orders")
+    .select(
+      "id, number, created_at, stage, payment_status, fulfillment_status, payment_method, quantity, unit_price_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, comment, customer_id, product_id, offer_id",
+    )
+    .eq("workspace_id", workspaceId)
+    .eq("number", orderNumber)
+    .maybeSingle();
+
+  if (error || !order) return null;
+
+  const [customerRes, productRes, offerRes, eventsRes, paymentsRes] =
+    await Promise.all([
+      db
+        .from("customers")
+        .select("name, phone")
+        .eq("workspace_id", workspaceId)
+        .eq("id", order.customer_id)
+        .maybeSingle(),
+      db
+        .from("products")
+        .select("title")
+        .eq("workspace_id", workspaceId)
+        .eq("id", order.product_id)
+        .maybeSingle(),
+      order.offer_id
+        ? db
+            .from("funnel_offers")
+            .select("title")
+            .eq("workspace_id", workspaceId)
+            .eq("id", order.offer_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      db
+        .from("order_events")
+        .select("id, type, from_value, to_value, created_at")
+        .eq("workspace_id", workspaceId)
+        .eq("order_id", order.id)
+        .order("created_at", { ascending: true }),
+      db
+        .from("payments")
+        .select("id, provider, kind, state, amount_tiyin, created_at, paid_at")
+        .eq("workspace_id", workspaceId)
+        .eq("order_id", order.id)
+        .order("created_at", { ascending: true }),
+    ]);
+
+  return {
+    id: order.id,
+    number: order.number,
+    createdAt: order.created_at,
+    stage: order.stage,
+    paymentStatus: order.payment_status,
+    fulfillmentStatus: order.fulfillment_status,
+    paymentMethod: order.payment_method,
+    customerName: customerRes.data?.name ?? "—",
+    customerPhone: customerRes.data?.phone ?? "",
+    region: order.region,
+    district: order.district,
+    address: order.address,
+    comment: order.comment,
+    productTitle: productRes.data?.title ?? "—",
+    offerTitle: offerRes.data?.title ?? null,
+    quantity: order.quantity,
+    unitPriceTiyin: parseDbTiyin(order.unit_price_tiyin).toString(),
+    discountTiyin: parseDbTiyin(order.discount_tiyin).toString(),
+    deliveryFeeTiyin: parseDbTiyin(order.delivery_fee_tiyin).toString(),
+    totalTiyin: parseDbTiyin(order.total_tiyin).toString(),
+    prepayTiyin: parseDbTiyin(order.prepay_tiyin).toString(),
+    events: (eventsRes.data ?? []).map((e) => ({
+      id: e.id,
+      type: e.type,
+      fromValue: e.from_value,
+      toValue: e.to_value,
+      createdAt: e.created_at,
+    })),
+    payments: (paymentsRes.data ?? []).map((p) => ({
+      id: p.id,
+      provider: p.provider,
+      kind: p.kind,
+      state: p.state,
+      amountTiyin: parseDbTiyin(p.amount_tiyin).toString(),
+      createdAt: p.created_at,
+      paidAt: p.paid_at,
+    })),
+  };
+}
+
+export async function getSellerFunnels(
+  workspaceId: string,
+): Promise<SellerFunnelItem[]> {
+  if (
+    isE2EFixturesEnabled() &&
+    workspaceId === E2E_SELLER_WORKSPACE_ID &&
+    (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+      !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  ) {
+    return [
+      {
+        id: "funnel-e2e-1",
+        slug: "test-mahsulot",
+        productTitle: "Aqlli soat Pro",
+        status: "active",
+        priceTiyin: "19900000",
+        visits30d: 12,
+        orders30d: 1,
+      },
+    ];
+  }
+
+  const db = adminDb();
+  const since30d = getTashkentPeriodStartIso("30d");
+  const { data: funnels } = await db
+    .from("funnels")
+    .select("id, slug, status, products(title, price_tiyin)")
+    .eq("workspace_id", workspaceId)
+    .order("created_at", { ascending: false });
+
+  if (!funnels || funnels.length === 0) return [];
+
+  const results = await Promise.all(
+    funnels.map(async (f) => {
+      const [visitsRes, ordersRes] = await Promise.all([
+        db
+          .from("visits")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", workspaceId)
+          .eq("funnel_id", f.id)
+          .gte("created_at", since30d),
+        db
+          .from("orders")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", workspaceId)
+          .eq("funnel_id", f.id)
+          .gte("created_at", since30d),
+      ]);
+      const prod = Array.isArray(f.products) ? f.products[0] : f.products;
+      return {
+        id: f.id,
+        slug: f.slug,
+        productTitle: prod?.title ?? "—",
+        status: f.status,
+        priceTiyin: parseDbTiyin(prod?.price_tiyin ?? 0).toString(),
+        visits30d: visitsRes.count ?? 0,
+        orders30d: ordersRes.count ?? 0,
+      };
+    }),
+  );
+
+  return results;
+}
+
+export async function getSellerSettings(
+  workspaceId: string,
+): Promise<SellerSettingsData | null> {
+  if (
+    isE2EFixturesEnabled() &&
+    workspaceId === E2E_SELLER_WORKSPACE_ID &&
+    (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+      !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  ) {
+    return {
+      workspaceName: "E2E Sotuvchi Do'koni",
+      workspaceSlug: "e2e-seller",
+      telegramConnected: false,
+      telegramChatLast4: null,
+      metaPixelId: null,
+      metaCapiConnected: false,
+      metaCurrency: "USD",
+      atmosConnected: false,
+    };
+  }
+
+  const db = adminDb();
+  const [wsRes, intRes] = await Promise.all([
+    db
+      .from("workspaces")
+      .select("name, slug, telegram_chat_id, meta_pixel_id")
+      .eq("id", workspaceId)
+      .maybeSingle(),
+    db
+      .from("integrations")
+      .select("provider, status, config")
+      .eq("workspace_id", workspaceId),
+  ]);
+
+  const ws = wsRes.data;
+  if (!ws) return null;
+
+  const integrations = intRes.data ?? [];
+  const metaInt = integrations.find((i) => i.provider === "meta_capi");
+  const atmosInt = integrations.find((i) => i.provider === "atmos");
+
+  const rawChat =
+    ws.telegram_chat_id !== null && ws.telegram_chat_id !== undefined
+      ? String(ws.telegram_chat_id)
+      : null;
+
+  const metaConfig =
+    metaInt?.config && typeof metaInt.config === "object"
+      ? (metaInt.config as Record<string, unknown>)
+      : {};
+
+  return {
+    workspaceName: ws.name,
+    workspaceSlug: ws.slug,
+    telegramConnected: Boolean(rawChat),
+    telegramChatLast4: rawChat ? rawChat.slice(-4) : null,
+    metaPixelId: ws.meta_pixel_id ?? null,
+    metaCapiConnected: metaInt?.status === "connected",
+    metaCurrency:
+      typeof metaConfig.currency === "string" ? metaConfig.currency : "UZS",
+    atmosConnected: atmosInt?.status === "connected",
+  };
+}

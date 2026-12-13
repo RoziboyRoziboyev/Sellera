@@ -1,0 +1,204 @@
+{
+  "seller": {
+    "brand": "Sellera — Sotuvchi kabineti",
+    "nav": {
+      "overview": "Umumiy ko'rinish",
+      "orders": "Buyurtmalar",
+      "funnels": "Voronkalar",
+      "settings": "Sozlamalar",
+      "logout": "Chiqish"
+    },
+    "login": {
+      "title": "Sotuvchi kabinetiga kirish",
+      "subtitle": "Do'koningiz buyurtmalari va statistikasini ko'rish uchun kiring",
+      "emailLabel": "Email",
+      "emailPlaceholder": "sotuvchi@misol.uz",
+      "passwordLabel": "Parol",
+      "submit": "Kirish",
+      "submitting": "Tekshirilmoqda...",
+      "invalidCredentials": "Email yoki parol noto'g'ri",
+      "rateLimited": "Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring.",
+      "noAccess": "Bu akkauntga do'kon biriktirilmagan. Asoschi bilan bog'laning.",
+      "unavailable": "Kirish vaqtincha mavjud emas"
+    },
+    "adminOnly": {
+      "title": "Bu bo'lim sotuvchilar uchun",
+      "description": "Siz asoschi akkaunti bilan kirgansiz. Platformani boshqarish uchun asoschi paneliga o'ting.",
+      "goToAdmin": "Asoschi paneliga o'tish"
+    },
+    "password": {
+      "title": "Parolni almashtirish",
+      "firstLoginHint": "Xavfsizlik uchun birinchi kirishda vaqtinchalik parolni yangi parolga almashtiring.",
+      "currentLabel": "Joriy parol",
+      "newLabel": "Yangi parol (kamida 10 ta belgi)",
+      "confirmLabel": "Yangi parolni tasdiqlang",
+      "submit": "Parolni saqlash",
+      "submitting": "Saqlanmoqda...",
+      "mismatch": "Yangi parollar mos kelmadi",
+      "tooShort": "Yangi parol kamida 10 ta belgidan iborat bo'lishi kerak",
+      "sameAsCurrent": "Yangi parol joriy paroldan farq qilishi kerak",
+      "invalidCurrent": "Joriy parol noto'g'ri yoki urinishlar limiti tugadi",
+      "rateLimited": "Juda ko'p urinish. Keyinroq qayta urinib ko'ring.",
+      "updated": "Parol muvaffaqiyatli yangilandi",
+      "error": "Parolni yangilab bo'lmadi. Qayta urinib ko'ring."
+    },
+    "banner": {
+      "telegramDisconnected": "Telegram guruh ulanmagan — yangi lidlar Telegram'ga bormaydi. Asoschi bilan bog'lanib guruhni ulang."
+    },
+    "periods": {
+      "today": "Bugun",
+      "7d": "7 kun",
+      "30d": "30 kun"
+    },
+    "overview": {
+      "title": "Umumiy ko'rinish",
+      "subtitle": "{shop} do'koni ko'rsatkichlari",
+      "visits": "Tashriflar",
+      "leads": "Lidlar",
+      "orders": "Buyurtmalar",
+      "paid": "To'langan",
+      "abandoned": "Tashlab ketilgan",
+      "conversion": "Lid → Buyurtma konversiyasi",
+      "recentOrders": "Oxirgi 20 ta buyurtma",
+      "viewAllOrders": "Barcha buyurtmalar",
+      "emptyOrders": "Hozircha buyurtmalar yo'q"
+    },
+    "orders": {
+      "title": "Buyurtmalar",
+      "searchPlaceholder": "Buyurtma raqami, ism yoki telefon...",
+      "filterStage": "Bosqich",
+      "filterPayment": "To'lov",
+      "filterFulfillment": "Bajarish",
+      "all": "Barchasi",
+      "apply": "Qo'llash",
+      "reset": "Tozalash",
+      "empty": "Mos buyurtmalar topilmadi",
+      "countInfo": "Jami: {total} ta (sahifa {page} / {pages})",
+      "prev": "Oldingi",
+      "next": "Keyingi",
+      "columns": {
+        "number": "Raqam",
+        "date": "Sana",
+        "customer": "Xaridor",
+        "product": "Mahsulot",
+        "amount": "Summa",
+        "stage": "Bosqich",
+        "payment": "To'lov",
+        "fulfillment": "Holat"
+      }
+    },
+    "orderDetail": {
+      "back": "Buyurtmalarga qaytish",
+      "title": "Buyurtma #{number}",
+      "createdAt": "Yaratilgan: {date}",
+      "customerTitle": "Xaridor va yetkazish",
+      "name": "Ism",
+      "phone": "Telefon",
+      "region": "Viloyat",
+      "district": "Tuman",
+      "address": "Manzil",
+      "comment": "Izoh",
+      "amountTitle": "Buyurtma tarkibi va summa",
+      "product": "Mahsulot",
+      "offer": "Paket",
+      "quantity": "Soni",
+      "unitPrice": "Narx",
+      "discount": "Chegirma",
+      "delivery": "Yetkazib berish",
+      "total": "Jami",
+      "prepay": "Oldindan to'lov",
+      "paymentMethod": "To'lov usuli",
+      "timelineTitle": "Hodisalar tarixi",
+      "emptyTimeline": "Hodisalar yo'q",
+      "paymentsTitle": "To'lovlar",
+      "emptyPayments": "To'lov urinishlari yo'q",
+      "telegramNote": "Buyurtma holatini Telegram guruhdagi tugmalar orqali boshqaring."
+    },
+    "funnels": {
+      "title": "Voronkalar",
+      "subtitle": "Do'koningizning barcha landing sahifalari",
+      "empty": "Hozircha voronkalar yo'q",
+      "columns": {
+        "title": "Voronka / Mahsulot",
+        "slug": "Manzil",
+        "status": "Holat",
+        "price": "Narx",
+        "visits": "Tashrif (30 kun)",
+        "orders": "Buyurtma (30 kun)",
+        "link": "Havola"
+      },
+      "openLanding": "Ochish"
+    },
+    "settings": {
+      "title": "Sozlamalar",
+      "subtitle": "Do'kon ma'lumotlari va ulanish holati (faqat ko'rish)",
+      "shopName": "Do'kon nomi",
+      "shopSlug": "Do'kon slug",
+      "accountEmail": "Kabinet email",
+      "telegramTitle": "Telegram guruh",
+      "telegramConnected": "Ulangan (oxirgi 4 raqam: {last4})",
+      "telegramDisconnected": "Ulanmagan",
+      "metaTitle": "Meta Pixel va CAPI",
+      "pixelLabel": "Pixel ID",
+      "pixelMissing": "O'rnatilmagan",
+      "capiConnected": "Ulangan",
+      "capiDisconnected": "Ulanmagan",
+      "currencyLabel": "Meta valyutasi",
+      "atmosTitle": "Atmos onlayn to'lov",
+      "atmosConnected": "Ulangan",
+      "atmosDisconnected": "Ulanmagan",
+      "changePasswordLink": "Parolni almashtirish",
+      "readOnlyNote": "Sozlamalarni o'zgartirish uchun Sellera asoschisi bilan bog'laning."
+    },
+    "stages": {
+      "lead_captured": "Lid tushdi",
+      "checkout_opened": "Checkout ochdi",
+      "payment_started": "To'lov boshlandi",
+      "placed": "Tasdiqlangan",
+      "abandoned": "Tashlab ketilgan",
+      "cancelled": "Bekor qilingan"
+    },
+    "paymentStatuses": {
+      "unpaid": "To'lanmagan",
+      "pending": "Kutilmoqda",
+      "partially_paid": "Qisman to'langan",
+      "paid": "To'langan",
+      "failed": "Xato",
+      "refunded": "Qaytarilgan"
+    },
+    "fulfillmentStatuses": {
+      "new": "Yangi",
+      "confirmed": "Tasdiqlangan",
+      "shipped": "Yuborilgan",
+      "delivered": "Yetkazilgan",
+      "returned": "Qaytarilgan",
+      "cancelled": "Bekor qilingan"
+    },
+    "funnelStatuses": {
+      "draft": "Qoralama",
+      "active": "Faol",
+      "paused": "To'xtatilgan",
+      "archived": "Arxivlangan"
+    },
+    "paymentMethods": {
+      "cod": "Yetkazganda to'lash",
+      "atmos_full": "Atmos (to'liq)",
+      "atmos_prepay": "Atmos (avans)"
+    },
+    "events": {
+      "lead_captured": "Lid qoldirildi",
+      "checkout_opened": "Checkout ochildi",
+      "payment_started": "To'lov boshlandi",
+      "placed": "Buyurtma rasmiylashtirildi",
+      "abandoned": "Tashlab ketildi",
+      "cancelled": "Bekor qilindi",
+      "telegram_action": "Telegram operator amali",
+      "payment_paid": "To'lov tasdiqlandi",
+      "payment_failed": "To'lov amalga oshmadi",
+      "stage": "Bosqich o'zgardi"
+    },
+    "errors": {
+      "forbidden": "Ruxsat yo'q"
+    }
+  }
+}
