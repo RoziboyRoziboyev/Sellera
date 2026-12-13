@@ -1,8 +1,13 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fromSoum } from "@/lib/money";
 import { parsePaymentSettings } from "@/lib/orders/pricing";
+import {
+  buildMetaConnectInputFromForm,
+  runMetaConnect,
+} from "@/lib/funnel/meta-connect";
+import { generateTelegramConnectCode } from "@/lib/telegram/connect-code";
+import { sanitizeAdminError } from "@/lib/admin/sanitize";
 import {
   funnelContentSchema,
   parseFunnelContent,
@@ -22,6 +27,7 @@ import {
   type ExistingFunnelRef,
 } from "@/lib/funnel/seed-helpers";
 import {
+  createSupabaseMetaConnectStore,
   createSupabaseOffersStore,
   createSupabaseProductStore,
 } from "@/lib/funnel/supabase-integration-store";
@@ -34,11 +40,13 @@ import {
   checkFunnelActivationReadiness,
   FUNNEL_STATUSES,
   funnelSettingsInputSchema,
+  metaConnectFormSchema,
   sellerCreateSchema,
   sellerUpdateSchema,
   validateSlug,
   type FunnelSettingsInput,
   type FunnelStatus,
+  type MetaConnectFormInput,
 } from "@/lib/admin/validation";
 
 export type MutationFailureCode =
@@ -134,7 +142,7 @@ export async function createSeller(
     };
   }
 
-  const connectCode = randomBytes(9).toString("base64url");
+  const connectCode = generateTelegramConnectCode();
   const { data: inserted, error: insertErr } = await db
     .from("workspaces")
     .insert({
@@ -1067,5 +1075,348 @@ export async function changeFunnelStatus(
     status: nextStatus,
     updatedAt: savedUpdatedAt,
     warnings,
+  };
+}
+
+export async function regenerateTelegramCode(
+  db: SupabaseClient,
+  actorEmail: string,
+  workspaceId: string,
+): Promise<
+  | { ok: true; slug: string; connectCode: string; updatedAt: string }
+  | MutationFailure
+> {
+  const { data: ws, error: wsErr } = await db
+    .from("workspaces")
+    .select("id, slug, telegram_connect_code")
+    .eq("id", workspaceId)
+    .maybeSingle();
+
+  if (wsErr) {
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: `Do'konni o'qishda xato: ${wsErr.message}`,
+    };
+  }
+  if (!ws) {
+    return { ok: false, code: "NOT_FOUND", error: "Do'kon topilmadi" };
+  }
+
+  const nextCode = generateTelegramConnectCode();
+  const nowIso = new Date().toISOString();
+  const { data: updated, error: updErr } = await db
+    .from("workspaces")
+    .update({
+      telegram_connect_code: nextCode,
+      updated_at: nowIso,
+    })
+    .eq("id", workspaceId)
+    .select("slug, updated_at")
+    .single();
+
+  if (updErr || !updated) {
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: `Telegram kodini yangilashda xato: ${updErr?.message ?? "noma'lum"}`,
+    };
+  }
+
+  await writeAdminAuditLog(db, {
+    actorEmail,
+    action: "telegram.code_regenerated",
+    entityType: "workspace",
+    entityId: workspaceId,
+    workspaceId,
+    before: { hadCode: Boolean(ws.telegram_connect_code) },
+    after: { codeRegenerated: true },
+  });
+
+  return {
+    ok: true,
+    slug: String(updated.slug),
+    connectCode: nextCode,
+    updatedAt: String(updated.updated_at),
+  };
+}
+
+export async function disconnectTelegramGroup(
+  db: SupabaseClient,
+  actorEmail: string,
+  workspaceId: string,
+): Promise<
+  | { ok: true; slug: string; connectCode: string; updatedAt: string }
+  | MutationFailure
+> {
+  const { data: ws, error: wsErr } = await db
+    .from("workspaces")
+    .select("id, slug, telegram_chat_id")
+    .eq("id", workspaceId)
+    .maybeSingle();
+
+  if (wsErr) {
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: `Do'konni o'qishda xato: ${wsErr.message}`,
+    };
+  }
+  if (!ws) {
+    return { ok: false, code: "NOT_FOUND", error: "Do'kon topilmadi" };
+  }
+
+  const nextCode = generateTelegramConnectCode();
+  const nowIso = new Date().toISOString();
+  const { data: updated, error: updErr } = await db
+    .from("workspaces")
+    .update({
+      telegram_chat_id: null,
+      telegram_connect_code: nextCode,
+      updated_at: nowIso,
+    })
+    .eq("id", workspaceId)
+    .select("slug, updated_at")
+    .single();
+
+  if (updErr || !updated) {
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: `Telegram guruhini uzishda xato: ${updErr?.message ?? "noma'lum"}`,
+    };
+  }
+
+  await writeAdminAuditLog(db, {
+    actorEmail,
+    action: "telegram.disconnected",
+    entityType: "workspace",
+    entityId: workspaceId,
+    workspaceId,
+    before: { connected: ws.telegram_chat_id !== null },
+    after: { connected: false, codeRegenerated: true },
+  });
+
+  return {
+    ok: true,
+    slug: String(updated.slug),
+    connectCode: nextCode,
+    updatedAt: String(updated.updated_at),
+  };
+}
+
+export async function enqueueTelegramTestMessage(
+  db: SupabaseClient,
+  actorEmail: string,
+  workspaceId: string,
+  nowMs = Date.now(),
+): Promise<{ ok: true; dedupeKey: string } | MutationFailure> {
+  const { data: ws, error: wsErr } = await db
+    .from("workspaces")
+    .select("id, telegram_chat_id")
+    .eq("id", workspaceId)
+    .maybeSingle();
+
+  if (wsErr) {
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: `Do'konni o'qishda xato: ${wsErr.message}`,
+    };
+  }
+  if (!ws) {
+    return { ok: false, code: "NOT_FOUND", error: "Do'kon topilmadi" };
+  }
+  if (ws.telegram_chat_id === null || ws.telegram_chat_id === undefined) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: "Avval Telegram guruhni ulang",
+    };
+  }
+
+  const minuteBucket = Math.floor(nowMs / 60_000);
+  const dedupeKey = `tg:test:${workspaceId}:${minuteBucket}`;
+
+  const { error: outboxErr } = await db
+    .from("outbox")
+    .upsert(
+      {
+        workspace_id: workspaceId,
+        topic: "telegram.send",
+        order_id: null,
+        payload: { kind: "test" },
+        dedupe_key: dedupeKey,
+      },
+      { onConflict: "dedupe_key", ignoreDuplicates: true },
+    );
+
+  if (outboxErr) {
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: `Test xabarini navbatga qo'yishda xato: ${outboxErr.message}`,
+    };
+  }
+
+  await writeAdminAuditLog(db, {
+    actorEmail,
+    action: "telegram.test_enqueued",
+    entityType: "workspace",
+    entityId: workspaceId,
+    workspaceId,
+    before: null,
+    after: { dedupeKey },
+  });
+
+  return { ok: true, dedupeKey };
+}
+
+function redactSecretFromError(message: string, secret: string): string {
+  const trimmed = secret.trim();
+  const masked =
+    trimmed.length > 0 ? message.split(trimmed).join("[REDACTED]") : message;
+  return sanitizeAdminError(masked) ?? "Meta sozlamalarini saqlashda xato";
+}
+
+export async function saveSellerMetaIntegration(
+  db: SupabaseClient,
+  actorEmail: string,
+  options: {
+    workspaceId: string;
+    input: MetaConnectFormInput;
+    supabaseUrl?: string;
+  },
+): Promise<
+  | {
+      ok: true;
+      slug: string;
+      funnelSlugs: string[];
+      pixelId: string | null;
+      hasSecret: boolean;
+      currency: "UZS" | "USD" | null;
+      usdRateUzs: number | null;
+    }
+  | MutationFailure
+> {
+  const parsed = metaConnectFormSchema.safeParse(options.input);
+  if (!parsed.success) {
+    const { message, fieldErrors } = formatZodErrors(parsed.error.issues);
+    return { ok: false, code: "VALIDATION", error: message, fieldErrors };
+  }
+
+  const [{ data: ws, error: wsErr }, { data: funnels, error: fErr }, { data: existingInt, error: intErr }] =
+    await Promise.all([
+      db
+        .from("workspaces")
+        .select("id, slug, meta_pixel_id")
+        .eq("id", options.workspaceId)
+        .maybeSingle(),
+      db
+        .from("funnels")
+        .select("slug")
+        .eq("workspace_id", options.workspaceId),
+      db
+        .from("integrations")
+        .select("config")
+        .eq("workspace_id", options.workspaceId)
+        .eq("provider", "meta_capi")
+        .maybeSingle(),
+    ]);
+
+  if (wsErr || fErr || intErr) {
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: `Meta ma'lumotlarini o'qishda xato: ${(wsErr ?? fErr ?? intErr)!.message}`,
+    };
+  }
+  if (!ws) {
+    return { ok: false, code: "NOT_FOUND", error: "Do'kon topilmadi" };
+  }
+
+  const slug = String(ws.slug);
+  const funnelSlugs = (funnels ?? []).map((f) => String(f.slug));
+  const oldConfig =
+    existingInt?.config && typeof existingInt.config === "object"
+      ? (existingInt.config as Record<string, unknown>)
+      : null;
+
+  const adapterInput = buildMetaConnectInputFromForm({
+    shopSlug: slug,
+    pixelId: parsed.data.pixelId,
+    currency: parsed.data.currency,
+    usdRateUzs: parsed.data.usdRateUzs,
+    capiToken: parsed.data.capiToken,
+    supabaseUrl:
+      options.supabaseUrl ?? process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "",
+  });
+
+  let connectResult;
+  try {
+    connectResult = await runMetaConnect(
+      createSupabaseMetaConnectStore(db),
+      adapterInput,
+    );
+  } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: redactSecretFromError(rawMsg, parsed.data.capiToken),
+    };
+  }
+
+  if (connectResult.dryRun) {
+    throw new Error("Kutilmagan dryRun holati");
+  }
+
+  const finalConfig =
+    connectResult.capiResult.mode === "skipped"
+      ? oldConfig
+      : connectResult.capiResult.config;
+
+  const finalCurrency =
+    finalConfig?.currency === "USD" || finalConfig?.currency === "UZS"
+      ? finalConfig.currency
+      : null;
+  const rawUsdRate =
+    finalConfig && "usd_rate_uzs" in finalConfig
+      ? finalConfig.usd_rate_uzs
+      : null;
+  const finalRate =
+    finalCurrency === "USD" && typeof rawUsdRate === "number"
+      ? rawUsdRate
+      : null;
+
+  await writeAdminAuditLog(db, {
+    actorEmail,
+    action: "meta.updated",
+    entityType: "workspace",
+    entityId: options.workspaceId,
+    workspaceId: options.workspaceId,
+    before: {
+      pixelId: ws.meta_pixel_id ? String(ws.meta_pixel_id) : null,
+      currency:
+        oldConfig?.currency === "USD" || oldConfig?.currency === "UZS"
+          ? oldConfig.currency
+          : null,
+    },
+    after: {
+      pixelId: connectResult.pixelId,
+      currency: finalCurrency,
+      usdRateUzs: finalRate,
+      token: parsed.data.capiToken ? "set" : "unchanged",
+    },
+  });
+
+  return {
+    ok: true,
+    slug,
+    funnelSlugs,
+    pixelId: connectResult.pixelId,
+    hasSecret: connectResult.hasSecret,
+    currency: finalCurrency,
+    usdRateUzs: finalRate,
   };
 }

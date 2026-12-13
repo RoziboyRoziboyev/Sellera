@@ -79,7 +79,7 @@ export type FunnelWritePlan =
   | {
       mode: "update";
       funnelId: string;
-      payload: FunnelSharedFields;
+      payload: FunnelSharedFields & { updated_at: string };
     };
 
 /**
@@ -97,6 +97,7 @@ export function buildFunnelWritePlan(input: {
   deliveryFeeTiyin: string;
   paymentSettings: Record<string, unknown>;
   defaultContent: Record<string, unknown>;
+  nowIso?: string;
 }): FunnelWritePlan {
   assertFunnelOwnership(input.existingFunnel, input.workspaceId, input.slug);
 
@@ -115,7 +116,10 @@ export function buildFunnelWritePlan(input: {
     return {
       mode: "update",
       funnelId: input.existingFunnel.id,
-      payload: shared,
+      payload: {
+        ...shared,
+        updated_at: input.nowIso ?? new Date().toISOString(),
+      },
     };
   }
 

@@ -358,7 +358,7 @@ ADMIN_EMAILS=
 - **Bosqichlar:**
   - **M11-A (faqat ko'rish / read-only):** `/admin` (umumiy ko'rinish), `/admin/orders` (ro'yxat va filtrlar), `/admin/orders/[number]` (buyurtma tafsiloti), `/admin/sellers` (sotuvchilar va voronkalar), `/admin/health` (outbox, CAPI, webhook, `/api/health`).
   - **M11-B:** sotuvchi (`workspaces`) va voronkalarni (`products`, `funnels`, `funnel_offers`, `funnels.content`, holat) panel orqali yaratish va tahrirlash (`onboard:seller` va `funnel:content` o'rnini bosadi), `POST /api/admin/upload` orqali rasm yuklash, `/admin/funnels/[slug]/preview` (Pixel va `/api/v1/visits` siz) va `admin_audit_log` (`0009_m11_admin_audit.sql`).
-  - **M11-C:** Telegram va Meta integratsiyalarini panel ichidan ulash.
+  - **M11-C:** Telegram va Meta integratsiyalarini `/admin/sellers/[slug]` ichidan ulash (Telegram kod yangilash, guruhni almashtirish, outbox test xabar; Meta Pixel/CAPI/USD kursi; Atmos faqat ko'rish).
 
 ---
 
@@ -513,6 +513,14 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Faollashtirish (`draft/paused/archived → active`) sarlavha, kamida 1 rasm, kamida 1 paket (1 ta default) va narx > 0 bo'lmasa rad etiladi; Telegram ulanmagan bo'lsa ogohlantirish bilan ruxsat etiladi.
 - [ ] `/admin/funnels/[slug]/preview` `noindex`, Pixel va `/api/v1/visits` siz hamda o'chirilgan forma bilan ochiladi; `/shop/[slug]` client bundle hajmi oshmagan.
 - [ ] `0009_m11_admin_audit.sql` (`admin_audit_log` faqat `service_role`, RLS yoqilgan) va `smoke_m11.sql` CI da o'tadi.
+
+### M11-C — Asoschi paneli (Telegram va Meta integratsiyalari)
+**Qabul mezonlari:**
+- [ ] `/admin/sellers/[slug]` da Telegram bloki: holat (`chat_id` oxirgi 4 raqami), ulash kodi (`generateTelegramConnectCode()`), nusxalash, `startgroup` havolasi (`TELEGRAM_BOT_USERNAME` bo'lsa), "Kodni yangilash" (tasdiq), "Guruhni almashtirish" (tasdiq va faol voronka ogohlantirishi), "Test xabar yuborish" (`outbox` `telegram.send` `payload.kind="test"`, dedupe 1/daq).
+- [ ] Meta Pixel va CAPI bloki: Pixel ID (14–17 raqam), valyuta (`UZS`/`USD`), USD kursi, CAPI token (`type="password"`, `autoComplete="off"`, qiymati hech qachon HTML/log/audit/xatoda chiqmaydi); `runMetaConnect` / `syncMetaCapiIntegration` mantiqi qayta ishlatiladi; saqlangach sotuvchining barcha voronkalari `updateTag` bilan yangilanadi.
+- [ ] Atmos bloki faqat ko'rish (`status`, `test_mode`, `store_id` oxirgi 4 belgisi, kalitlar yo'q).
+- [ ] Faollashtirishda Pixel ulanmagan bo'lsa ogohlantirish chiqadi (to'smaydi), Telegram/Meta ogohlantirishlarida sotuvchi sahifasiga havola ko'rinadi.
+- [ ] `onboard:seller` va `funnel:content` voronkani yangilaganda `funnels.updated_at` ni yangilaydi.
 
 ---
 

@@ -4,7 +4,10 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { GenericStatusBadge } from "@/components/admin/AdminBadges";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
+import { SellerAtmosCard } from "@/components/admin/SellerAtmosCard";
 import { SellerEditForm } from "@/components/admin/SellerEditForm";
+import { SellerMetaCard } from "@/components/admin/SellerMetaCard";
+import { SellerTelegramCard } from "@/components/admin/SellerTelegramCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { tAdmin, type AdminMessageKey } from "@/lib/admin/i18n";
 import { getAdminSellerDetail } from "@/lib/admin/queries";
@@ -23,6 +26,10 @@ const AUDIT_ACTION_KEYS: Record<string, AdminMessageKey> = {
   "funnel.content_updated": "admin.auditActions.funnelContentUpdated",
   "funnel.status_changed": "admin.auditActions.funnelStatusChanged",
   "media.uploaded": "admin.auditActions.mediaUploaded",
+  "telegram.code_regenerated": "admin.auditActions.telegramCodeRegenerated",
+  "telegram.disconnected": "admin.auditActions.telegramDisconnected",
+  "telegram.test_enqueued": "admin.auditActions.telegramTestEnqueued",
+  "meta.updated": "admin.auditActions.metaUpdated",
 };
 
 function summarizeJsonDiff(
@@ -46,7 +53,16 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
     notFound();
   }
 
-  const { workspace, products, funnels, auditLog } = detail;
+  const {
+    workspace,
+    telegramBotUsername,
+    activeFunnelsCount,
+    meta,
+    atmos,
+    products,
+    funnels,
+    auditLog,
+  } = detail;
 
   return (
     <AdminShell activeNav="sellers" adminEmail={admin.email}>
@@ -122,6 +138,113 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
             </div>
           </CardContent>
         </Card>
+
+        <SellerTelegramCard
+          workspaceId={workspace.id}
+          sellerSlug={workspace.slug}
+          telegramChatId={workspace.telegramChatId}
+          initialConnectCode={workspace.telegramConnectCode}
+          botUsername={telegramBotUsername}
+          activeFunnelsCount={activeFunnelsCount}
+          labels={{
+            title: tAdmin("admin.sellers.detail.telegram.title"),
+            connectedBadge: tAdmin("admin.sellers.detail.telegram.connectedBadge"),
+            notConnectedBadge: tAdmin(
+              "admin.sellers.detail.telegram.notConnectedBadge",
+            ),
+            stepsTitle: tAdmin("admin.sellers.detail.telegram.stepsTitle"),
+            step1: tAdmin("admin.sellers.detail.telegram.step1"),
+            step2: tAdmin("admin.sellers.detail.telegram.step2"),
+            copyCommand: tAdmin("admin.sellers.detail.telegram.copyCommand"),
+            copied: tAdmin("admin.sellers.detail.telegram.copied"),
+            startgroupButton: tAdmin(
+              "admin.sellers.detail.telegram.startgroupButton",
+            ),
+            regenerateButton: tAdmin(
+              "admin.sellers.detail.telegram.regenerateButton",
+            ),
+            regenerateConfirm: tAdmin(
+              "admin.sellers.detail.telegram.regenerateConfirm",
+            ),
+            regeneratedMessage: tAdmin(
+              "admin.sellers.detail.telegram.regeneratedMessage",
+            ),
+            disconnectButton: tAdmin(
+              "admin.sellers.detail.telegram.disconnectButton",
+            ),
+            disconnectWarning: tAdmin(
+              "admin.sellers.detail.telegram.disconnectWarning",
+            ),
+            disconnectActiveWarning: tAdmin(
+              "admin.sellers.detail.telegram.disconnectActiveWarning",
+            ),
+            disconnectConfirm: tAdmin(
+              "admin.sellers.detail.telegram.disconnectConfirm",
+            ),
+            disconnectedMessage: tAdmin(
+              "admin.sellers.detail.telegram.disconnectedMessage",
+            ),
+            testButton: tAdmin("admin.sellers.detail.telegram.testButton"),
+            testingButton: tAdmin("admin.sellers.detail.telegram.testingButton"),
+            testQueuedMessage: tAdmin(
+              "admin.sellers.detail.telegram.testQueuedMessage",
+            ),
+            refreshButton: tAdmin("admin.sellers.detail.telegram.refreshButton"),
+            confirmYes: tAdmin("admin.sellers.detail.telegram.confirmYes"),
+            confirmCancel: tAdmin("admin.sellers.detail.telegram.confirmCancel"),
+          }}
+        />
+
+        <SellerMetaCard
+          workspaceId={workspace.id}
+          sellerSlug={workspace.slug}
+          initialPixelId={meta.pixelId}
+          initialCurrency={meta.currency}
+          initialUsdRateUzs={meta.usdRateUzs}
+          initialHasToken={meta.hasCapiToken}
+          labels={{
+            title: tAdmin("admin.sellers.detail.meta.title"),
+            pixelLabel: tAdmin("admin.sellers.detail.meta.pixelLabel"),
+            pixelPlaceholder: tAdmin("admin.sellers.detail.meta.pixelPlaceholder"),
+            pixelHint: tAdmin("admin.sellers.detail.meta.pixelHint"),
+            currencyLabel: tAdmin("admin.sellers.detail.meta.currencyLabel"),
+            currencyUnchanged: tAdmin(
+              "admin.sellers.detail.meta.currencyUnchanged",
+            ),
+            usdRateLabel: tAdmin("admin.sellers.detail.meta.usdRateLabel"),
+            usdRatePlaceholder: tAdmin(
+              "admin.sellers.detail.meta.usdRatePlaceholder",
+            ),
+            tokenLabel: tAdmin("admin.sellers.detail.meta.tokenLabel"),
+            tokenStatusLabel: tAdmin("admin.sellers.detail.meta.tokenStatusLabel"),
+            tokenSaved: tAdmin("admin.sellers.detail.meta.tokenSaved"),
+            tokenMissing: tAdmin("admin.sellers.detail.meta.tokenMissing"),
+            tokenPlaceholder: tAdmin("admin.sellers.detail.meta.tokenPlaceholder"),
+            saveButton: tAdmin("admin.sellers.detail.meta.saveButton"),
+            savingButton: tAdmin("admin.sellers.detail.meta.savingButton"),
+            savedMessage: tAdmin("admin.sellers.detail.meta.savedMessage"),
+          }}
+        />
+
+        <SellerAtmosCard
+          status={atmos.status}
+          testMode={atmos.testMode}
+          storeIdLast4={atmos.storeIdLast4}
+          labels={{
+            title: tAdmin("admin.sellers.detail.atmos.title"),
+            readOnlyTag: tAdmin("admin.sellers.detail.atmos.readOnlyTag"),
+            statusLabel: tAdmin("admin.sellers.detail.atmos.statusLabel"),
+            statusConnected: tAdmin("admin.sellers.detail.atmos.statusConnected"),
+            statusNotConnected: tAdmin(
+              "admin.sellers.detail.atmos.statusNotConnected",
+            ),
+            statusMock: tAdmin("admin.sellers.detail.atmos.statusMock"),
+            statusDisabled: tAdmin("admin.sellers.detail.atmos.statusDisabled"),
+            statusError: tAdmin("admin.sellers.detail.atmos.statusError"),
+            storeIdLabel: tAdmin("admin.sellers.detail.atmos.storeIdLabel"),
+            note: tAdmin("admin.sellers.detail.atmos.note"),
+          }}
+        />
 
         <Card className="bg-white">
           <CardHeader>

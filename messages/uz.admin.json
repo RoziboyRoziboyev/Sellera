@@ -198,7 +198,62 @@
         "colDetails": "Eski → Yangi",
         "priceLabel": "Narx",
         "oldPriceLabel": "Eski narx",
-        "deliveryLabel": "Yetkazish"
+        "deliveryLabel": "Yetkazish",
+        "telegram": {
+          "title": "Telegram guruh",
+          "connectedBadge": "Ulangan (…{last4})",
+          "notConnectedBadge": "Ulanmagan",
+          "stepsTitle": "Ulash tartibi:",
+          "step1": "1. Botni sotuv bo'limi Telegram guruhiga qo'shing (admin qiling).",
+          "step2": "2. Guruhga quyidagi buyruqni yuboring:",
+          "copyCommand": "Nusxalash",
+          "copied": "Nusxalandi",
+          "startgroupButton": "Guruhga botni qo'shish (Telegram)",
+          "regenerateButton": "Kodni yangilash",
+          "regenerateConfirm": "Eski kod bekor bo'ladi. Yangi ulash kodini yaratasizmi?",
+          "regeneratedMessage": "Yangi ulash kodi yaratildi",
+          "disconnectButton": "Guruhni almashtirish",
+          "disconnectWarning": "Qayta ulanguncha yangi lidlar Telegram'ga bormaydi.",
+          "disconnectActiveWarning": "Diqqat: hozir {count} ta faol voronka ishlab turibdi! Guruh uzilsa lid xabarlari bormaydi.",
+          "disconnectConfirm": "Ha, guruhni uzish va yangi kod olish",
+          "disconnectedMessage": "Guruh uzildi va yangi ulash kodi yaratildi",
+          "testButton": "Test xabar yuborish",
+          "testingButton": "Yuborilmoqda…",
+          "testQueuedMessage": "Navbatga qo'yildi, 1 daqiqa ichida keladi",
+          "refreshButton": "Holatni yangilash",
+          "confirmYes": "Tasdiqlash",
+          "confirmCancel": "Bekor qilish"
+        },
+        "meta": {
+          "title": "Meta Pixel va CAPI",
+          "pixelLabel": "Pixel ID",
+          "pixelPlaceholder": "123456789012345",
+          "pixelHint": "14–17 xonali raqam (bo'sh qoldirilsa o'zgarmaydi)",
+          "currencyLabel": "Valyuta",
+          "currencyUnchanged": "O'zgarmasin",
+          "usdRateLabel": "1 USD kursi (so'm)",
+          "usdRatePlaceholder": "12850",
+          "tokenLabel": "CAPI token",
+          "tokenStatusLabel": "Token holati",
+          "tokenSaved": "Saqlangan",
+          "tokenMissing": "Yo'q",
+          "tokenPlaceholder": "Yangi token kiriting (bo'sh qoldirilsa o'zgarmaydi)",
+          "saveButton": "Meta sozlamalarini saqlash",
+          "savingButton": "Saqlanmoqda…",
+          "savedMessage": "Meta sozlamalari saqlandi va voronka keshi yangilandi"
+        },
+        "atmos": {
+          "title": "Onlayn to'lov (Atmos)",
+          "readOnlyTag": "Faqat ko'rish",
+          "statusLabel": "Holat",
+          "statusConnected": "Ulangan",
+          "statusNotConnected": "Ulanmagan",
+          "statusMock": "Mock (test rejim)",
+          "statusDisabled": "O'chirilgan",
+          "statusError": "Xato",
+          "storeIdLabel": "Store ID",
+          "note": "Atmos shartnomadan keyin ulanadi."
+        }
       }
     },
     "funnels": {
@@ -265,7 +320,8 @@
         "archiveButton": "Arxivlash",
         "draftButton": "Qoralamaga qaytarish",
         "saving": "Yangilanmoqda…",
-        "changedMessage": "Voronka holati yangilandi"
+        "changedMessage": "Voronka holati yangilandi",
+        "connectOnSellerLink": "Sotuvchi sahifasida ulash"
       },
       "content": {
         "title": "Voronka mazmuni",
@@ -331,7 +387,11 @@
       "funnelSettingsUpdated": "Voronka sozlamalari",
       "funnelContentUpdated": "Voronka mazmuni",
       "funnelStatusChanged": "Voronka holati",
-      "mediaUploaded": "Rasm yuklandi"
+      "mediaUploaded": "Rasm yuklandi",
+      "telegramCodeRegenerated": "Telegram kodi yangilandi",
+      "telegramDisconnected": "Telegram guruh uzildi",
+      "telegramTestEnqueued": "Telegram test xabar",
+      "metaUpdated": "Meta sozlamalari"
     },
     "health": {
       "title": "Tizim holati",

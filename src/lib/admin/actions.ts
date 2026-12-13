@@ -8,6 +8,10 @@ import {
   changeFunnelStatus,
   createFunnelWithProduct,
   createSeller,
+  disconnectTelegramGroup,
+  enqueueTelegramTestMessage,
+  regenerateTelegramCode,
+  saveSellerMetaIntegration,
   updateFunnelContent,
   updateFunnelSettings,
   updateSellerName,
@@ -17,6 +21,7 @@ import {
   tashkentLocalInputToUtcIso,
   type FunnelSettingsInput,
   type FunnelStatus,
+  type MetaConnectFormInput,
 } from "@/lib/admin/validation";
 
 export type ActionResult<T extends Record<string, unknown>> =
@@ -242,4 +247,97 @@ export async function changeFunnelStatusAction(input: {
   }
   revalidatePath("/admin/sellers");
   return result;
+}
+
+export async function regenerateTelegramCodeAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+}): Promise<
+  ActionResult<{ slug: string; connectCode: string; updatedAt: string }>
+> {
+  const admin = await requireAdmin();
+  const result = await regenerateTelegramCode(
+    adminDb(),
+    admin.email,
+    input.workspaceId,
+  );
+  if (!result.ok) return result;
+
+  revalidatePath(`/admin/sellers/${input.sellerSlug}`);
+  revalidatePath("/admin/sellers");
+  return result;
+}
+
+export async function disconnectTelegramGroupAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+}): Promise<
+  ActionResult<{ slug: string; connectCode: string; updatedAt: string }>
+> {
+  const admin = await requireAdmin();
+  const result = await disconnectTelegramGroup(
+    adminDb(),
+    admin.email,
+    input.workspaceId,
+  );
+  if (!result.ok) return result;
+
+  revalidatePath(`/admin/sellers/${input.sellerSlug}`);
+  revalidatePath("/admin/sellers");
+  return result;
+}
+
+export async function sendTelegramTestAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+}): Promise<ActionResult<{ dedupeKey: string }>> {
+  const admin = await requireAdmin();
+  const result = await enqueueTelegramTestMessage(
+    adminDb(),
+    admin.email,
+    input.workspaceId,
+  );
+  if (!result.ok) return result;
+
+  revalidatePath(`/admin/sellers/${input.sellerSlug}`);
+  return result;
+}
+
+export async function saveSellerMetaAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+  meta: MetaConnectFormInput;
+}): Promise<
+  ActionResult<{
+    slug: string;
+    pixelId: string | null;
+    hasSecret: boolean;
+    currency: "UZS" | "USD" | null;
+    usdRateUzs: number | null;
+  }>
+> {
+  const admin = await requireAdmin();
+  const result = await saveSellerMetaIntegration(adminDb(), admin.email, {
+    workspaceId: input.workspaceId,
+    input: input.meta,
+  });
+  if (!result.ok) {
+    // 4-tuzatish: xato holatida ham token yoki uzunligi hech qachon qaytarilmaydi
+    return result;
+  }
+
+  for (const fSlug of result.funnelSlugs) {
+    updateTag(funnelCacheTag(fSlug));
+  }
+  revalidatePath(`/admin/sellers/${input.sellerSlug}`);
+  revalidatePath("/admin/sellers");
+
+  return {
+    ok: true,
+    slug: result.slug,
+    pixelId: result.pixelId,
+    hasSecret: result.hasSecret,
+    currency: result.currency,
+    usdRateUzs: result.usdRateUzs,
+  };
 }

@@ -76,6 +76,7 @@ export interface TelegramOrderBundle {
 }
 
 export interface TelegramHandlerStore {
+  getWorkspaceChatId?(workspaceId: string): Promise<number | null>;
   getOrderBundle(
     workspaceId: string,
     orderId: string,
@@ -196,6 +197,33 @@ export async function handleTelegramOutbox(
   row: OutboxRow,
   deps: TelegramHandlerDeps,
 ): Promise<OutboxHandlerResult> {
+  if (row.topic === "telegram.send" && row.payload?.kind === "test") {
+    if (!deps.store.getWorkspaceChatId) {
+      return {
+        outcome: "retry",
+        error: "getWorkspaceChatId store metodi mavjud emas",
+        countAttempt: false,
+        forceDead: true,
+      };
+    }
+
+    const telegram = deps.telegram ?? createTelegramClient();
+    try {
+      const chatId = await deps.store.getWorkspaceChatId(row.workspace_id);
+      if (chatId == null) {
+        return { outcome: "done", note: "skipped" };
+      }
+      await telegram.sendMessage({
+        chatId,
+        text: "✅ Sellera Telegram guruh ulandi! Test xabar muvaffaqiyatli keldi.",
+        parseMode: "HTML",
+      });
+      return { outcome: "done" };
+    } catch (err) {
+      return mapTelegramError(err);
+    }
+  }
+
   const orderId =
     row.order_id ??
     (typeof row.payload?.order_id === "string" ? row.payload.order_id : null);

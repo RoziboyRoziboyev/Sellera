@@ -271,6 +271,7 @@ describe("M10 — content-assets va seed-pilot mahsulot qayta ishlatish", () => 
       old_price_tiyin: "35000000",
       delivery_fee_tiyin: "0",
       payment_settings: { methods: ["cod"] },
+      updated_at: expect.any(String),
     });
 
     expect(() =>

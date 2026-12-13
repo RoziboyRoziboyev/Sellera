@@ -304,4 +304,92 @@ describe("handleTelegramOutbox", () => {
       );
     });
   });
+
+  it("handles payload.kind='test' without order_id (sends test message or skips if no chatId, never dead)", async () => {
+    const telegram = makeMockTelegram();
+    const storeConnected = {
+      getWorkspaceChatId: vi.fn().mockResolvedValue(-100777888),
+      getOrderBundle: vi.fn(),
+      setTelegramMessageId: vi.fn(),
+    };
+
+    const sentRes = await handleTelegramOutbox(
+      {
+        id: 901,
+        workspace_id: "ws-1",
+        topic: "telegram.send",
+        order_id: null,
+        payload: { kind: "test" },
+        dedupe_key: "tg:test:ws-1:100",
+        status: "processing",
+        attempts: 1,
+        next_attempt_at: "2026-12-13T00:00:00.000Z",
+        locked_until: null,
+        last_error: null,
+        created_at: "2026-12-13T00:00:00.000Z",
+      },
+      { store: storeConnected, telegram },
+    );
+
+    expect(sentRes).toEqual({ outcome: "done" });
+    expect(telegram.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ chatId: -100777888 }),
+    );
+    expect(storeConnected.getOrderBundle).not.toHaveBeenCalled();
+
+    const storeDisconnected = {
+      getWorkspaceChatId: vi.fn().mockResolvedValue(null),
+      getOrderBundle: vi.fn(),
+      setTelegramMessageId: vi.fn(),
+    };
+
+    const skippedRes = await handleTelegramOutbox(
+      {
+        id: 902,
+        workspace_id: "ws-2",
+        topic: "telegram.send",
+        order_id: null,
+        payload: { kind: "test" },
+        dedupe_key: "tg:test:ws-2:100",
+        status: "processing",
+        attempts: 1,
+        next_attempt_at: "2026-12-13T00:00:00.000Z",
+        locked_until: null,
+        last_error: null,
+        created_at: "2026-12-13T00:00:00.000Z",
+      },
+      { store: storeDisconnected, telegram },
+    );
+
+    expect(skippedRes).toEqual({ outcome: "done", note: "skipped" });
+
+    // DB xato berganda retry qaytaradi (done/skipped emas)
+    const storeDbErr = {
+      getWorkspaceChatId: vi.fn().mockRejectedValue(new Error("DB connection failed")),
+      getOrderBundle: vi.fn(),
+      setTelegramMessageId: vi.fn(),
+    };
+    const dbErrRes = await handleTelegramOutbox(
+      {
+        id: 903,
+        workspace_id: "ws-3",
+        topic: "telegram.send",
+        order_id: null,
+        payload: { kind: "test" },
+        dedupe_key: "tg:test:ws-3:100",
+        status: "processing",
+        attempts: 1,
+        next_attempt_at: "2026-12-13T00:00:00.000Z",
+        locked_until: null,
+        last_error: null,
+        created_at: "2026-12-13T00:00:00.000Z",
+      },
+      { store: storeDbErr, telegram },
+    );
+    expect(dbErrRes).toEqual({
+      outcome: "retry",
+      error: "DB connection failed",
+      countAttempt: true,
+    });
+  });
 });

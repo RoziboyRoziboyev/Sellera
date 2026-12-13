@@ -72,6 +72,9 @@ async function FunnelSettingsContent({ params }: AdminFunnelSettingsPageProps) {
             draftButton: tAdmin("admin.funnels.status.draftButton"),
             saving: tAdmin("admin.funnels.status.saving"),
             changedMessage: tAdmin("admin.funnels.status.changedMessage"),
+            connectOnSellerLink: tAdmin(
+              "admin.funnels.status.connectOnSellerLink",
+            ),
             statusNames: {
               draft: tAdmin("admin.statuses.draft"),
               active: tAdmin("admin.statuses.active"),
