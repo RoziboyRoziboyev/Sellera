@@ -73,4 +73,12 @@ begin
       raise exception 'SMOKE_M12_FAIL: authenticated % jadvalini SELECT qila oladi', v_table;
     end if;
   end loop;
+
+  -- 5) Sequence'larda anon va authenticated uchun USAGE yo'q
+  if has_sequence_privilege('anon', 'public.order_number_seq', 'usage') then
+    raise exception 'SMOKE_M12_FAIL: anon public.order_number_seq dan foydalana oladi';
+  end if;
+  if has_sequence_privilege('authenticated', 'public.order_number_seq', 'usage') then
+    raise exception 'SMOKE_M12_FAIL: authenticated public.order_number_seq dan foydalana oladi';
+  end if;
 end $$;

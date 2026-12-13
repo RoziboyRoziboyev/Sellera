@@ -10,6 +10,7 @@ import {
   getSellerOrders,
   getSellerOverview,
   parseSellerOrdersSearchParams,
+  sanitizeSellerSearchQuery,
 } from "@/lib/seller/queries";
 
 describe("seller queries", () => {
@@ -65,6 +66,24 @@ describe("seller queries", () => {
 
     const other = await getSellerOrderDetail(E2E_SELLER_WORKSPACE_ID, 9999);
     expect(other).toBeNull();
+
+    vi.unstubAllEnvs();
+  });
+
+  it("sanitizes search query q='a,b)' without PostgREST filter injection", async () => {
+    expect(sanitizeSellerSearchQuery("a,b)")).toBe("ab");
+    expect(sanitizeSellerSearchQuery(",()")).toBe("");
+    expect(sanitizeSellerSearchQuery("  +998 90-123  ")).toBe("+998 90-123");
+
+    vi.stubEnv("SELLERA_E2E_FIXTURES", "1");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+
+    const res = await getSellerOrders(E2E_SELLER_WORKSPACE_ID, {
+      q: "a,b)",
+      page: 1,
+    });
+    expect(res.items).toHaveLength(0);
 
     vi.unstubAllEnvs();
   });

@@ -63,3 +63,4 @@ end $$;
 
 alter table public.workspace_members enable row level security;
 grant select, insert, update, delete on table public.workspace_members to service_role;
+revoke all on all sequences in schema public from public, anon, authenticated;

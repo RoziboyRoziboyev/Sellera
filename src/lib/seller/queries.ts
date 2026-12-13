@@ -127,6 +127,10 @@ const sellerOrdersFilterSchema = z.object({
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
+export function sanitizeSellerSearchQuery(raw: string): string {
+  return raw.replace(/[^\p{L}\p{N}\s+-]/gu, "").trim();
+}
+
 export function parseSellerOrdersSearchParams(
   raw: Record<string, string | string[] | undefined>,
 ): SellerOrdersFilter {
@@ -376,19 +380,21 @@ export async function getSellerOrders(
   let numericSearch: number | null = null;
 
   if (filter.q) {
-    const trimmed = filter.q.trim();
-    if (/^\d{1,9}$/.test(trimmed)) {
-      numericSearch = Number(trimmed);
-    }
-    const { data: custRows } = await db
-      .from("customers")
-      .select("id")
-      .eq("workspace_id", workspaceId)
-      .or(`name.ilike.%${trimmed}%,phone.ilike.%${trimmed}%`)
-      .limit(100);
-    matchingCustomerIds = (custRows ?? []).map((c) => c.id);
-    if (numericSearch === null && matchingCustomerIds.length === 0) {
-      return { items: [], total: 0, page: filter.page, pageSize, totalPages: 1 };
+    const trimmed = sanitizeSellerSearchQuery(filter.q);
+    if (trimmed.length > 0) {
+      if (/^\d{1,9}$/.test(trimmed)) {
+        numericSearch = Number(trimmed);
+      }
+      const { data: custRows } = await db
+        .from("customers")
+        .select("id")
+        .eq("workspace_id", workspaceId)
+        .or(`name.ilike.%${trimmed}%,phone.ilike.%${trimmed}%`)
+        .limit(100);
+      matchingCustomerIds = (custRows ?? []).map((c) => c.id);
+      if (numericSearch === null && matchingCustomerIds.length === 0) {
+        return { items: [], total: 0, page: filter.page, pageSize, totalPages: 1 };
+      }
     }
   }
 
