@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { changeFunnelStatusAction } from "@/lib/admin/actions";
@@ -17,6 +18,7 @@ export interface FunnelStatusLabels {
   draftButton: string;
   saving: string;
   changedMessage: string;
+  connectOnSellerLink: string;
   statusNames: Record<FunnelStatus, string>;
 }
 
@@ -148,12 +150,20 @@ export function FunnelStatusPanel({
       ) : null}
 
       {warnings.length > 0 ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
+        <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
           <ul className="list-disc space-y-0.5 pl-4">
             {warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}
           </ul>
+          <div>
+            <Link
+              href={`/admin/sellers/${encodeURIComponent(sellerSlug)}`}
+              className="font-semibold text-emerald-700 underline hover:text-emerald-800"
+            >
+              {labels.connectOnSellerLink} →
+            </Link>
+          </div>
         </div>
       ) : null}
 

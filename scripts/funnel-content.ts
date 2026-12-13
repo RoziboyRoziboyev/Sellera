@@ -215,7 +215,10 @@ async function main() {
 
   const { error: updateErr } = await db
     .from("funnels")
-    .update({ content: nextContent })
+    .update({
+      content: nextContent,
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", funnel.id)
     .eq("workspace_id", funnel.workspace_id);
 

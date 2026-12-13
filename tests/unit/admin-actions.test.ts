@@ -11,6 +11,10 @@ const {
   updateFunnelSettingsMock,
   updateFunnelContentMock,
   changeFunnelStatusMock,
+  regenerateTelegramCodeMock,
+  disconnectTelegramGroupMock,
+  enqueueTelegramTestMessageMock,
+  saveSellerMetaIntegrationMock,
 } = vi.hoisted(() => ({
   requireAdminMock: vi.fn(),
   updateTagMock: vi.fn(),
@@ -22,6 +26,10 @@ const {
   updateFunnelSettingsMock: vi.fn(),
   updateFunnelContentMock: vi.fn(),
   changeFunnelStatusMock: vi.fn(),
+  regenerateTelegramCodeMock: vi.fn(),
+  disconnectTelegramGroupMock: vi.fn(),
+  enqueueTelegramTestMessageMock: vi.fn(),
+  saveSellerMetaIntegrationMock: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({
@@ -45,12 +53,20 @@ vi.mock("@/lib/admin/mutations", () => ({
   updateFunnelSettings: updateFunnelSettingsMock,
   updateFunnelContent: updateFunnelContentMock,
   changeFunnelStatus: changeFunnelStatusMock,
+  regenerateTelegramCode: regenerateTelegramCodeMock,
+  disconnectTelegramGroup: disconnectTelegramGroupMock,
+  enqueueTelegramTestMessage: enqueueTelegramTestMessageMock,
+  saveSellerMetaIntegration: saveSellerMetaIntegrationMock,
 }));
 
 import {
   changeFunnelStatusAction,
   createFunnelAction,
   createSellerAction,
+  disconnectTelegramGroupAction,
+  regenerateTelegramCodeAction,
+  saveSellerMetaAction,
+  sendTelegramTestAction,
   updateFunnelContentAction,
   updateFunnelSettingsAction,
   updateSellerNameAction,
@@ -192,5 +208,62 @@ describe("admin server actions protection & cache invalidation", () => {
       }),
     );
     expect(updateTagMock).toHaveBeenCalledWith("funnel:demo-f");
+  });
+
+  it("enforces requireAdmin on M11-C actions and never returns token in saveSellerMetaAction", async () => {
+    requireAdminMock.mockRejectedValue(new Error("UNAUTHORIZED"));
+    await expect(
+      regenerateTelegramCodeAction({ workspaceId: "w1", sellerSlug: "s1" }),
+    ).rejects.toThrow("UNAUTHORIZED");
+    await expect(
+      disconnectTelegramGroupAction({ workspaceId: "w1", sellerSlug: "s1" }),
+    ).rejects.toThrow("UNAUTHORIZED");
+    await expect(
+      sendTelegramTestAction({ workspaceId: "w1", sellerSlug: "s1" }),
+    ).rejects.toThrow("UNAUTHORIZED");
+    await expect(
+      saveSellerMetaAction({
+        workspaceId: "w1",
+        sellerSlug: "s1",
+        meta: { pixelId: "123456789012345", capiToken: "SECRET_TOK" },
+      }),
+    ).rejects.toThrow("UNAUTHORIZED");
+
+    requireAdminMock.mockResolvedValue({
+      id: "u1",
+      email: "owner@sellera.uz",
+    });
+    saveSellerMetaIntegrationMock.mockResolvedValue({
+      ok: true,
+      slug: "s1",
+      funnelSlugs: ["f-a", "f-b"],
+      pixelId: "123456789012345",
+      hasSecret: true,
+      currency: "USD",
+      usdRateUzs: 12850,
+    });
+
+    const okRes = await saveSellerMetaAction({
+      workspaceId: "w1",
+      sellerSlug: "s1",
+      meta: { pixelId: "123456789012345", capiToken: "SECRET_TOK" },
+    });
+    expect(okRes.ok).toBe(true);
+    expect(JSON.stringify(okRes)).not.toContain("SECRET_TOK");
+    expect(updateTagMock).toHaveBeenCalledWith("funnel:f-a");
+    expect(updateTagMock).toHaveBeenCalledWith("funnel:f-b");
+
+    saveSellerMetaIntegrationMock.mockResolvedValue({
+      ok: false,
+      code: "VALIDATION",
+      error: "Pixel xato",
+    });
+    const errRes = await saveSellerMetaAction({
+      workspaceId: "w1",
+      sellerSlug: "s1",
+      meta: { pixelId: "123", capiToken: "SECRET_TOK" },
+    });
+    expect(errRes.ok).toBe(false);
+    expect(JSON.stringify(errRes)).not.toContain("SECRET_TOK");
   });
 });

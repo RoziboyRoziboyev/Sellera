@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { fromSoum } from "@/lib/money";
 import { parsePaymentSettings } from "@/lib/orders/pricing";
+import { validateMetaPixelId } from "@/lib/funnel/meta-connect";
 import type { FunnelContent, PaymentSettings } from "@/lib/funnel/schema";
 
 export const FUNNEL_STATUSES = ["draft", "active", "paused", "archived"] as const;
@@ -333,6 +334,7 @@ export function checkFunnelActivationReadiness(input: {
   paymentSettings: PaymentSettings;
   atmosConnected: boolean;
   telegramConnected: boolean;
+  pixelConnected?: boolean;
 }): FunnelActivationReadiness {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -366,9 +368,87 @@ export function checkFunnelActivationReadiness(input: {
     warnings.push("Telegram guruh ulanmagan — lidlar Telegram'ga bormaydi");
   }
 
+  if (input.pixelConnected === false) {
+    warnings.push(
+      "Meta Pixel ulanmagan, reklama optimizatsiyasi ishlamaydi",
+    );
+  }
+
   return {
     ok: errors.length === 0,
     errors,
     warnings,
   };
 }
+
+export const metaConnectFormSchema = z
+  .object({
+    pixelId: z.string().trim().optional().default(""),
+    currency: z.enum(["UZS", "USD"]).optional(),
+    usdRateUzs: z
+      .union([z.number(), z.string(), z.null(), z.undefined()])
+      .optional()
+      .transform((val) => {
+        if (val === null || val === undefined) return null;
+        const s = String(val).trim();
+        if (!s) return null;
+        const n = Number(s);
+        return Number.isFinite(n) ? n : NaN;
+      }),
+    capiToken: z.string().trim().optional().default(""),
+  })
+  .superRefine((val, ctx) => {
+    if (val.pixelId) {
+      try {
+        validateMetaPixelId(val.pixelId);
+      } catch (err) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["pixelId"],
+          message:
+            err instanceof Error
+              ? err.message
+              : "META_PIXEL_ID noto'g'ri formatda: faqat 14–17 xonali raqam bo'lishi kerak",
+        });
+      }
+    }
+
+    if (val.currency === "USD") {
+      if (
+        val.usdRateUzs === null ||
+        !Number.isFinite(val.usdRateUzs) ||
+        val.usdRateUzs <= 0
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["usdRateUzs"],
+          message: "USD tanlanganda musbat kurs kiritish majburiy",
+        });
+      }
+    } else if (
+      val.usdRateUzs !== null &&
+      (!Number.isFinite(val.usdRateUzs) || val.usdRateUzs <= 0)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["usdRateUzs"],
+        message: "USD kursi musbat son bo'lishi kerak",
+      });
+    }
+
+    if (
+      !val.pixelId &&
+      !val.capiToken &&
+      !val.currency &&
+      val.usdRateUzs === null
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["pixelId"],
+        message:
+          "Kamida bitta sozlama kiriting: Pixel ID, valyuta yoki CAPI token",
+      });
+    }
+  });
+
+export type MetaConnectFormInput = z.input<typeof metaConnectFormSchema>;

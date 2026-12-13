@@ -956,6 +956,20 @@ export interface AdminSellerDetailData {
     metaPixelId: string | null;
     createdAt: string;
   };
+  telegramBotUsername: string | null;
+  activeFunnelsCount: number;
+  meta: {
+    pixelId: string | null;
+    currency: "UZS" | "USD" | null;
+    usdRateUzs: number | null;
+    hasCapiToken: boolean;
+    status: string | null;
+  };
+  atmos: {
+    status: string;
+    testMode: boolean;
+    storeIdLast4: string | null;
+  };
   products: {
     id: string;
     name: string;
@@ -986,6 +1000,77 @@ export async function getAdminSellerDetail(
   slug: string,
   dbOverride?: SupabaseClient,
 ): Promise<AdminSellerDetailData | null> {
+  const hasDbEnv =
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) &&
+    Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+
+  if (!dbOverride && !hasDbEnv) {
+    if (isE2EFixturesEnabled()) {
+      const fixture = getE2EFixtureFunnel(slug);
+      if (fixture) {
+        return {
+          workspace: {
+            id: fixture.workspace.id,
+            name: fixture.workspace.name,
+            slug: fixture.workspace.slug,
+            updatedAt: "2026-12-13T00:00:00.000Z",
+            telegramChatId: null,
+            telegramConnectCode: "E2E_TG_CODE",
+            metaPixelId: fixture.workspace.metaPixelId,
+            createdAt: "2026-12-13T00:00:00.000Z",
+          },
+          telegramBotUsername: process.env.TELEGRAM_BOT_USERNAME?.trim() || null,
+          activeFunnelsCount: 1,
+          meta: {
+            pixelId: fixture.workspace.metaPixelId,
+            currency: "UZS",
+            usdRateUzs: null,
+            hasCapiToken: true,
+            status: "connected",
+          },
+          atmos: {
+            status: "not_connected",
+            testMode: false,
+            storeIdLast4: null,
+          },
+          products: [
+            {
+              id: fixture.product.id,
+              name: fixture.product.name,
+              mxikCode: null,
+              createdAt: "2026-12-13T00:00:00.000Z",
+            },
+          ],
+          funnels: [
+            {
+              id: fixture.id,
+              slug: fixture.slug,
+              status: "active",
+              productId: fixture.product.id,
+              priceFormatted: formatMoney(parseDbTiyin(fixture.priceTiyin)),
+              oldPriceFormatted: fixture.oldPriceTiyin
+                ? formatMoney(parseDbTiyin(fixture.oldPriceTiyin))
+                : null,
+              deliveryFeeFormatted: formatMoney(
+                parseDbTiyin(fixture.deliveryFeeTiyin),
+              ),
+              leads7d: 0,
+              offers: fixture.offers.map((o) => ({
+                id: o.id,
+                title: o.title,
+                quantity: o.quantity,
+                priceFormatted: formatMoney(parseDbTiyin(o.priceTiyin)),
+                isDefault: o.isDefault,
+              })),
+            },
+          ],
+          auditLog: [],
+        };
+      }
+    }
+    return null;
+  }
+
   const db = dbOverride ?? adminDb();
 
   const { data: ws, error: wsErr } = await db
@@ -997,12 +1082,20 @@ export async function getAdminSellerDetail(
     .maybeSingle();
 
   if (wsErr) throw new Error(wsErr.message);
-  if (!ws) return null;
+  if (!ws) {
+    if (!dbOverride && isE2EFixturesEnabled()) {
+      const fixture = getE2EFixtureFunnel(slug);
+      if (fixture) {
+        return getAdminSellerDetail(slug);
+      }
+    }
+    return null;
+  }
 
   const workspaceId = String(ws.id);
   const sevenDaysAgoIso = getTashkentPeriodStartIso("7d");
 
-  const [productsRes, funnelsRes, offersRes, auditRes] = await Promise.all([
+  const [productsRes, funnelsRes, offersRes, auditRes, intRes] = await Promise.all([
     db
       .from("products")
       .select("id, name, mxik_code, created_at")
@@ -1028,12 +1121,64 @@ export async function getAdminSellerDetail(
       .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false })
       .limit(20),
+    db
+      .from("integrations")
+      .select("provider, status, config, secret_id")
+      .eq("workspace_id", workspaceId)
+      .in("provider", ["meta_capi", "atmos"]),
   ]);
 
   if (productsRes.error) throw new Error(productsRes.error.message);
   if (funnelsRes.error) throw new Error(funnelsRes.error.message);
   if (offersRes.error) throw new Error(offersRes.error.message);
   if (auditRes.error) throw new Error(auditRes.error.message);
+  if (intRes.error) throw new Error(intRes.error.message);
+
+  let metaRow: {
+    status: string;
+    config: Record<string, unknown>;
+    hasToken: boolean;
+  } | null = null;
+  let atmosRow: {
+    status: string;
+    config: Record<string, unknown>;
+  } | null = null;
+
+  for (const row of intRes.data ?? []) {
+    const cfg =
+      row.config && typeof row.config === "object"
+        ? (row.config as Record<string, unknown>)
+        : {};
+    if (row.provider === "meta_capi") {
+      metaRow = {
+        status: String(row.status),
+        config: cfg,
+        hasToken: row.secret_id !== null && row.secret_id !== undefined,
+      };
+    } else if (row.provider === "atmos") {
+      atmosRow = {
+        status: String(row.status),
+        config: cfg,
+      };
+    }
+  }
+
+  const metaCurrency =
+    metaRow?.config.currency === "USD" || metaRow?.config.currency === "UZS"
+      ? metaRow.config.currency
+      : null;
+  const rawUsdRate = metaRow?.config.usd_rate_uzs;
+  const metaUsdRate =
+    typeof rawUsdRate === "number" && Number.isFinite(rawUsdRate) && rawUsdRate > 0
+      ? rawUsdRate
+      : null;
+
+  const rawStoreId = atmosRow?.config.store_id;
+  const storeIdTrimmed =
+    typeof rawStoreId === "string" || typeof rawStoreId === "number"
+      ? String(rawStoreId).trim()
+      : "";
+  const storeIdLast4 = storeIdTrimmed ? storeIdTrimmed.slice(-4) : null;
 
   const funnelRows = funnelsRes.data ?? [];
   const leadsCounts = await Promise.all(
@@ -1083,6 +1228,21 @@ export async function getAdminSellerDetail(
         : null,
       metaPixelId: ws.meta_pixel_id ? String(ws.meta_pixel_id) : null,
       createdAt: String(ws.created_at),
+    },
+    telegramBotUsername: process.env.TELEGRAM_BOT_USERNAME?.trim() || null,
+    activeFunnelsCount: funnelRows.filter((f) => String(f.status) === "active")
+      .length,
+    meta: {
+      pixelId: ws.meta_pixel_id ? String(ws.meta_pixel_id) : null,
+      currency: metaCurrency,
+      usdRateUzs: metaUsdRate,
+      hasCapiToken: metaRow?.hasToken ?? false,
+      status: metaRow?.status ?? null,
+    },
+    atmos: {
+      status: atmosRow?.status ?? "not_connected",
+      testMode: Boolean(atmosRow?.config.test_mode),
+      storeIdLast4,
     },
     products: (productsRes.data ?? []).map((p) => ({
       id: String(p.id),
@@ -1224,7 +1384,7 @@ export async function getAdminFunnelForEdit(
   const [wsRes, prodRes, offersRes, atmosRes] = await Promise.all([
     db
       .from("workspaces")
-      .select("id, name, slug, telegram_chat_id")
+      .select("id, name, slug, telegram_chat_id, meta_pixel_id")
       .eq("id", workspaceId)
       .single(),
     productId
@@ -1309,6 +1469,7 @@ export async function getAdminFunnelForEdit(
     paymentSettings,
     atmosConnected,
     telegramConnected,
+    pixelConnected: Boolean(wsRes.data.meta_pixel_id),
   });
 
   return {

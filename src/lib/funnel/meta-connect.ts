@@ -224,3 +224,43 @@ export async function runMetaConnect(
     hasSecret,
   };
 }
+
+export interface MetaConnectFormAdapterInput {
+  shopSlug: string;
+  pixelId?: string | null;
+  currency?: "UZS" | "USD";
+  usdRateUzs?: number | null;
+  capiToken?: string | null;
+  supabaseUrl?: string;
+}
+
+/**
+ * Admin paneli forma qiymatlarini runMetaConnect kirishiga (env-shaklidagi obyekt,
+ * yes: true, dryRun: false, log: no-op) o'giruvchi adapter.
+ */
+export function buildMetaConnectInputFromForm(
+  input: MetaConnectFormAdapterInput,
+): MetaConnectInput {
+  const env: Record<string, string | undefined> = {};
+  if (input.pixelId && input.pixelId.trim()) {
+    env.META_PIXEL_ID = input.pixelId.trim();
+  }
+  if (input.currency) {
+    env.META_CURRENCY = input.currency;
+  }
+  if (input.usdRateUzs !== undefined && input.usdRateUzs !== null) {
+    env.META_USD_RATE_UZS = String(input.usdRateUzs);
+  }
+  if (input.capiToken && input.capiToken.trim()) {
+    env.META_CAPI_TOKEN = input.capiToken.trim();
+  }
+
+  return {
+    shopSlug: input.shopSlug,
+    env,
+    supabaseUrl: input.supabaseUrl ?? "",
+    dryRun: false,
+    yes: true,
+    log: () => {},
+  };
+}

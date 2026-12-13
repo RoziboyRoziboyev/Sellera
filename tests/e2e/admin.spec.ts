@@ -109,4 +109,38 @@ test.describe("Admin panel access protection & robots", () => {
     expect(visitRequests).toEqual([]);
     expect(pixelRequests).toEqual([]);
   });
+
+  test("seller detail shows Telegram, Meta, and read-only Atmos cards without leaking token in HTML", async ({
+    page,
+    context,
+  }) => {
+    await context.addCookies([
+      {
+        name: "sellera_e2e_admin",
+        value: "1",
+        domain: "127.0.0.1",
+        path: "/",
+      },
+      {
+        name: "sellera_e2e_admin",
+        value: "1",
+        domain: "localhost",
+        path: "/",
+      },
+    ]);
+
+    const response = await page.goto("/admin/sellers/test");
+    expect(response?.status()).toBe(200);
+
+    await expect(
+      page.locator('[data-slot="card-title"]', { hasText: "Telegram guruh" }),
+    ).toBeVisible();
+    await expect(page.getByText("Meta Pixel va CAPI")).toBeVisible();
+    await expect(page.getByText("Onlayn to'lov (Atmos)")).toBeVisible();
+    await expect(page.getByText("Atmos shartnomadan keyin ulanadi.")).toBeVisible();
+
+    const tokenInput = page.locator('input[name="capiToken"]');
+    await expect(tokenInput).toHaveAttribute("type", "password");
+    await expect(tokenInput).toHaveValue("");
+  });
 });

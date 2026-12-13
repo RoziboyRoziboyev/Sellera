@@ -111,6 +111,18 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
       return (data ?? []).map((row) => Number(row.id));
     },
 
+    async getWorkspaceChatId(workspaceId: string): Promise<number | null> {
+      const { data: ws, error } = await db
+        .from("workspaces")
+        .select("telegram_chat_id")
+        .eq("id", workspaceId)
+        .maybeSingle();
+      if (error || !ws || ws.telegram_chat_id == null) {
+        return null;
+      }
+      return Number(ws.telegram_chat_id);
+    },
+
     async getOrderBundle(
       workspaceId: string,
       orderId: string,

@@ -10,7 +10,6 @@
  * Takroriy ishga tushirish xavfsiz: workspace slug va voronka slug bo'yicha mavjudini yangilaydi.
  */
 import { parseArgs } from "node:util";
-import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { createClient } from "@supabase/supabase-js";
@@ -33,6 +32,7 @@ import {
   createSupabaseOffersStore,
   createSupabaseProductStore,
 } from "../src/lib/funnel/supabase-integration-store";
+import { generateTelegramConnectCode } from "../src/lib/telegram/connect-code";
 import { fromSoum } from "../src/lib/money";
 
 const { values } = parseArgs({
@@ -214,7 +214,7 @@ async function main() {
         ? {}
         : { meta_pixel_id: null }),
     ...(!existingWs || (!existingWs.telegram_chat_id && !existingWs.telegram_connect_code)
-      ? { telegram_connect_code: randomBytes(9).toString("base64url") }
+      ? { telegram_connect_code: generateTelegramConnectCode() }
       : {}),
   };
   const ws = existingWs

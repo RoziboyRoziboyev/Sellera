@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   applyFunnelOffersSync,
+  buildFunnelWritePlan,
   planFunnelOffersSync,
   type DesiredFunnelOffer,
   type ExistingFunnelOffer,
@@ -291,5 +292,30 @@ describe("onboard:seller funnel_offers safe sync", () => {
       baseDesired[1],
     );
     expect(store.deleteOffer).not.toHaveBeenCalled();
+  });
+
+  it("buildFunnelWritePlan updates funnels.updated_at on existing funnel updates", () => {
+    const plan = buildFunnelWritePlan({
+      existingFunnel: {
+        id: "funnel-1",
+        workspace_id: "ws-1",
+        product_id: "prod-1",
+      },
+      workspaceId: "ws-1",
+      productId: "prod-1",
+      slug: "demo-slug",
+      status: "active",
+      priceTiyin: "19900000",
+      oldPriceTiyin: null,
+      deliveryFeeTiyin: "0",
+      paymentSettings: { methods: ["cod"] },
+      defaultContent: {},
+      nowIso: "2026-12-13T08:00:00.000Z",
+    });
+
+    expect(plan.mode).toBe("update");
+    if (plan.mode === "update") {
+      expect(plan.payload.updated_at).toBe("2026-12-13T08:00:00.000Z");
+    }
   });
 });
