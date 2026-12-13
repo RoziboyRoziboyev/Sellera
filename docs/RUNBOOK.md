@@ -312,3 +312,24 @@ Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tik
 2. **Parolni unutsa:** shu bo'limda **"Parolni tiklash"** tugmasini bosing → yangi vaqtinchalik parolni yuboring.
 3. **Kirishni o'chirish:** **"Kirishni o'chirish"** tugmasi `workspace_members` yozuvini o'chiradi va Supabase Auth akkauntini bloklaydi (`ban_duration: 876000h`).
 4. **Cheklov:** MVP'da bitta email faqat bitta do'konga biriktirilishi mumkin; `ADMIN_EMAILS` dagi asoschi emaillarini sotuvchi sifatida qo'shib bo'lmaydi.
+
+---
+
+## 12. Narx qotirish migratsiyasi (`0011_m13_price_freeze.sql`)
+
+1. **Merge'dan OLDIN migratsiyani qo'llash:** Supabase Dashboard → **SQL Editor** orqali `supabase/migrations/0011_m13_price_freeze.sql` ni ishga tushiring.
+2. **Tekshiruv SQL:**
+   ```sql
+   select is_nullable from information_schema.columns
+   where table_schema = 'public' and table_name = 'orders' and column_name = 'lead_delivery_fee_tiyin';
+   -- kutilgan: NO
+
+   select tgname from pg_trigger where tgname = 'orders_set_lead_delivery_fee';
+   -- kutilgan: orders_set_lead_delivery_fee
+
+   select
+     has_function_privilege('anon', 'public.place_cod_order(uuid,uuid,text,text,text,text,bigint,bigint,bigint)', 'EXECUTE') as anon_cod,
+     has_function_privilege('anon', 'public.start_payment(uuid,uuid,text,bigint,bigint,bigint,bigint,bigint,text,text,text,text)', 'EXECUTE') as anon_pay,
+     has_function_privilege('anon', 'public.set_order_lead_delivery_fee()', 'EXECUTE') as anon_trg;
+   -- kutilgan: false, false, false
+   ```

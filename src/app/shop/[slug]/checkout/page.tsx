@@ -51,10 +51,10 @@ async function CheckoutServerContent({
 
   const options = computeCheckoutOptions({
     offer: {
-      priceTiyin: order.offer.priceTiyin,
-      quantity: order.offer.quantity,
+      priceTiyin: order.frozen.subtotalTiyin,
+      quantity: order.frozen.quantity,
     },
-    deliveryFeeTiyin: order.funnel.deliveryFeeTiyin,
+    deliveryFeeTiyin: order.frozen.deliveryFeeTiyin,
     paymentSettings: order.funnel.paymentSettings,
     atmosConnected,
   });
@@ -65,7 +65,7 @@ async function CheckoutServerContent({
         pixelId={order.workspace.metaPixelId}
         productId={order.product.id}
         productName={order.product.name}
-        priceTiyin={order.offer.priceTiyin.toString()}
+        priceTiyin={order.frozen.subtotalTiyin.toString()}
         metaCurrency={order.workspace.metaCurrency}
         trackViewContent={false}
       />
@@ -76,9 +76,9 @@ async function CheckoutServerContent({
         shopName={order.funnel.shopName}
         productName={order.product.name}
         offerTitle={order.offer.title}
-        quantity={order.offer.quantity}
-        subtotalTiyin={order.offer.priceTiyin.toString()}
-        deliveryFeeTiyin={order.funnel.deliveryFeeTiyin.toString()}
+        quantity={order.frozen.quantity}
+        subtotalTiyin={order.frozen.subtotalTiyin.toString()}
+        deliveryFeeTiyin={order.frozen.deliveryFeeTiyin.toString()}
         customerName={order.customerName}
         initialRegion={order.region}
         initialDistrict={order.district}

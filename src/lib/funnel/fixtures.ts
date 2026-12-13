@@ -189,6 +189,8 @@ interface FixtureOrderRecord {
   subtotalTiyin: bigint;
   discountTiyin: bigint;
   deliveryFeeTiyin: bigint;
+  leadDeliveryFeeTiyin: bigint;
+  quantity: number;
   totalTiyin: bigint;
   prepayTiyin: bigint;
   paidTiyin: bigint;
@@ -343,6 +345,8 @@ export function createE2EFixtureLeadOrder(input: {
     subtotalTiyin: subtotal,
     discountTiyin: 0n,
     deliveryFeeTiyin: delivery,
+    leadDeliveryFeeTiyin: delivery,
+    quantity: offer.quantity,
     totalTiyin: subtotal + delivery,
     prepayTiyin: 0n,
     paidTiyin: 0n,
@@ -396,6 +400,11 @@ export function getE2EFixtureOrderByToken(
     totalTiyin: record.totalTiyin,
     prepayTiyin: record.prepayTiyin,
     paidTiyin: record.paidTiyin,
+    frozen: {
+      subtotalTiyin: record.subtotalTiyin,
+      quantity: record.quantity,
+      deliveryFeeTiyin: record.leadDeliveryFeeTiyin,
+    },
     customerName: record.customerName,
     customerPhone: record.customerPhone,
     region: record.region,

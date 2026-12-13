@@ -522,7 +522,7 @@ export async function planFunnelOffersSync(
       );
       if (openCount > 0) {
         warnings.push(
-          `⚠️ ${existing.title} paketida ${openCount} ta ochiq buyurtma checkout'da yangi narxni ko'radi`,
+          `⚠️ ${existing.title} paketida ${openCount} ta ochiq buyurtma eski narxda qoladi; yangi narx faqat yangi lidlarga`,
         );
       }
     }

@@ -188,7 +188,7 @@ describe("onboard:seller funnel_offers safe sync", () => {
     });
 
     expect(plan.warnings).toEqual([
-      "⚠️ 1 dona paketida 2 ta ochiq buyurtma checkout'da yangi narxni ko'radi",
+      "⚠️ 1 dona paketida 2 ta ochiq buyurtma eski narxda qoladi; yangi narx faqat yangi lidlarga",
     ]);
 
     await applyFunnelOffersSync(store, {

@@ -130,6 +130,8 @@ Qoidalar: `countdown.endsAt` haqiqiy sana bo'lishi kerak (soxta qayta boshlanadi
 
 Kirish: tanlangan paket (`price_tiyin`, `quantity`), `delivery_fee_tiyin`, `payment_settings`, tanlangan usul.
 
+Narx lid paytida qotiriladi (`orders.subtotal_tiyin`, `orders.quantity`, `orders.lead_delivery_fee_tiyin`); rag'bat va predoplata — joriy sozlamadan (`funnels.payment_settings`).
+
 ```
 subtotal   = offer.price_tiyin                     (paket narxi, dona narxi emas)
 delivery   = funnel.delivery_fee_tiyin             (free_delivery rag'batida va to'liq onlayn to'lovda 0)
