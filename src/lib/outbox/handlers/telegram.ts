@@ -207,13 +207,12 @@ export async function handleTelegramOutbox(
       };
     }
 
-    const chatId = await deps.store.getWorkspaceChatId(row.workspace_id);
-    if (chatId == null) {
-      return { outcome: "done", note: "skipped" };
-    }
-
     const telegram = deps.telegram ?? createTelegramClient();
     try {
+      const chatId = await deps.store.getWorkspaceChatId(row.workspace_id);
+      if (chatId == null) {
+        return { outcome: "done", note: "skipped" };
+      }
       await telegram.sendMessage({
         chatId,
         text: "✅ Sellera Telegram guruh ulandi! Test xabar muvaffaqiyatli keldi.",

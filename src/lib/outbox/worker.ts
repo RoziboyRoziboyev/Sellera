@@ -117,7 +117,10 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
         .select("telegram_chat_id")
         .eq("id", workspaceId)
         .maybeSingle();
-      if (error || !ws || ws.telegram_chat_id == null) {
+      if (error) {
+        throw new Error(`getWorkspaceChatId xatosi: ${error.message}`);
+      }
+      if (!ws || ws.telegram_chat_id == null) {
         return null;
       }
       return Number(ws.telegram_chat_id);

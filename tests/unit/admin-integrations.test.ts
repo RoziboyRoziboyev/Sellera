@@ -320,6 +320,16 @@ describe("M11-C admin Telegram & Meta integrations", () => {
         META_CAPI_TOKEN: "EAAG_SECRET_TOKEN",
       },
     });
+
+    // currency berilmaganda usdRateUzs buildMetaConnectInputFromForm da yuborilmaydi
+    const ignoredRateInput = buildMetaConnectInputFromForm({
+      shopSlug: "demo",
+      currency: undefined,
+      usdRateUzs: 12000,
+      capiToken: "x",
+      supabaseUrl: "https://proj.supabase.co",
+    });
+    expect(ignoredRateInput.env.META_USD_RATE_UZS).toBeUndefined();
   });
 
   it("preserves existing USD config on token-only save and never leaks token in audit/result/error", async () => {
@@ -331,7 +341,7 @@ describe("M11-C admin Telegram & Meta integrations", () => {
       input: {
         pixelId: "",
         currency: undefined,
-        usdRateUzs: null,
+        usdRateUzs: 12000,
         capiToken: secretToken,
       },
       supabaseUrl: "https://proj.supabase.co",

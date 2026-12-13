@@ -425,23 +425,9 @@ export const metaConnectFormSchema = z
           message: "USD tanlanganda musbat kurs kiritish majburiy",
         });
       }
-    } else if (
-      val.usdRateUzs !== null &&
-      (!Number.isFinite(val.usdRateUzs) || val.usdRateUzs <= 0)
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["usdRateUzs"],
-        message: "USD kursi musbat son bo'lishi kerak",
-      });
     }
 
-    if (
-      !val.pixelId &&
-      !val.capiToken &&
-      !val.currency &&
-      val.usdRateUzs === null
-    ) {
+    if (!val.pixelId && !val.capiToken && !val.currency) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["pixelId"],
@@ -449,6 +435,10 @@ export const metaConnectFormSchema = z
           "Kamida bitta sozlama kiriting: Pixel ID, valyuta yoki CAPI token",
       });
     }
-  });
+  })
+  .transform((val) => ({
+    ...val,
+    usdRateUzs: val.currency === "USD" ? val.usdRateUzs : null,
+  }));
 
 export type MetaConnectFormInput = z.input<typeof metaConnectFormSchema>;

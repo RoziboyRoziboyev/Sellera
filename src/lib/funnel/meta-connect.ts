@@ -248,7 +248,11 @@ export function buildMetaConnectInputFromForm(
   if (input.currency) {
     env.META_CURRENCY = input.currency;
   }
-  if (input.usdRateUzs !== undefined && input.usdRateUzs !== null) {
+  if (
+    input.currency === "USD" &&
+    input.usdRateUzs !== undefined &&
+    input.usdRateUzs !== null
+  ) {
     env.META_USD_RATE_UZS = String(input.usdRateUzs);
   }
   if (input.capiToken && input.capiToken.trim()) {

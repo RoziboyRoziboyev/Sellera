@@ -79,8 +79,7 @@ export function SellerMetaCard({
         meta: {
           pixelId: pixelId.trim(),
           currency: currency === "UZS" || currency === "USD" ? currency : undefined,
-          usdRateUzs:
-            currency === "USD" || usdRateUzs.trim() ? usdRateUzs.trim() : null,
+          usdRateUzs: currency === "USD" ? usdRateUzs.trim() : null,
           capiToken: tokenToSend,
         },
       });

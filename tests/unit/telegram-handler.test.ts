@@ -362,5 +362,34 @@ describe("handleTelegramOutbox", () => {
     );
 
     expect(skippedRes).toEqual({ outcome: "done", note: "skipped" });
+
+    // DB xato berganda retry qaytaradi (done/skipped emas)
+    const storeDbErr = {
+      getWorkspaceChatId: vi.fn().mockRejectedValue(new Error("DB connection failed")),
+      getOrderBundle: vi.fn(),
+      setTelegramMessageId: vi.fn(),
+    };
+    const dbErrRes = await handleTelegramOutbox(
+      {
+        id: 903,
+        workspace_id: "ws-3",
+        topic: "telegram.send",
+        order_id: null,
+        payload: { kind: "test" },
+        dedupe_key: "tg:test:ws-3:100",
+        status: "processing",
+        attempts: 1,
+        next_attempt_at: "2026-12-13T00:00:00.000Z",
+        locked_until: null,
+        last_error: null,
+        created_at: "2026-12-13T00:00:00.000Z",
+      },
+      { store: storeDbErr, telegram },
+    );
+    expect(dbErrRes).toEqual({
+      outcome: "retry",
+      error: "DB connection failed",
+      countAttempt: true,
+    });
   });
 });
