@@ -6,13 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ADMIN_PERIODS, parseAdminPeriod } from "@/lib/admin/filters";
 import { getAdminOverview } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import { t } from "@/lib/i18n";
+import { tAdmin } from "@/lib/admin/i18n";
 
 interface AdminOverviewPageProps {
   searchParams: Promise<{ period?: string | string[] }>;
 }
 
-function formatPct(pct: number | null): string {
+function formatPctAdmin(pct: number | null): string {
   return pct === null ? "—" : `${pct}%`;
 }
 
@@ -29,10 +29,10 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold text-slate-900">
-            {t("admin.overview.title")}
+            {tAdmin("admin.overview.title")}
           </h1>
           <p className="text-sm text-slate-500">
-            {t("admin.overview.subtitle")}
+            {tAdmin("admin.overview.subtitle")}
           </p>
         </div>
 
@@ -49,7 +49,7 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
                     : "rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
                 }
               >
-                {t(`admin.overview.periods.${p}`)}
+                {tAdmin(`admin.overview.periods.${p}`)}
               </Link>
             );
           })}
@@ -59,29 +59,29 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
       <Card className="mt-4 bg-white">
         <CardHeader>
           <CardTitle className="text-base">
-            {t(`admin.overview.periods.${data.period}`)}
+            {tAdmin(`admin.overview.periods.${data.period}`)}
           </CardTitle>
         </CardHeader>
         <CardContent>
           {data.rows.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">
-              {t("admin.overview.empty")}
+              {tAdmin("admin.overview.empty")}
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
-                    <th className="py-2 pr-3">{t("admin.overview.columns.seller")}</th>
-                    <th className="px-2 py-2 text-right">{t("admin.overview.columns.visits")}</th>
-                    <th className="px-2 py-2 text-right">{t("admin.overview.columns.leads")}</th>
-                    <th className="px-2 py-2 text-right">{t("admin.overview.columns.checkout")}</th>
-                    <th className="px-2 py-2 text-right">{t("admin.overview.columns.cod")}</th>
-                    <th className="px-2 py-2 text-right">{t("admin.overview.columns.paid")}</th>
-                    <th className="px-2 py-2 text-right">{t("admin.overview.columns.abandoned")}</th>
-                    <th className="px-2 py-2 text-right">{t("admin.overview.columns.cancelled")}</th>
-                    <th className="px-2 py-2 text-right">{t("admin.overview.columns.leadConv")}</th>
-                    <th className="py-2 pl-2 text-right">{t("admin.overview.columns.codConv")}</th>
+                    <th className="py-2 pr-3">{tAdmin("admin.overview.columns.seller")}</th>
+                    <th className="px-2 py-2 text-right">{tAdmin("admin.overview.columns.visits")}</th>
+                    <th className="px-2 py-2 text-right">{tAdmin("admin.overview.columns.leads")}</th>
+                    <th className="px-2 py-2 text-right">{tAdmin("admin.overview.columns.checkout")}</th>
+                    <th className="px-2 py-2 text-right">{tAdmin("admin.overview.columns.cod")}</th>
+                    <th className="px-2 py-2 text-right">{tAdmin("admin.overview.columns.paid")}</th>
+                    <th className="px-2 py-2 text-right">{tAdmin("admin.overview.columns.abandoned")}</th>
+                    <th className="px-2 py-2 text-right">{tAdmin("admin.overview.columns.cancelled")}</th>
+                    <th className="px-2 py-2 text-right">{tAdmin("admin.overview.columns.leadConv")}</th>
+                    <th className="py-2 pl-2 text-right">{tAdmin("admin.overview.columns.codConv")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -105,14 +105,14 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
                       <td className="px-2 py-2.5 text-right tabular-nums text-emerald-700 font-medium">{row.paid}</td>
                       <td className="px-2 py-2.5 text-right tabular-nums text-red-700">{row.abandoned}</td>
                       <td className="px-2 py-2.5 text-right tabular-nums text-slate-600">{row.cancelled}</td>
-                      <td className="px-2 py-2.5 text-right tabular-nums">{formatPct(row.leadToVisitPct)}</td>
-                      <td className="py-2.5 pl-2 text-right tabular-nums">{formatPct(row.codToLeadPct)}</td>
+                      <td className="px-2 py-2.5 text-right tabular-nums">{formatPctAdmin(row.leadToVisitPct)}</td>
+                      <td className="py-2.5 pl-2 text-right tabular-nums">{formatPctAdmin(row.codToLeadPct)}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold text-slate-900">
-                    <td className="py-2.5 pr-3">{t("admin.overview.totalRow")}</td>
+                    <td className="py-2.5 pr-3">{tAdmin("admin.overview.totalRow")}</td>
                     <td className="px-2 py-2.5 text-right tabular-nums">{data.totals.visits}</td>
                     <td className="px-2 py-2.5 text-right tabular-nums">{data.totals.leads}</td>
                     <td className="px-2 py-2.5 text-right tabular-nums">{data.totals.checkoutOpened}</td>
@@ -120,8 +120,8 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
                     <td className="px-2 py-2.5 text-right tabular-nums text-emerald-700">{data.totals.paid}</td>
                     <td className="px-2 py-2.5 text-right tabular-nums text-red-700">{data.totals.abandoned}</td>
                     <td className="px-2 py-2.5 text-right tabular-nums">{data.totals.cancelled}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums">{formatPct(data.totals.leadToVisitPct)}</td>
-                    <td className="py-2.5 pl-2 text-right tabular-nums">{formatPct(data.totals.codToLeadPct)}</td>
+                    <td className="px-2 py-2.5 text-right tabular-nums">{formatPctAdmin(data.totals.leadToVisitPct)}</td>
+                    <td className="py-2.5 pl-2 text-right tabular-nums">{formatPctAdmin(data.totals.codToLeadPct)}</td>
                   </tr>
                 </tfoot>
               </table>

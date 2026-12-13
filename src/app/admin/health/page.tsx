@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAdminHealth } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
-import { t } from "@/lib/i18n";
+import { tAdmin } from "@/lib/admin/i18n";
 
 async function HealthContent() {
   await connection();
@@ -26,14 +26,14 @@ async function HealthContent() {
   return (
     <AdminShell activeNav="health" adminEmail={admin.email}>
       <h1 className="text-xl font-bold text-slate-900">
-        {t("admin.health.title")}
+        {tAdmin("admin.health.title")}
       </h1>
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="bg-white">
           <CardHeader>
             <CardTitle className="text-base">
-              {t("admin.health.apiHealthTitle")}
+              {tAdmin("admin.health.apiHealthTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
@@ -48,16 +48,16 @@ async function HealthContent() {
               >
                 {data.apiHealth.status} ·{" "}
                 {data.apiHealth.body.ok
-                  ? t("admin.health.statusOk")
-                  : t("admin.health.statusError")}
+                  ? tAdmin("admin.health.statusOk")
+                  : tAdmin("admin.health.statusError")}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">{t("admin.health.version")}</span>
+              <span className="text-slate-500">{tAdmin("admin.health.version")}</span>
               <span className="font-mono">{data.apiHealth.body.version}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">{t("admin.health.checkedAt")}</span>
+              <span className="text-slate-500">{tAdmin("admin.health.checkedAt")}</span>
               <span>{formatTashkentDateTime(data.apiHealth.body.time)}</span>
             </div>
           </CardContent>
@@ -66,13 +66,13 @@ async function HealthContent() {
         <Card className="bg-white">
           <CardHeader>
             <CardTitle className="text-base">
-              {t("admin.health.capiSummaryTitle")}
+              {tAdmin("admin.health.capiSummaryTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-3 gap-3 text-center">
             <div className="rounded-lg bg-emerald-50 p-3">
               <div className="text-xs text-emerald-700">
-                {t("admin.statuses.sent")}
+                {tAdmin("admin.statuses.sent")}
               </div>
               <div className="mt-1 text-lg font-bold tabular-nums text-emerald-800">
                 {data.capi7d.sent}
@@ -80,7 +80,7 @@ async function HealthContent() {
             </div>
             <div className="rounded-lg bg-red-50 p-3">
               <div className="text-xs text-red-700">
-                {t("admin.statuses.failed")}
+                {tAdmin("admin.statuses.failed")}
               </div>
               <div className="mt-1 text-lg font-bold tabular-nums text-red-800">
                 {data.capi7d.failed}
@@ -88,7 +88,7 @@ async function HealthContent() {
             </div>
             <div className="rounded-lg bg-slate-100 p-3">
               <div className="text-xs text-slate-600">
-                {t("admin.statuses.skipped")}
+                {tAdmin("admin.statuses.skipped")}
               </div>
               <div className="mt-1 text-lg font-bold tabular-nums text-slate-800">
                 {data.capi7d.skipped}
@@ -102,13 +102,13 @@ async function HealthContent() {
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base">
-              {t("admin.health.outboxMatrixTitle")}
+              {tAdmin("admin.health.outboxMatrixTitle")}
             </CardTitle>
             <span className="text-xs text-slate-500">
-              {t("admin.health.oldestPending")}:{" "}
+              {tAdmin("admin.health.oldestPending")}:{" "}
               {oldestPendingSec === null
                 ? "—"
-                : t("admin.health.secondsAgo", { sec: oldestPendingSec })}
+                : tAdmin("admin.health.secondsAgo", { sec: oldestPendingSec })}
             </span>
           </div>
         </CardHeader>
@@ -120,10 +120,10 @@ async function HealthContent() {
               <table className="w-full min-w-[420px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-2">{t("admin.orderDetail.columns.topic")}</th>
-                    <th className="px-2 py-2">{t("admin.orderDetail.columns.status")}</th>
-                    <th className="px-2 py-2 text-right">{t("admin.health.countColumn")}</th>
-                    <th className="py-2 pl-2 text-right">{t("admin.health.oldestPending")}</th>
+                    <th className="py-2 pr-2">{tAdmin("admin.orderDetail.columns.topic")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.status")}</th>
+                    <th className="px-2 py-2 text-right">{tAdmin("admin.health.countColumn")}</th>
+                    <th className="py-2 pl-2 text-right">{tAdmin("admin.health.oldestPending")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -139,7 +139,7 @@ async function HealthContent() {
                       <td className="py-2 pl-2 text-right tabular-nums text-slate-600">
                         {row.oldestPendingAgeSec === null
                           ? "—"
-                          : t("admin.health.secondsAgo", {
+                          : tAdmin("admin.health.secondsAgo", {
                               sec: row.oldestPendingAgeSec,
                             })}
                       </td>
@@ -155,24 +155,24 @@ async function HealthContent() {
       <Card className="mt-4 bg-white">
         <CardHeader>
           <CardTitle className="text-base">
-            {t("admin.health.deadOutboxTitle")}
+            {tAdmin("admin.health.deadOutboxTitle")}
           </CardTitle>
         </CardHeader>
         <CardContent>
           {data.deadOutbox.length === 0 ? (
             <p className="text-sm text-slate-500">
-              {t("admin.health.emptyDead")}
+              {tAdmin("admin.health.emptyDead")}
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-2">{t("admin.orderDetail.columns.topic")}</th>
-                    <th className="px-2 py-2">{t("admin.orders.columns.number")}</th>
-                    <th className="px-2 py-2 text-right">{t("admin.orderDetail.columns.attempts")}</th>
-                    <th className="px-2 py-2">{t("admin.orderDetail.columns.time")}</th>
-                    <th className="py-2 pl-2">{t("admin.orderDetail.columns.error")}</th>
+                    <th className="py-2 pr-2">{tAdmin("admin.orderDetail.columns.topic")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orders.columns.number")}</th>
+                    <th className="px-2 py-2 text-right">{tAdmin("admin.orderDetail.columns.attempts")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.time")}</th>
+                    <th className="py-2 pl-2">{tAdmin("admin.orderDetail.columns.error")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -213,23 +213,23 @@ async function HealthContent() {
         <Card className="bg-white">
           <CardHeader>
             <CardTitle className="text-base">
-              {t("admin.health.capiFailedTitle")}
+              {tAdmin("admin.health.capiFailedTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {data.capiFailed.length === 0 ? (
               <p className="text-sm text-slate-500">
-                {t("admin.health.emptyCapiFailed")}
+                {tAdmin("admin.health.emptyCapiFailed")}
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[420px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="py-2 pr-2">{t("admin.orders.columns.number")}</th>
-                      <th className="px-2 py-2">{t("admin.orderDetail.columns.eventName")}</th>
-                      <th className="px-2 py-2">{t("admin.orderDetail.columns.time")}</th>
-                      <th className="py-2 pl-2">{t("admin.orderDetail.columns.fbtraceId")}</th>
+                      <th className="py-2 pr-2">{tAdmin("admin.orders.columns.number")}</th>
+                      <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.eventName")}</th>
+                      <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.time")}</th>
+                      <th className="py-2 pl-2">{tAdmin("admin.orderDetail.columns.fbtraceId")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -266,23 +266,23 @@ async function HealthContent() {
         <Card className="bg-white">
           <CardHeader>
             <CardTitle className="text-base">
-              {t("admin.health.webhooksTitle")}
+              {tAdmin("admin.health.webhooksTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {data.webhookLogs.length === 0 ? (
               <p className="text-sm text-slate-500">
-                {t("admin.health.emptyWebhooks")}
+                {tAdmin("admin.health.emptyWebhooks")}
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[460px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="py-2 pr-2">{t("admin.orderDetail.columns.provider")}</th>
-                      <th className="px-2 py-2">{t("admin.orderDetail.columns.status")}</th>
-                      <th className="px-2 py-2">{t("admin.orderDetail.columns.time")}</th>
-                      <th className="py-2 pl-2">{t("admin.orderDetail.columns.error")}</th>
+                      <th className="py-2 pr-2">{tAdmin("admin.orderDetail.columns.provider")}</th>
+                      <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.status")}</th>
+                      <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.time")}</th>
+                      <th className="py-2 pl-2">{tAdmin("admin.orderDetail.columns.error")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -291,10 +291,10 @@ async function HealthContent() {
                         <td className="py-2 pr-2 font-mono">{row.provider}</td>
                         <td className="whitespace-nowrap px-2 py-2">
                           {row.signatureOk === true
-                            ? t("admin.health.signatureOk")
+                            ? tAdmin("admin.health.signatureOk")
                             : row.signatureOk === false
-                              ? t("admin.health.signatureInvalid")
-                              : t("admin.health.signatureUnknown")}
+                              ? tAdmin("admin.health.signatureInvalid")
+                              : tAdmin("admin.health.signatureUnknown")}
                         </td>
                         <td className="whitespace-nowrap px-2 py-2 text-slate-600">
                           {formatTashkentDateTime(row.receivedAt)}

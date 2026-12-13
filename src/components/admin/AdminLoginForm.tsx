@@ -12,9 +12,21 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { t } from "@/lib/i18n";
 
-export function AdminLoginForm() {
+export interface AdminLoginLabels {
+  title: string;
+  subtitle: string;
+  emailLabel: string;
+  emailPlaceholder: string;
+  passwordLabel: string;
+  passwordPlaceholder: string;
+  submit: string;
+  submitting: string;
+  invalidCredentials: string;
+  genericError: string;
+}
+
+export function AdminLoginForm({ labels }: { labels: AdminLoginLabels }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,7 +52,7 @@ export function AdminLoginForm() {
       } | null;
 
       if (!res.ok) {
-        setError(body?.error ?? t("admin.login.invalidCredentials"));
+        setError(body?.error ?? labels.invalidCredentials);
         setSubmitting(false);
         return;
       }
@@ -48,7 +60,7 @@ export function AdminLoginForm() {
       router.replace("/admin");
       router.refresh();
     } catch {
-      setError(t("admin.errors.generic"));
+      setError(labels.genericError);
       setSubmitting(false);
     }
   }
@@ -58,38 +70,36 @@ export function AdminLoginForm() {
       <CardHeader>
         <CardTitle>
           <h1 className="text-lg font-semibold text-slate-900">
-            {t("admin.login.title")}
+            {labels.title}
           </h1>
         </CardTitle>
-        <CardDescription>{t("admin.login.subtitle")}</CardDescription>
+        <CardDescription>{labels.subtitle}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="admin-email">{t("admin.login.emailLabel")}</Label>
+            <Label htmlFor="admin-email">{labels.emailLabel}</Label>
             <Input
               id="admin-email"
               name="email"
               type="email"
               required
               autoComplete="email"
-              placeholder={t("admin.login.emailPlaceholder")}
+              placeholder={labels.emailPlaceholder}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="admin-password">
-              {t("admin.login.passwordLabel")}
-            </Label>
+            <Label htmlFor="admin-password">{labels.passwordLabel}</Label>
             <Input
               id="admin-password"
               name="password"
               type="password"
               required
               autoComplete="current-password"
-              placeholder={t("admin.login.passwordPlaceholder")}
+              placeholder={labels.passwordPlaceholder}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
@@ -109,7 +119,7 @@ export function AdminLoginForm() {
             disabled={submitting}
             className="h-9 w-full bg-emerald-600 text-white hover:bg-emerald-700"
           >
-            {submitting ? t("admin.login.submitting") : t("admin.login.submit")}
+            {submitting ? labels.submitting : labels.submit}
           </Button>
         </form>
       </CardContent>

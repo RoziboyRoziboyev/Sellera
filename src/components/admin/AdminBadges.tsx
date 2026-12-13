@@ -1,4 +1,4 @@
-import { t } from "@/lib/i18n";
+import { tAdmin } from "@/lib/admin/i18n";
 
 function badgeClass(tone: "neutral" | "emerald" | "amber" | "red" | "blue") {
   switch (tone) {
@@ -94,7 +94,7 @@ export function StageBadge({ value }: { value: string }) {
     value === "payment_started" ||
     value === "placed" ||
     value === "abandoned";
-  const label = known ? t(`admin.stages.${value}`) : value;
+  const label = known ? tAdmin(`admin.stages.${value}`) : value;
   return <Badge label={label} tone={STAGE_TONE[value] ?? "neutral"} />;
 }
 
@@ -104,7 +104,7 @@ export function PaymentStatusBadge({ value }: { value: string }) {
     value === "partially_paid" ||
     value === "paid" ||
     value === "refunded";
-  const label = known ? t(`admin.paymentStatuses.${value}`) : value;
+  const label = known ? tAdmin(`admin.paymentStatuses.${value}`) : value;
   return <Badge label={label} tone={PAYMENT_TONE[value] ?? "neutral"} />;
 }
 
@@ -116,7 +116,7 @@ export function FulfillmentStatusBadge({ value }: { value: string }) {
     value === "delivered" ||
     value === "returned" ||
     value === "cancelled";
-  const label = known ? t(`admin.fulfillmentStatuses.${value}`) : value;
+  const label = known ? tAdmin(`admin.fulfillmentStatuses.${value}`) : value;
   return <Badge label={label} tone={FULFILLMENT_TONE[value] ?? "neutral"} />;
 }
 
@@ -124,7 +124,7 @@ export function PaymentMethodLabel({ value }: { value: string | null }) {
   if (!value) return <span className="text-slate-400">—</span>;
   const known =
     value === "atmos_full" || value === "atmos_prepay" || value === "cod";
-  return <span>{known ? t(`admin.paymentMethods.${value}`) : value}</span>;
+  return <span>{known ? tAdmin(`admin.paymentMethods.${value}`) : value}</span>;
 }
 
 export function GenericStatusBadge({ value }: { value: string | null }) {
@@ -144,7 +144,7 @@ export function GenericStatusBadge({ value }: { value: string | null }) {
     value === "sent" ||
     value === "failed" ||
     value === "skipped";
-  const label = known ? t(`admin.statuses.${value}`) : value;
+  const label = known ? tAdmin(`admin.statuses.${value}`) : value;
   return (
     <Badge label={label} tone={GENERIC_STATUS_TONE[value] ?? "neutral"} />
   );

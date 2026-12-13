@@ -7,9 +7,9 @@ import {
   parseAdminEmails,
 } from "./auth";
 import { isSameOriginRequest } from "./csrf";
+import { tAdmin } from "./i18n";
 import { createAdminAuthRouteClient, hasSupabaseAuthEnv } from "./supabase-auth";
 import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
-import { t } from "@/lib/i18n";
 import {
   checkRateLimit,
   extractClientIp,
@@ -68,19 +68,19 @@ export async function handleAdminLogin(
       ? deps.siteUrlEnv
       : process.env.NEXT_PUBLIC_SITE_URL;
   if (!isSameOriginRequest(request, siteUrlEnv)) {
-    return noStoreJson({ error: t("admin.errors.forbidden") }, 403);
+    return noStoreJson({ error: tAdmin("admin.errors.forbidden") }, 403);
   }
 
   let parsedBody: unknown;
   try {
     parsedBody = await request.json();
   } catch {
-    return noStoreJson({ error: t("admin.login.invalidCredentials") }, 400);
+    return noStoreJson({ error: tAdmin("admin.login.invalidCredentials") }, 400);
   }
 
   const parsed = loginBodySchema.safeParse(parsedBody);
   if (!parsed.success) {
-    return noStoreJson({ error: t("admin.login.invalidCredentials") }, 400);
+    return noStoreJson({ error: tAdmin("admin.login.invalidCredentials") }, 400);
   }
 
   const { email, password } = parsed.data;
@@ -95,7 +95,7 @@ export async function handleAdminLogin(
     10,
   );
   if (!ipAllowed || !emailAllowed) {
-    return noStoreJson({ error: t("admin.login.rateLimited") }, 429);
+    return noStoreJson({ error: tAdmin("admin.login.rateLimited") }, 429);
   }
 
   const authEnvOk = (deps?.hasAuthEnv ?? hasSupabaseAuthEnv)();
@@ -104,7 +104,7 @@ export async function handleAdminLogin(
       ? deps.adminEmailsEnv
       : process.env.ADMIN_EMAILS;
   if (!authEnvOk || parseAdminEmails(adminEmailsEnv).size === 0) {
-    return noStoreJson({ error: t("admin.errors.forbidden") }, 403);
+    return noStoreJson({ error: tAdmin("admin.errors.forbidden") }, 403);
   }
 
   const response = noStoreJson({ ok: true }, 200);
@@ -133,12 +133,15 @@ export async function handleAdminLogin(
 
   const signInRes = await auth.signInWithPassword(email, password);
   if (signInRes.error || !signInRes.user) {
-    return noStoreJson({ error: t("admin.login.invalidCredentials") }, 401);
+    return noStoreJson({ error: tAdmin("admin.login.invalidCredentials") }, 401);
   }
 
   if (!isAllowedAdminEmail(signInRes.user.email, adminEmailsEnv)) {
     await auth.signOut();
-    const forbidden = noStoreJson({ error: t("admin.errors.forbidden") }, 403);
+    const forbidden = noStoreJson(
+      { error: tAdmin("admin.errors.forbidden") },
+      403,
+    );
     for (const cookie of response.cookies.getAll()) {
       forbidden.cookies.set(cookie);
     }
@@ -163,7 +166,7 @@ export async function handleAdminLogout(
       ? deps.siteUrlEnv
       : process.env.NEXT_PUBLIC_SITE_URL;
   if (!isSameOriginRequest(request, siteUrlEnv)) {
-    return noStoreJson({ error: t("admin.errors.forbidden") }, 403);
+    return noStoreJson({ error: tAdmin("admin.errors.forbidden") }, 403);
   }
 
   const wantsJson = request.headers.get("accept")?.includes("application/json");

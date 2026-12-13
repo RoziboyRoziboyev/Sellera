@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAdminSellers } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
-import { t } from "@/lib/i18n";
+import { tAdmin } from "@/lib/admin/i18n";
 
 async function SellersContent() {
   await connection();
@@ -17,13 +17,13 @@ async function SellersContent() {
   return (
     <AdminShell activeNav="sellers" adminEmail={admin.email}>
       <h1 className="text-xl font-bold text-slate-900">
-        {t("admin.sellers.title")}
+        {tAdmin("admin.sellers.title")}
       </h1>
 
       {sellers.length === 0 ? (
         <Card className="mt-4 bg-white">
           <CardContent className="py-8 text-center text-sm text-slate-500">
-            {t("admin.sellers.empty")}
+            {tAdmin("admin.sellers.empty")}
           </CardContent>
         </Card>
       ) : (
@@ -39,7 +39,7 @@ async function SellersContent() {
                     </span>
                   </CardTitle>
                   <span className="text-xs text-slate-500">
-                    {t("admin.sellers.createdAt")}:{" "}
+                    {tAdmin("admin.sellers.createdAt")}:{" "}
                     {formatTashkentDateTime(seller.createdAt)}
                   </span>
                 </div>
@@ -49,75 +49,75 @@ async function SellersContent() {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="rounded-lg border border-slate-200 p-3 text-xs">
                     <div className="font-semibold text-slate-700">
-                      {t("admin.sellers.telegramLabel")}
+                      {tAdmin("admin.sellers.telegramLabel")}
                     </div>
                     <div className="mt-1.5 font-medium">
                       {seller.telegramConnected
-                        ? t("admin.sellers.connected")
-                        : t("admin.sellers.notConnected")}
+                        ? tAdmin("admin.sellers.connected")
+                        : tAdmin("admin.sellers.notConnected")}
                     </div>
                     {!seller.telegramConnected ? (
                       <div className="mt-1 text-slate-500">
                         {seller.hasConnectCode
-                          ? t("admin.sellers.connectCodePresent")
-                          : t("admin.sellers.connectCodeMissing")}
+                          ? tAdmin("admin.sellers.connectCodePresent")
+                          : tAdmin("admin.sellers.connectCodeMissing")}
                       </div>
                     ) : null}
                   </div>
 
                   <div className="rounded-lg border border-slate-200 p-3 text-xs">
                     <div className="font-semibold text-slate-700">
-                      {t("admin.sellers.metaLabel")}
+                      {tAdmin("admin.sellers.metaLabel")}
                     </div>
                     <div className="mt-1.5 space-y-1">
                       <div>
-                        {t("admin.sellers.pixelId")}:{" "}
+                        {tAdmin("admin.sellers.pixelId")}:{" "}
                         <span className="font-mono">
                           {seller.meta.pixelId ?? "—"}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <span>{t("admin.sellers.statusLabel")}:</span>
+                        <span>{tAdmin("admin.sellers.statusLabel")}:</span>
                         <GenericStatusBadge value={seller.meta.status} />
                       </div>
                       <div>
-                        {t("admin.sellers.currencyLabel")}:{" "}
+                        {tAdmin("admin.sellers.currencyLabel")}:{" "}
                         {seller.meta.currency ?? "—"}
                         {seller.meta.usdRateUzs
                           ? ` (${seller.meta.usdRateUzs})`
                           : ""}
                       </div>
                       <div>
-                        {t("admin.sellers.tokenLabel")}:{" "}
+                        {tAdmin("admin.sellers.tokenLabel")}:{" "}
                         {seller.meta.hasToken
-                          ? t("admin.sellers.tokenPresent")
-                          : t("admin.sellers.tokenMissing")}
+                          ? tAdmin("admin.sellers.tokenPresent")
+                          : tAdmin("admin.sellers.tokenMissing")}
                       </div>
                     </div>
                   </div>
 
                   <div className="rounded-lg border border-slate-200 p-3 text-xs">
                     <div className="font-semibold text-slate-700">
-                      {t("admin.sellers.atmosLabel")}
+                      {tAdmin("admin.sellers.atmosLabel")}
                     </div>
                     <div className="mt-1.5 space-y-1">
                       {seller.atmos.status ? (
                         <>
                           <div className="flex items-center gap-1.5">
-                            <span>{t("admin.sellers.statusLabel")}:</span>
+                            <span>{tAdmin("admin.sellers.statusLabel")}:</span>
                             <GenericStatusBadge value={seller.atmos.status} />
                           </div>
                           <div>
                             {seller.atmos.testMode === true
-                              ? t("admin.sellers.testMode")
+                              ? tAdmin("admin.sellers.testMode")
                               : seller.atmos.testMode === false
-                                ? t("admin.sellers.prodMode")
+                                ? tAdmin("admin.sellers.prodMode")
                                 : "—"}
                           </div>
                         </>
                       ) : (
                         <div className="text-slate-500">
-                          {t("admin.sellers.notConfigured")}
+                          {tAdmin("admin.sellers.notConfigured")}
                         </div>
                       )}
                     </div>
@@ -126,7 +126,7 @@ async function SellersContent() {
 
                 <div>
                   <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    {t("admin.sellers.funnelsTitle")}
+                    {tAdmin("admin.sellers.funnelsTitle")}
                   </h2>
                   {seller.funnels.length === 0 ? (
                     <p className="text-xs text-slate-400">—</p>
@@ -149,7 +149,7 @@ async function SellersContent() {
                             </div>
                             <div className="flex items-center gap-3">
                               <span className="text-slate-600">
-                                {t("admin.sellers.leads7d")}:{" "}
+                                {tAdmin("admin.sellers.leads7d")}:{" "}
                                 <strong className="tabular-nums">
                                   {funnel.leads7d}
                                 </strong>
@@ -160,7 +160,7 @@ async function SellersContent() {
                                 rel="noopener noreferrer"
                                 className="font-medium text-emerald-700 hover:underline"
                               >
-                                {t("admin.sellers.landingLink")} ↗
+                                {tAdmin("admin.sellers.landingLink")} ↗
                               </Link>
                             </div>
                           </div>
@@ -180,7 +180,7 @@ async function SellersContent() {
                                   </strong>
                                   {offer.isDefault ? (
                                     <span className="text-emerald-700">
-                                      · {t("admin.sellers.defaultOffer")}
+                                      · {tAdmin("admin.sellers.defaultOffer")}
                                     </span>
                                   ) : null}
                                 </span>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { t } from "@/lib/i18n";
+import { tAdmin } from "@/lib/admin/i18n";
 
 export type AdminNavKey = "overview" | "orders" | "sellers" | "health";
 
@@ -38,10 +38,10 @@ export function AdminShell({
               href="/admin"
               className="text-base font-bold tracking-tight text-slate-900"
             >
-              {t("admin.brand")}
+              {tAdmin("admin.brand")}
             </Link>
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-              {t("admin.readOnlyBadge")}
+              {tAdmin("admin.readOnlyBadge")}
             </span>
           </div>
 
@@ -54,7 +54,7 @@ export function AdminShell({
                 type="submit"
                 className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-100"
               >
-                {t("admin.nav.logout")}
+                {tAdmin("admin.nav.logout")}
               </button>
             </form>
           </div>
@@ -76,7 +76,7 @@ export function AdminShell({
                     : "shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }
               >
-                {t(item.labelKey)}
+                {tAdmin(item.labelKey)}
               </Link>
             );
           })}

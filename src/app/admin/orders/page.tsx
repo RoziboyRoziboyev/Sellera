@@ -19,7 +19,7 @@ import {
 import { getAdminOrders } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
-import { t } from "@/lib/i18n";
+import { tAdmin } from "@/lib/admin/i18n";
 
 interface AdminOrdersPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -57,10 +57,10 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
     <AdminShell activeNav="orders" adminEmail={admin.email}>
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-bold text-slate-900">
-          {t("admin.orders.title")}
+          {tAdmin("admin.orders.title")}
         </h1>
         <p className="text-sm text-slate-500">
-          {t("admin.orders.totalFound", { count: data.totalCount })}
+          {tAdmin("admin.orders.totalFound", { count: data.totalCount })}
         </p>
       </div>
 
@@ -76,7 +76,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                 htmlFor="f-workspace"
                 className="mb-1 block text-xs font-medium text-slate-600"
               >
-                {t("admin.orders.filters.seller")}
+                {tAdmin("admin.orders.filters.seller")}
               </label>
               <select
                 id="f-workspace"
@@ -84,7 +84,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                 defaultValue={filters.workspace ?? ""}
                 className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
               >
-                <option value="">{t("admin.orders.filters.allSellers")}</option>
+                <option value="">{tAdmin("admin.orders.filters.allSellers")}</option>
                 {data.workspaces.map((ws) => (
                   <option key={ws.id} value={ws.id}>
                     {ws.name} ({ws.slug})
@@ -98,7 +98,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                 htmlFor="f-stage"
                 className="mb-1 block text-xs font-medium text-slate-600"
               >
-                {t("admin.orders.filters.stage")}
+                {tAdmin("admin.orders.filters.stage")}
               </label>
               <select
                 id="f-stage"
@@ -106,10 +106,10 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                 defaultValue={filters.stage ?? ""}
                 className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
               >
-                <option value="">{t("admin.orders.filters.allStages")}</option>
+                <option value="">{tAdmin("admin.orders.filters.allStages")}</option>
                 {ORDER_STAGES.map((st) => (
                   <option key={st} value={st}>
-                    {t(`admin.stages.${st}`)}
+                    {tAdmin(`admin.stages.${st}`)}
                   </option>
                 ))}
               </select>
@@ -120,7 +120,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                 htmlFor="f-payment"
                 className="mb-1 block text-xs font-medium text-slate-600"
               >
-                {t("admin.orders.filters.paymentStatus")}
+                {tAdmin("admin.orders.filters.paymentStatus")}
               </label>
               <select
                 id="f-payment"
@@ -128,10 +128,10 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                 defaultValue={filters.payment_status ?? ""}
                 className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
               >
-                <option value="">{t("admin.orders.filters.allPayment")}</option>
+                <option value="">{tAdmin("admin.orders.filters.allPayment")}</option>
                 {PAYMENT_STATUSES.map((ps) => (
                   <option key={ps} value={ps}>
-                    {t(`admin.paymentStatuses.${ps}`)}
+                    {tAdmin(`admin.paymentStatuses.${ps}`)}
                   </option>
                 ))}
               </select>
@@ -142,7 +142,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                 htmlFor="f-fulfillment"
                 className="mb-1 block text-xs font-medium text-slate-600"
               >
-                {t("admin.orders.filters.fulfillmentStatus")}
+                {tAdmin("admin.orders.filters.fulfillmentStatus")}
               </label>
               <select
                 id="f-fulfillment"
@@ -151,11 +151,11 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                 className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
               >
                 <option value="">
-                  {t("admin.orders.filters.allFulfillment")}
+                  {tAdmin("admin.orders.filters.allFulfillment")}
                 </option>
                 {FULFILLMENT_STATUSES.map((fs) => (
                   <option key={fs} value={fs}>
-                    {t(`admin.fulfillmentStatuses.${fs}`)}
+                    {tAdmin(`admin.fulfillmentStatuses.${fs}`)}
                   </option>
                 ))}
               </select>
@@ -166,7 +166,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                 htmlFor="f-from"
                 className="mb-1 block text-xs font-medium text-slate-600"
               >
-                {t("admin.orders.filters.from")}
+                {tAdmin("admin.orders.filters.from")}
               </label>
               <input
                 id="f-from"
@@ -182,7 +182,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                 htmlFor="f-to"
                 className="mb-1 block text-xs font-medium text-slate-600"
               >
-                {t("admin.orders.filters.to")}
+                {tAdmin("admin.orders.filters.to")}
               </label>
               <input
                 id="f-to"
@@ -198,14 +198,14 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                 htmlFor="f-q"
                 className="mb-1 block text-xs font-medium text-slate-600"
               >
-                {t("admin.orders.columns.number")} / {t("admin.orders.columns.phone")}
+                {tAdmin("admin.orders.columns.number")} / {tAdmin("admin.orders.columns.phone")}
               </label>
               <input
                 id="f-q"
                 name="q"
                 type="search"
                 defaultValue={filters.q ?? ""}
-                placeholder={t("admin.orders.filters.searchPlaceholder")}
+                placeholder={tAdmin("admin.orders.filters.searchPlaceholder")}
                 className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
               />
             </div>
@@ -215,13 +215,13 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                 type="submit"
                 className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center rounded-lg bg-emerald-600 px-3 text-sm font-medium text-white hover:bg-emerald-700"
               >
-                {t("admin.orders.filters.apply")}
+                {tAdmin("admin.orders.filters.apply")}
               </button>
               <Link
                 href="/admin/orders"
                 className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
               >
-                {t("admin.orders.filters.reset")}
+                {tAdmin("admin.orders.filters.reset")}
               </Link>
             </div>
           </form>
@@ -232,26 +232,26 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
         <CardContent className="pt-4">
           {data.items.length === 0 ? (
             <p className="py-8 text-center text-sm text-slate-500">
-              {t("admin.orders.empty")}
+              {tAdmin("admin.orders.empty")}
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1040px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
-                    <th className="py-2 pr-2">{t("admin.orders.columns.number")}</th>
-                    <th className="px-2 py-2">{t("admin.orders.columns.createdAt")}</th>
-                    <th className="px-2 py-2">{t("admin.orders.columns.seller")}</th>
-                    <th className="px-2 py-2">{t("admin.orders.columns.product")}</th>
-                    <th className="px-2 py-2 text-right">{t("admin.orders.columns.total")}</th>
-                    <th className="px-2 py-2">{t("admin.orders.columns.customer")}</th>
-                    <th className="px-2 py-2">{t("admin.orders.columns.phone")}</th>
-                    <th className="px-2 py-2">{t("admin.orders.columns.address")}</th>
-                    <th className="px-2 py-2">{t("admin.orders.columns.stage")}</th>
-                    <th className="px-2 py-2">{t("admin.orders.columns.payment")}</th>
-                    <th className="px-2 py-2">{t("admin.orders.columns.fulfillment")}</th>
-                    <th className="px-2 py-2">{t("admin.orders.columns.method")}</th>
-                    <th className="py-2 pl-2">{t("admin.orders.columns.utm")}</th>
+                    <th className="py-2 pr-2">{tAdmin("admin.orders.columns.number")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orders.columns.createdAt")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orders.columns.seller")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orders.columns.product")}</th>
+                    <th className="px-2 py-2 text-right">{tAdmin("admin.orders.columns.total")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orders.columns.customer")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orders.columns.phone")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orders.columns.address")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orders.columns.stage")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orders.columns.payment")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orders.columns.fulfillment")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orders.columns.method")}</th>
+                    <th className="py-2 pl-2">{tAdmin("admin.orders.columns.utm")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -318,7 +318,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
           {data.totalPages > 1 ? (
             <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
               <span className="text-xs text-slate-500">
-                {t("admin.orders.pagination.page", {
+                {tAdmin("admin.orders.pagination.page", {
                   page: data.page,
                   totalPages: data.totalPages,
                 })}
@@ -329,7 +329,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                     href={buildOrdersHref(filters, data.page - 1)}
                     className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                   >
-                    {t("admin.orders.pagination.prev")}
+                    {tAdmin("admin.orders.pagination.prev")}
                   </Link>
                 ) : null}
                 {data.page < data.totalPages ? (
@@ -337,7 +337,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                     href={buildOrdersHref(filters, data.page + 1)}
                     className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                   >
-                    {t("admin.orders.pagination.next")}
+                    {tAdmin("admin.orders.pagination.next")}
                   </Link>
                 ) : null}
               </div>

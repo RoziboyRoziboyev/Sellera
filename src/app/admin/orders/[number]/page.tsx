@@ -15,7 +15,7 @@ import { adminOrderNumberSchema } from "@/lib/admin/filters";
 import { getAdminOrderDetail } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
-import { t } from "@/lib/i18n";
+import { tAdmin } from "@/lib/admin/i18n";
 
 interface AdminOrderDetailPageProps {
   params: Promise<{ number: string }>;
@@ -45,14 +45,14 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
           href="/admin/orders"
           className="text-sm font-medium text-emerald-700 hover:underline"
         >
-          {t("admin.orderDetail.backToOrders")}
+          {tAdmin("admin.orderDetail.backToOrders")}
         </Link>
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold text-slate-900">
-            {t("admin.orderDetail.title", { number: order.number })}
+            {tAdmin("admin.orderDetail.title", { number: order.number })}
           </h1>
           <p className="text-sm text-slate-500">
             {order.workspaceName} ({order.workspaceSlug}) · {order.productName}
@@ -71,42 +71,42 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
         <Card className="bg-white">
           <CardHeader>
             <CardTitle className="text-base">
-              {t("admin.orderDetail.amountsTitle")}
+              {tAdmin("admin.orderDetail.amountsTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-slate-500">{t("admin.orderDetail.subtotal")}</span>
+              <span className="text-slate-500">{tAdmin("admin.orderDetail.subtotal")}</span>
               <span className="tabular-nums">{order.subtotalFormatted}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">{t("admin.orderDetail.discount")}</span>
+              <span className="text-slate-500">{tAdmin("admin.orderDetail.discount")}</span>
               <span className="tabular-nums">{order.discountFormatted}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">{t("admin.orderDetail.deliveryFee")}</span>
+              <span className="text-slate-500">{tAdmin("admin.orderDetail.deliveryFee")}</span>
               <span className="tabular-nums">{order.deliveryFeeFormatted}</span>
             </div>
             <div className="flex justify-between border-t border-slate-100 pt-2 font-semibold">
-              <span>{t("admin.orderDetail.total")}</span>
+              <span>{tAdmin("admin.orderDetail.total")}</span>
               <span className="tabular-nums">{order.totalFormatted}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">{t("admin.orderDetail.prepay")}</span>
+              <span className="text-slate-500">{tAdmin("admin.orderDetail.prepay")}</span>
               <span className="tabular-nums">{order.prepayFormatted}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">{t("admin.orderDetail.paid")}</span>
+              <span className="text-slate-500">{tAdmin("admin.orderDetail.paid")}</span>
               <span className="tabular-nums text-emerald-700 font-medium">
                 {order.paidFormatted}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">{t("admin.orderDetail.cod")}</span>
+              <span className="text-slate-500">{tAdmin("admin.orderDetail.cod")}</span>
               <span className="tabular-nums font-medium">{order.codFormatted}</span>
             </div>
             <div className="flex justify-between border-t border-slate-100 pt-2">
-              <span className="text-slate-500">{t("admin.orders.columns.method")}</span>
+              <span className="text-slate-500">{tAdmin("admin.orders.columns.method")}</span>
               <PaymentMethodLabel value={order.paymentMethod} />
             </div>
           </CardContent>
@@ -115,25 +115,25 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
         <Card className="bg-white">
           <CardHeader>
             <CardTitle className="text-base">
-              {t("admin.orderDetail.customerTitle")}
+              {tAdmin("admin.orderDetail.customerTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <div className="flex justify-between gap-2">
-              <span className="text-slate-500">{t("admin.orderDetail.customerName")}</span>
+              <span className="text-slate-500">{tAdmin("admin.orderDetail.customerName")}</span>
               <span className="font-medium text-right">{order.customerName}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-slate-500">{t("admin.orderDetail.customerPhone")}</span>
+              <span className="text-slate-500">{tAdmin("admin.orderDetail.customerPhone")}</span>
               <span className="font-mono text-right">{order.customerPhoneDisplay}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-slate-500">{t("admin.orderDetail.location")}</span>
+              <span className="text-slate-500">{tAdmin("admin.orderDetail.location")}</span>
               <span className="text-right">{order.location}</span>
             </div>
             <div className="border-t border-slate-100 pt-2">
               <div className="text-xs font-medium text-slate-500">
-                {t("admin.orderDetail.utm")}
+                {tAdmin("admin.orderDetail.utm")}
               </div>
               <div className="mt-1 text-xs text-slate-700">
                 {[
@@ -154,23 +154,23 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
       <Card className="mt-4 bg-white">
         <CardHeader>
           <CardTitle className="text-base">
-            {t("admin.orderDetail.eventsTitle")}
+            {tAdmin("admin.orderDetail.eventsTitle")}
           </CardTitle>
         </CardHeader>
         <CardContent>
           {detail.events.length === 0 ? (
             <p className="text-sm text-slate-500">
-              {t("admin.orderDetail.emptyEvents")}
+              {tAdmin("admin.orderDetail.emptyEvents")}
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-3">{t("admin.orderDetail.columns.time")}</th>
-                    <th className="px-2 py-2">{t("admin.orderDetail.columns.type")}</th>
-                    <th className="px-2 py-2">{t("admin.orderDetail.columns.transition")}</th>
-                    <th className="py-2 pl-2">{t("admin.orderDetail.columns.actor")}</th>
+                    <th className="py-2 pr-3">{tAdmin("admin.orderDetail.columns.time")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.type")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.transition")}</th>
+                    <th className="py-2 pl-2">{tAdmin("admin.orderDetail.columns.actor")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -199,24 +199,24 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
         <Card className="bg-white">
           <CardHeader>
             <CardTitle className="text-base">
-              {t("admin.orderDetail.paymentsTitle")}
+              {tAdmin("admin.orderDetail.paymentsTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {detail.payments.length === 0 ? (
               <p className="text-sm text-slate-500">
-                {t("admin.orderDetail.emptyPayments")}
+                {tAdmin("admin.orderDetail.emptyPayments")}
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[440px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="py-2 pr-2">{t("admin.orderDetail.columns.provider")}</th>
-                      <th className="px-2 py-2">{t("admin.orderDetail.columns.kind")}</th>
-                      <th className="px-2 py-2 text-right">{t("admin.orderDetail.columns.amount")}</th>
-                      <th className="px-2 py-2">{t("admin.orderDetail.columns.state")}</th>
-                      <th className="py-2 pl-2">{t("admin.orderDetail.columns.paidAt")}</th>
+                      <th className="py-2 pr-2">{tAdmin("admin.orderDetail.columns.provider")}</th>
+                      <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.kind")}</th>
+                      <th className="px-2 py-2 text-right">{tAdmin("admin.orderDetail.columns.amount")}</th>
+                      <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.state")}</th>
+                      <th className="py-2 pl-2">{tAdmin("admin.orderDetail.columns.paidAt")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -245,23 +245,23 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
         <Card className="bg-white">
           <CardHeader>
             <CardTitle className="text-base">
-              {t("admin.orderDetail.capiTitle")}
+              {tAdmin("admin.orderDetail.capiTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {detail.capiEvents.length === 0 ? (
               <p className="text-sm text-slate-500">
-                {t("admin.orderDetail.emptyCapi")}
+                {tAdmin("admin.orderDetail.emptyCapi")}
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[420px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="py-2 pr-2">{t("admin.orderDetail.columns.eventName")}</th>
-                      <th className="px-2 py-2">{t("admin.orderDetail.columns.status")}</th>
-                      <th className="px-2 py-2">{t("admin.orderDetail.columns.time")}</th>
-                      <th className="py-2 pl-2">{t("admin.orderDetail.columns.fbtraceId")}</th>
+                      <th className="py-2 pr-2">{tAdmin("admin.orderDetail.columns.eventName")}</th>
+                      <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.status")}</th>
+                      <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.time")}</th>
+                      <th className="py-2 pl-2">{tAdmin("admin.orderDetail.columns.fbtraceId")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -290,24 +290,24 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
       <Card className="mt-4 bg-white">
         <CardHeader>
           <CardTitle className="text-base">
-            {t("admin.orderDetail.outboxTitle")}
+            {tAdmin("admin.orderDetail.outboxTitle")}
           </CardTitle>
         </CardHeader>
         <CardContent>
           {detail.outbox.length === 0 ? (
             <p className="text-sm text-slate-500">
-              {t("admin.orderDetail.emptyOutbox")}
+              {tAdmin("admin.orderDetail.emptyOutbox")}
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[600px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-2">{t("admin.orderDetail.columns.topic")}</th>
-                    <th className="px-2 py-2">{t("admin.orderDetail.columns.status")}</th>
-                    <th className="px-2 py-2 text-right">{t("admin.orderDetail.columns.attempts")}</th>
-                    <th className="px-2 py-2">{t("admin.orderDetail.columns.time")}</th>
-                    <th className="py-2 pl-2">{t("admin.orderDetail.columns.error")}</th>
+                    <th className="py-2 pr-2">{tAdmin("admin.orderDetail.columns.topic")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.status")}</th>
+                    <th className="px-2 py-2 text-right">{tAdmin("admin.orderDetail.columns.attempts")}</th>
+                    <th className="px-2 py-2">{tAdmin("admin.orderDetail.columns.time")}</th>
+                    <th className="py-2 pl-2">{tAdmin("admin.orderDetail.columns.error")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
