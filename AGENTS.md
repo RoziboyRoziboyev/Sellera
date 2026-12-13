@@ -22,7 +22,7 @@ Next.js 16 (App Router, TypeScript strict) · Tailwind v4 · shadcn/ui · Supaba
 6. **Sirlar** (Atmos kalitlari, Meta token, Telegram bot token, CRM kalit) faqat Supabase Vault'da. Jadvalda faqat `secret_id`. Loglarga sir yozma.
 7. **Idempotency**: buyurtma yaratish `idempotency_key` bilan; to'lov callback'i `provider_txn_id` unique bilan; outbox `dedupe_key` bilan.
 8. **Har bir kiruvchi webhook** avval `webhook_logs` ga xom yoziladi, keyin qayta ishlanadi. Imzo noto'g'ri bo'lsa holat o'zgarmaydi.
-9. **UI matnlari** `messages/uz.json` da (MVP faqat o'zbek tili, lekin kalitlar orqali — keyin ru/en qo'shiladi).
+9. **UI matnlari** `messages/uz.json` da (MVP faqat o'zbek tili, lekin kalitlar orqali — keyin ru/en qo'shiladi). Asoschi paneli matnlari — `messages/uz.admin.json` (xaridor bundle'iga tushmasligi uchun).
 10. **Testlar**: pul hisobi, holat o'tishlari, webhook imzosi — unit test majburiy. Har modulda kamida bitta Playwright e2e.
 11. **Migratsiya**: `supabase/migrations/` da, bitta modul = ko'pi bilan bitta yangi migratsiya.
 12. **Commit**: har modul alohida branch (`mvp/m2-lead` va h.k.) va alohida PR. PR tavsifida qabul mezonlari jadvali (✅/❌).

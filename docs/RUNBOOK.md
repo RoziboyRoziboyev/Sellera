@@ -271,3 +271,19 @@ Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tik
 - **Storage fayllari** (`funnel-media` bucket rasmlari — manbalari `pilots/` papkalarida saqlanadi).
 - **Supabase Vault sirlari** (`vault` sxemasi xavfsizlik uchun olinmaydi — Atmos, Meta va `sellera_cron_secret` kalitlari tiklashdan keyin qayta kiritiladi).
 - **`pg_cron` jadvallari** (`supabase/cron.sql` faylidan qayta ishga tushiriladi).
+
+---
+
+## 10. Asoschi paneli (`/admin`): parolni almashtirish va kirish muammolari
+
+1. **Parolni almashtirish:**
+   - Supabase Dashboard → **Authentication → Users** bo'limidan asoschi foydalanuvchisini oching → **Reset password** yoki **Send password recovery** (yoki foydalanuvchini yangi parol bilan yangilang).
+   - Parol o'zgargandan keyin eski sessiyalar ham tugashi uchun kerak bo'lsa **Sign out user** ni bosing.
+2. **403 (`Kirishga ruxsat berilmagan`) chiqsa:**
+   - Vercel → **Settings → Environment Variables** da `ADMIN_EMAILS` qiymati kiritilganini va foydalanuvchi email'i bilan aniq mos kelishini tekshiring (katta-kichik harf farqi yo'q, vergul bilan ajratilgan).
+   - O'zgartirishdan keyin **Redeploy** qiling (`ADMIN_EMAILS` bo'sh bo'lsa panel avtomatik yopiq bo'ladi).
+3. **429 (`Juda ko'p urinish`) chiqsa:**
+   - Login IP bo'yicha daqiqasiga `5` marta va email bo'yicha 15 daqiqada `10` marta cheklangan. 1–15 daqiqa kutib qayta urining.
+4. **Login'dan keyin qayta `/admin/login` ga qaytaraversa:**
+   - Vercel'da `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` va `NEXT_PUBLIC_SITE_URL` (`https://sellera.uz`) to'g'ri ekanini tekshiring.
+   - Brauzerda cookie'lar yoqilganini va `sellera.uz` domenidan kirayotganingizni tekshiring.
