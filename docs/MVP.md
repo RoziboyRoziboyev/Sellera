@@ -362,6 +362,14 @@ ADMIN_EMAILS=
 
 ---
 
+## 12.2. Sotuvchi kabineti (M12 — faqat ko'rish)
+
+- **Maqsad:** pilot sotuvchi `sellera.uz/kabinet` orqali **faqat o'z do'konining** buyurtmalari, lidlari, voronka statistikasi va integratsiya holatini ko'radi. Buyurtma holatini o'zgartirish, voronkani tahrirlash va ommaviy ro'yxatdan o'tish **yo'q** (buyurtma bilan ishlash Telegram guruhda qoladi).
+- **A'zolik (`0010_m12_seller_members.sql`):** `workspace_members` jadvali (`user_id` unikal — MVP'da 1 foydalanuvchi = 1 do'kon; `role = 'viewer'`, `must_change_password`, `email`, `created_by_email`). 0001 dan qolgan `is_member()` va RLS `select` siyosatlari hamda `anon`/`authenticated` jadval grantlari olib tashlanadi — barcha o'qish server tomonda `adminDb()` orqali.
+- **Izolyatsiya:** har bir sotuvchi so'rovi `workspaceId` ni faqat `requireSeller()` dan oladi; barcha query funksiyalari `.eq("workspace_id", workspaceId)` bilan cheklanadi; boshqa do'kon buyurtmasi → `404` (`notFound()`). Akkaunt yaratish, parolni tiklash va kirishni o'chirish faqat `/admin/sellers/[slug]` orqali.
+
+---
+
 ## 13. Modullar va Antigravity promptlari
 
 Har modul: alohida branch → PR → tekshiruv (pastda 14-bo'lim) → merge. Promptni Antigravity'ga to'g'ridan-to'g'ri nusxalang.
@@ -521,6 +529,14 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Atmos bloki faqat ko'rish (`status`, `test_mode`, `store_id` oxirgi 4 belgisi, kalitlar yo'q).
 - [ ] Faollashtirishda Pixel ulanmagan bo'lsa ogohlantirish chiqadi (to'smaydi), Telegram/Meta ogohlantirishlarida sotuvchi sahifasiga havola ko'rinadi.
 - [ ] `onboard:seller` va `funnel:content` voronkani yangilaganda `funnels.updated_at` ni yangilaydi.
+
+### M12 — Sotuvchi kabineti (faqat ko'rish)
+**Qabul mezonlari:**
+- [ ] `0010_m12_seller_members.sql` (`workspace_members` kengaytirilgan, 0001 RLS siyosatlari va `anon`/`authenticated` grantlari olib tashlangan, `is_member` o'chirilgan) va `smoke_m12.sql` CI da o'tadi.
+- [ ] `/kabinet/login`, `/kabinet/parol` (birinchi kirishda majburiy parol almashtirish, joriy parol tekshiruvi rate-limit bilan), `/kabinet` (umumiy ko'rinish + oxirgi 20 buyurtma), `/kabinet/buyurtmalar`, `/kabinet/buyurtmalar/[number]` (boshqa do'kon → 404), `/kabinet/voronkalar`, `/kabinet/sozlamalar` (faqat ko'rish).
+- [ ] `ADMIN_EMAILS` dagi foydalanuvchi `/kabinet` ga kirsa `signOut` qilinmaydi — `/kabinet/admin-eslatma` orqali `/admin` ga yo'naltiriladi; `addSellerMember` admin emailni rad etadi (`auth.admin` chaqirilmaydi).
+- [ ] `/admin/sellers/[slug]` da sotuvchi a'zosi qo'shish, parolni tiklash (bir martalik vaqtinchalik parol), kirishni o'chirish (`ban_duration: "876000h"`).
+- [ ] Sotuvchi matnlari alohida `messages/uz.seller.json` da (`server-only`), `/shop/[slug]` client bundle o'zgarmagan.
 
 ---
 

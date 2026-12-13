@@ -6,6 +6,7 @@ import { GenericStatusBadge } from "@/components/admin/AdminBadges";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
 import { SellerAtmosCard } from "@/components/admin/SellerAtmosCard";
 import { SellerEditForm } from "@/components/admin/SellerEditForm";
+import { SellerMembersCard } from "@/components/admin/SellerMembersCard";
 import { SellerMetaCard } from "@/components/admin/SellerMetaCard";
 import { SellerTelegramCard } from "@/components/admin/SellerTelegramCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,6 +63,7 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
     products,
     funnels,
     auditLog,
+    members,
   } = detail;
 
   return (
@@ -243,6 +245,38 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
             statusError: tAdmin("admin.sellers.detail.atmos.statusError"),
             storeIdLabel: tAdmin("admin.sellers.detail.atmos.storeIdLabel"),
             note: tAdmin("admin.sellers.detail.atmos.note"),
+          }}
+        />
+
+        <SellerMembersCard
+          workspaceId={workspace.id}
+          sellerSlug={workspace.slug}
+          initialMembers={members}
+          labels={{
+            title: tAdmin("admin.sellers.detail.members.title"),
+            description: tAdmin("admin.sellers.detail.members.description"),
+            emailLabel: tAdmin("admin.sellers.detail.members.emailLabel"),
+            emailPlaceholder: tAdmin(
+              "admin.sellers.detail.members.emailPlaceholder",
+            ),
+            addButton: tAdmin("admin.sellers.detail.members.addButton"),
+            addingButton: tAdmin("admin.sellers.detail.members.addingButton"),
+            empty: tAdmin("admin.sellers.detail.members.empty"),
+            mustChangeBadge: tAdmin(
+              "admin.sellers.detail.members.mustChangeBadge",
+            ),
+            activeBadge: tAdmin("admin.sellers.detail.members.activeBadge"),
+            resetButton: tAdmin("admin.sellers.detail.members.resetButton"),
+            removeButton: tAdmin("admin.sellers.detail.members.removeButton"),
+            removeConfirm: tAdmin("admin.sellers.detail.members.removeConfirm"),
+            tempPasswordTitle: tAdmin(
+              "admin.sellers.detail.members.tempPasswordTitle",
+            ),
+            tempPasswordWarning: tAdmin(
+              "admin.sellers.detail.members.tempPasswordWarning",
+            ),
+            copyButton: tAdmin("admin.sellers.detail.members.copyButton"),
+            copiedButton: tAdmin("admin.sellers.detail.members.copiedButton"),
           }}
         />
 

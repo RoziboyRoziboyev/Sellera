@@ -1,0 +1,123 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { connection } from "next/server";
+import { ExternalLink } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { SellerShell } from "@/components/seller/SellerShell";
+import { format as formatMoney, parseDbTiyin } from "@/lib/money";
+import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
+import { getSellerFunnels } from "@/lib/seller/queries";
+import { requireSeller } from "@/lib/seller/require-seller";
+
+async function FunnelsContent() {
+  await connection();
+  const session = await requireSeller({ allowE2EFixtureReadOnly: true });
+  const funnels = await getSellerFunnels(session.workspaceId);
+
+  return (
+    <SellerShell
+      active="funnels"
+      workspaceName={session.workspaceName}
+      telegramConnected={session.telegramConnected}
+      labels={{
+        brand: tSeller("seller.brand"),
+        overview: tSeller("seller.nav.overview"),
+        orders: tSeller("seller.nav.orders"),
+        funnels: tSeller("seller.nav.funnels"),
+        settings: tSeller("seller.nav.settings"),
+        logout: tSeller("seller.nav.logout"),
+        telegramDisconnected: tSeller("seller.banner.telegramDisconnected"),
+      }}
+    >
+      <div className="space-y-4">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">
+            {tSeller("seller.funnels.title")}
+          </h1>
+          <p className="text-sm text-slate-500">
+            {tSeller("seller.funnels.subtitle")}
+          </p>
+        </div>
+
+        <Card>
+          <CardContent className="p-4">
+            {funnels.length === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-500">
+                {tSeller("seller.funnels.empty")}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs text-slate-500">
+                      <th className="py-2 pr-3">
+                        {tSeller("seller.funnels.columns.title")}
+                      </th>
+                      <th className="py-2 pr-3">
+                        {tSeller("seller.funnels.columns.slug")}
+                      </th>
+                      <th className="py-2 pr-3">
+                        {tSeller("seller.funnels.columns.status")}
+                      </th>
+                      <th className="py-2 pr-3">
+                        {tSeller("seller.funnels.columns.price")}
+                      </th>
+                      <th className="py-2 pr-3">
+                        {tSeller("seller.funnels.columns.visits")}
+                      </th>
+                      <th className="py-2 pr-3">
+                        {tSeller("seller.funnels.columns.orders")}
+                      </th>
+                      <th className="py-2">
+                        {tSeller("seller.funnels.columns.link")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {funnels.map((f) => (
+                      <tr key={f.id} className="border-b border-slate-100">
+                        <td className="py-2.5 pr-3 font-medium">
+                          {f.productTitle}
+                        </td>
+                        <td className="py-2.5 pr-3 text-slate-600">
+                          /shop/{f.slug}
+                        </td>
+                        <td className="py-2.5 pr-3 text-xs">
+                          {tSellerDynamic(`seller.funnelStatuses.${f.status}`)}
+                        </td>
+                        <td className="py-2.5 pr-3 whitespace-nowrap">
+                          {formatMoney(parseDbTiyin(f.priceTiyin))}
+                        </td>
+                        <td className="py-2.5 pr-3">{f.visits30d}</td>
+                        <td className="py-2.5 pr-3">{f.orders30d}</td>
+                        <td className="py-2.5">
+                          <Link
+                            href={`/shop/${f.slug}`}
+                            target="_blank"
+                            rel="noopener"
+                            className="inline-flex items-center gap-1 text-emerald-700 hover:underline"
+                          >
+                            {tSeller("seller.funnels.openLanding")}
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </SellerShell>
+  );
+}
+
+export default function KabinetFunnelsPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-50" />}>
+      <FunnelsContent />
+    </Suspense>
+  );
+}

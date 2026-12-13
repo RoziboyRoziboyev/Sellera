@@ -1,0 +1,297 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { ArrowLeft, Phone } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SellerShell } from "@/components/seller/SellerShell";
+import { adminOrderNumberSchema } from "@/lib/admin/filters";
+import { formatTashkentDateTime } from "@/lib/admin/stats";
+import { format as formatMoney, parseDbTiyin } from "@/lib/money";
+import { display as displayPhone } from "@/lib/phone";
+import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
+import { getSellerOrderDetail } from "@/lib/seller/queries";
+import { requireSeller } from "@/lib/seller/require-seller";
+
+async function OrderDetailContent({
+  params,
+}: {
+  params: Promise<{ number: string }>;
+}) {
+  await connection();
+  const session = await requireSeller({ allowE2EFixtureReadOnly: true });
+  const { number: rawNumber } = await params;
+  const parsedNumber = adminOrderNumberSchema.safeParse(rawNumber);
+  if (!parsedNumber.success) {
+    notFound();
+  }
+
+  const order = await getSellerOrderDetail(
+    session.workspaceId,
+    parsedNumber.data,
+  );
+  if (!order) {
+    notFound();
+  }
+
+  return (
+    <SellerShell
+      active="orders"
+      workspaceName={session.workspaceName}
+      telegramConnected={session.telegramConnected}
+      labels={{
+        brand: tSeller("seller.brand"),
+        overview: tSeller("seller.nav.overview"),
+        orders: tSeller("seller.nav.orders"),
+        funnels: tSeller("seller.nav.funnels"),
+        settings: tSeller("seller.nav.settings"),
+        logout: tSeller("seller.nav.logout"),
+        telegramDisconnected: tSeller("seller.banner.telegramDisconnected"),
+      }}
+    >
+      <div className="space-y-6">
+        <div className="flex flex-col gap-2">
+          <Link
+            href="/kabinet/buyurtmalar"
+            className="inline-flex items-center gap-1.5 text-sm text-emerald-700 hover:underline self-start"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            {tSeller("seller.orderDetail.back")}
+          </Link>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">
+                {tSeller("seller.orderDetail.title", { number: order.number })}
+              </h1>
+              <p className="text-xs text-slate-500">
+                {tSeller("seller.orderDetail.createdAt", {
+                  date: formatTashkentDateTime(order.createdAt),
+                })}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs font-medium">
+              <span className="rounded-md bg-slate-100 px-2.5 py-1 text-slate-800">
+                {tSellerDynamic(`seller.stages.${order.stage}`)}
+              </span>
+              <span className="rounded-md bg-slate-100 px-2.5 py-1 text-slate-800">
+                {tSellerDynamic(`seller.paymentStatuses.${order.paymentStatus}`)}
+              </span>
+              <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-emerald-800">
+                {tSellerDynamic(
+                  `seller.fulfillmentStatuses.${order.fulfillmentStatus}`,
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <p className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
+          {tSeller("seller.orderDetail.telegramNote")}
+        </p>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {tSeller("seller.orderDetail.customerTitle")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">
+                  {tSeller("seller.orderDetail.name")}
+                </span>
+                <span className="font-medium">{order.customerName}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">
+                  {tSeller("seller.orderDetail.phone")}
+                </span>
+                {order.customerPhone ? (
+                  <a
+                    href={`tel:+${order.customerPhone}`}
+                    className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline"
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                    {displayPhone(order.customerPhone)}
+                  </a>
+                ) : (
+                  <span>—</span>
+                )}
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">
+                  {tSeller("seller.orderDetail.region")}
+                </span>
+                <span>{order.region ?? "—"}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">
+                  {tSeller("seller.orderDetail.district")}
+                </span>
+                <span>{order.district ?? "—"}</span>
+              </div>
+              {order.address && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">
+                    {tSeller("seller.orderDetail.address")}
+                  </span>
+                  <span className="text-right">{order.address}</span>
+                </div>
+              )}
+              {order.comment && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">
+                    {tSeller("seller.orderDetail.comment")}
+                  </span>
+                  <span className="text-right">{order.comment}</span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {tSeller("seller.orderDetail.amountTitle")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">
+                  {tSeller("seller.orderDetail.product")}
+                </span>
+                <span className="font-medium">{order.productTitle}</span>
+              </div>
+              {order.offerTitle && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">
+                    {tSeller("seller.orderDetail.offer")}
+                  </span>
+                  <span>{order.offerTitle}</span>
+                </div>
+              )}
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">
+                  {tSeller("seller.orderDetail.quantity")}
+                </span>
+                <span>{order.quantity}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">
+                  {tSeller("seller.orderDetail.unitPrice")}
+                </span>
+                <span>{formatMoney(parseDbTiyin(order.unitPriceTiyin))}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">
+                  {tSeller("seller.orderDetail.discount")}
+                </span>
+                <span>{formatMoney(parseDbTiyin(order.discountTiyin))}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">
+                  {tSeller("seller.orderDetail.delivery")}
+                </span>
+                <span>{formatMoney(parseDbTiyin(order.deliveryFeeTiyin))}</span>
+              </div>
+              <div className="flex justify-between gap-2 border-t border-slate-200 pt-2 font-semibold">
+                <span>{tSeller("seller.orderDetail.total")}</span>
+                <span>{formatMoney(parseDbTiyin(order.totalTiyin))}</span>
+              </div>
+              {order.paymentMethod && (
+                <div className="flex justify-between gap-2 text-xs text-slate-600">
+                  <span>{tSeller("seller.orderDetail.paymentMethod")}</span>
+                  <span>
+                    {tSellerDynamic(
+                      `seller.paymentMethods.${order.paymentMethod}`,
+                    )}
+                  </span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {tSeller("seller.orderDetail.timelineTitle")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {order.events.length === 0 ? (
+                <p className="text-sm text-slate-500">
+                  {tSeller("seller.orderDetail.emptyTimeline")}
+                </p>
+              ) : (
+                <ul className="space-y-2 text-sm">
+                  {order.events.map((ev) => (
+                    <li
+                      key={ev.id}
+                      className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5"
+                    >
+                      <span>{tSellerDynamic(`seller.events.${ev.type}`)}</span>
+                      <span className="text-xs text-slate-500">
+                        {formatTashkentDateTime(ev.createdAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {tSeller("seller.orderDetail.paymentsTitle")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {order.payments.length === 0 ? (
+                <p className="text-sm text-slate-500">
+                  {tSeller("seller.orderDetail.emptyPayments")}
+                </p>
+              ) : (
+                <ul className="space-y-2 text-sm">
+                  {order.payments.map((p) => (
+                    <li
+                      key={p.id}
+                      className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5"
+                    >
+                      <div>
+                        <span className="font-medium uppercase">
+                          {p.provider}
+                        </span>{" "}
+                        <span className="text-xs text-slate-500">
+                          ({p.state})
+                        </span>
+                      </div>
+                      <span className="font-medium">
+                        {formatMoney(parseDbTiyin(p.amountTiyin))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </SellerShell>
+  );
+}
+
+export default function KabinetOrderDetailPage({
+  params,
+}: {
+  params: Promise<{ number: string }>;
+}) {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-50" />}>
+      <OrderDetailContent params={params} />
+    </Suspense>
+  );
+}

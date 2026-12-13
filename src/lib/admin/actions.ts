@@ -341,3 +341,100 @@ export async function saveSellerMetaAction(input: {
     usdRateUzs: result.usdRateUzs,
   };
 }
+
+function mapMemberFailureCode(code: string): MutationFailure["code"] {
+  if (code === "ADMIN_EMAIL_FORBIDDEN") return "VALIDATION";
+  if (code === "ALREADY_MEMBER" || code === "OTHER_WORKSPACE") return "CONFLICT";
+  if (code === "NOT_FOUND") return "NOT_FOUND";
+  if (code === "VALIDATION") return "VALIDATION";
+  return "DB_ERROR";
+}
+
+export async function addSellerMemberAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+  email: string;
+}): Promise<
+  ActionResult<{ userId: string; email: string; temporaryPassword: string }>
+> {
+  const admin = await requireAdmin();
+  const { addSellerMember } = await import("./members");
+  const { createSupabaseSellerMemberStore } = await import("./members-store");
+  const result = await addSellerMember(createSupabaseSellerMemberStore(), {
+    workspaceId: input.workspaceId,
+    email: input.email,
+    actorEmail: admin.email,
+  });
+  if (!result.ok) {
+    return {
+      ok: false,
+      code: mapMemberFailureCode(result.code),
+      error: result.error,
+    };
+  }
+  revalidatePath(`/admin/sellers/${input.sellerSlug}`);
+  return {
+    ok: true,
+    userId: result.userId,
+    email: result.email,
+    temporaryPassword: result.temporaryPassword,
+  };
+}
+
+export async function resetSellerMemberPasswordAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+  userId: string;
+}): Promise<
+  ActionResult<{ userId: string; email: string; temporaryPassword: string }>
+> {
+  const admin = await requireAdmin();
+  const { resetSellerMemberPassword } = await import("./members");
+  const { createSupabaseSellerMemberStore } = await import("./members-store");
+  const result = await resetSellerMemberPassword(
+    createSupabaseSellerMemberStore(),
+    {
+      workspaceId: input.workspaceId,
+      userId: input.userId,
+      actorEmail: admin.email,
+    },
+  );
+  if (!result.ok) {
+    return {
+      ok: false,
+      code: mapMemberFailureCode(result.code),
+      error: result.error,
+    };
+  }
+  revalidatePath(`/admin/sellers/${input.sellerSlug}`);
+  return {
+    ok: true,
+    userId: result.userId,
+    email: result.email,
+    temporaryPassword: result.temporaryPassword,
+  };
+}
+
+export async function removeSellerMemberAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+  userId: string;
+}): Promise<ActionResult<{ email: string }>> {
+  const admin = await requireAdmin();
+  const { removeSellerMember } = await import("./members");
+  const { createSupabaseSellerMemberStore } = await import("./members-store");
+  const result = await removeSellerMember(createSupabaseSellerMemberStore(), {
+    workspaceId: input.workspaceId,
+    userId: input.userId,
+    actorEmail: admin.email,
+  });
+  if (!result.ok) {
+    return {
+      ok: false,
+      code: mapMemberFailureCode(result.code),
+      error: result.error,
+    };
+  }
+  revalidatePath(`/admin/sellers/${input.sellerSlug}`);
+  return { ok: true, email: result.email };
+}

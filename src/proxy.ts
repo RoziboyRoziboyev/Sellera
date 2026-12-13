@@ -6,11 +6,15 @@ import {
   isE2EAdminReadOnlyCookieAllowed,
   parseAdminEmails,
 } from "@/lib/admin/auth";
+import {
+  E2E_SELLER_COOKIE_NAME,
+  isE2ESellerCookieAllowed,
+} from "@/lib/seller/auth";
 import { tAdmin } from "@/lib/admin/i18n";
 import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
 
 export const config = {
-  matcher: ["/admin", "/admin/:path*"],
+  matcher: ["/admin", "/admin/:path*", "/kabinet", "/kabinet/:path*"],
 };
 
 function applySecurityHeaders(response: NextResponse): NextResponse {
@@ -35,6 +39,43 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+
+  if (pathname === "/kabinet" || pathname.startsWith("/kabinet/")) {
+    if (pathname === "/kabinet/login") {
+      return applySecurityHeaders(NextResponse.next());
+    }
+    if (
+      isE2ESellerCookieAllowed({
+        cookieValue: request.cookies.get(E2E_SELLER_COOKIE_NAME)?.value,
+        method: request.method,
+        e2eEnabled: isE2EFixturesEnabled(),
+        hasNextActionHeader: request.headers.has("next-action"),
+      })
+    ) {
+      return applySecurityHeaders(NextResponse.next());
+    }
+    if (!supabaseUrl || !supabaseAnonKey) {
+      return redirectTo(request, "/kabinet/login");
+    }
+    const response = NextResponse.next({ request });
+    const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          for (const { name, value, options } of cookiesToSet) {
+            response.cookies.set(name, value, options);
+          }
+        },
+      },
+    });
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
+      return redirectTo(request, "/kabinet/login");
+    }
+    return applySecurityHeaders(response);
+  }
 
   if (pathname === "/admin/login") {
     if (
