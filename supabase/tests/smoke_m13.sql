@@ -18,8 +18,8 @@ begin
   insert into public.workspaces (id, name, slug)
   values (v_ws_id, 'M13 Smoke Shop', 'm13-smoke-' || substr(v_ws_id::text, 1, 8));
 
-  insert into public.products (id, workspace_id, name, price_tiyin)
-  values (v_prod_id, v_ws_id, 'M13 Mahsulot', 10000000);
+  insert into public.products (id, workspace_id, name)
+  values (v_prod_id, v_ws_id, 'M13 Mahsulot');
 
   insert into public.funnels (id, workspace_id, product_id, slug, status, price_tiyin, delivery_fee_tiyin)
   values (v_funnel_id, v_ws_id, v_prod_id, 'm13-funnel-' || substr(v_ws_id::text, 1, 8), 'active', 10000000, 2000000);
@@ -29,9 +29,10 @@ begin
 
   -- 1) Lid yaratish -> lead_delivery_fee_tiyin = voronka yetkazish narxi (2 000 000)
   select * into v_lead1 from public.create_lead_order(
-    v_ws_id, v_funnel_id, v_prod_id, v_offer_id,
-    'Ali', '998901234501', 1, 10000000, 2000000,
-    'm13_tok_1_' || substr(v_ws_id::text, 1, 8), 'idemp_m13_1_' || substr(v_ws_id::text, 1, 8)
+    v_ws_id, v_funnel_id, v_offer_id,
+    'idemp_m13_1_' || substr(v_ws_id::text, 1, 8),
+    'm13_tok_1_' || substr(v_ws_id::text, 1, 8),
+    'Ali', '998901234501'
   );
 
   select lead_delivery_fee_tiyin into v_lead_deliv
@@ -92,9 +93,10 @@ begin
 
   -- 3) start_payment('full') delivery=0 bilan o'tadi, keyin abandoned -> COD eski lead_delivery_fee_tiyin bilan
   select * into v_lead2 from public.create_lead_order(
-    v_ws_id, v_funnel_id, v_prod_id, v_offer_id,
-    'Vali', '998901234502', 1, 10000000, 2000000,
-    'm13_tok_2_' || substr(v_ws_id::text, 1, 8), 'idemp_m13_2_' || substr(v_ws_id::text, 1, 8)
+    v_ws_id, v_funnel_id, v_offer_id,
+    'idemp_m13_2_' || substr(v_ws_id::text, 1, 8),
+    'm13_tok_2_' || substr(v_ws_id::text, 1, 8),
+    'Vali', '998901234502'
   );
 
   select * into v_pay from public.start_payment(
@@ -117,9 +119,10 @@ begin
 
   -- 4) Noto'g'ri total, manfiy chegirma, chegirma > subtotal, prepay > total -> PRICE_MISMATCH
   select * into v_lead3 from public.create_lead_order(
-    v_ws_id, v_funnel_id, v_prod_id, v_offer_id,
-    'Gani', '998901234503', 1, 10000000, 2000000,
-    'm13_tok_3_' || substr(v_ws_id::text, 1, 8), 'idemp_m13_3_' || substr(v_ws_id::text, 1, 8)
+    v_ws_id, v_funnel_id, v_offer_id,
+    'idemp_m13_3_' || substr(v_ws_id::text, 1, 8),
+    'm13_tok_3_' || substr(v_ws_id::text, 1, 8),
+    'Gani', '998901234503'
   );
 
   -- Noto'g'ri total
