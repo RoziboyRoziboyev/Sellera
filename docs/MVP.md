@@ -357,7 +357,7 @@ ADMIN_EMAILS=
 - **Xavfsizlik:** Supabase Auth (email + parol, foydalanuvchi Dashboard'da qo'lda yaratiladi) + `ADMIN_EMAILS` ruxsat ro'yxati (`ADMIN_EMAILS` bo'sh bo'lsa panel yopiq). Ikki qatlamli himoya: `src/proxy.ts` va har bir server sahifasi/route'ida `requireAdmin()` (`supabase.auth.getUser()`). Barcha sahifalar `noindex, nofollow`, keshsiz (`connection()`), Vault sirlariga murojaat yo'q.
 - **Bosqichlar:**
   - **M11-A (faqat ko'rish / read-only):** `/admin` (umumiy ko'rinish), `/admin/orders` (ro'yxat va filtrlar), `/admin/orders/[number]` (buyurtma tafsiloti), `/admin/sellers` (sotuvchilar va voronkalar), `/admin/health` (outbox, CAPI, webhook, `/api/health`).
-  - **M11-B:** sotuvchi va voronkalarni yaratish hamda tahrirlash.
+  - **M11-B:** sotuvchi (`workspaces`) va voronkalarni (`products`, `funnels`, `funnel_offers`, `funnels.content`, holat) panel orqali yaratish va tahrirlash (`onboard:seller` va `funnel:content` o'rnini bosadi), `POST /api/admin/upload` orqali rasm yuklash, `/admin/funnels/[slug]/preview` (Pixel va `/api/v1/visits` siz) va `admin_audit_log` (`0009_m11_admin_audit.sql`).
   - **M11-C:** Telegram va Meta integratsiyalarini panel ichidan ulash.
 
 ---
@@ -503,6 +503,16 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `/admin`, `/admin/orders`, `/admin/orders/[number]`, `/admin/sellers`, `/admin/health` faqat o'qish rejimida, `count: "exact", head: true` bilan sanash (1000-qator chegarasi yo'q).
 - [ ] Barcha `/admin` sahifalari `noindex, nofollow`, `robots.ts` da disallow, `sitemap.ts` da yo'q, `/shop` landing JS hajmi o'zgarmagan.
 - [ ] Vault sirlari o'qilmaydi, `provider_payload`/`payload`/`headers`/`body`/`public_token` chiqarilmaydi, xato matnlari `sanitizeSentryString` bilan tozalanadi.
+
+### M11-B — Asoschi paneli (sotuvchi va voronka yaratish/tahrirlash)
+**Qabul mezonlari:**
+- [ ] Har server action va `POST /api/admin/upload` birinchi qatorda qat'iy `requireAdmin()` / `requireAdminRoute()` (`isSameOriginRequest`) bilan himoyalangan; E2E cookie (`sellera_e2e_admin=1`) hech qachon yozish amallarida va production'da ishlamaydi.
+- [ ] `/admin/sellers/new` va `/admin/sellers/[slug]` do'kon yaratish/tahrirlash (`workspaces.updated_at` optimistic lock, zaxiralangan sluglar rad) hamda oxirgi 20 ta `admin_audit_log` (`before`/`after`) ni ko'rsatadi.
+- [ ] `/admin/funnels/new` va `/admin/funnels/[slug]/settings` narxni faqat `fromSoum` orqali `bigint` tiyinga aylantiradi, `abandon_after_sec` (60–3600), paketlar sinxronizatsiyasi (`planFunnelOffersSync` / `applyFunnelOffersSync` + ochiq buyurtmalar ogohlantirishi), draft-only slug o'zgartirish va raw `updated_at` lock bilan ishlaydi.
+- [ ] `/admin/funnels/[slug]/content` va `/api/admin/upload` faqat JPG/PNG/WebP (≤ 3 MB, magic bytes tekshiruvi), Toshkent vaqtidagi countdown (UTC ga o'tkazish), `verified` sharh ogohlantirishi va `updateTag(funnelCacheTag(...))` kesh tozalashi bilan ishlaydi.
+- [ ] Faollashtirish (`draft/paused/archived → active`) sarlavha, kamida 1 rasm, kamida 1 paket (1 ta default) va narx > 0 bo'lmasa rad etiladi; Telegram ulanmagan bo'lsa ogohlantirish bilan ruxsat etiladi.
+- [ ] `/admin/funnels/[slug]/preview` `noindex`, Pixel va `/api/v1/visits` siz hamda o'chirilgan forma bilan ochiladi; `/shop/[slug]` client bundle hajmi oshmagan.
+- [ ] `0009_m11_admin_audit.sql` (`admin_audit_log` faqat `service_role`, RLS yoqilgan) va `smoke_m11.sql` CI da o'tadi.
 
 ---
 

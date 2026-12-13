@@ -1,0 +1,313 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { GenericStatusBadge } from "@/components/admin/AdminBadges";
+import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
+import { SellerEditForm } from "@/components/admin/SellerEditForm";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { tAdmin, type AdminMessageKey } from "@/lib/admin/i18n";
+import { getAdminSellerDetail } from "@/lib/admin/queries";
+import { requireAdmin } from "@/lib/admin/require-admin";
+import { formatTashkentDateTime } from "@/lib/admin/stats";
+
+interface AdminSellerDetailPageProps {
+  params: Promise<{ slug: string }>;
+}
+
+const AUDIT_ACTION_KEYS: Record<string, AdminMessageKey> = {
+  "seller.created": "admin.auditActions.sellerCreated",
+  "seller.updated": "admin.auditActions.sellerUpdated",
+  "funnel.created": "admin.auditActions.funnelCreated",
+  "funnel.settings_updated": "admin.auditActions.funnelSettingsUpdated",
+  "funnel.content_updated": "admin.auditActions.funnelContentUpdated",
+  "funnel.status_changed": "admin.auditActions.funnelStatusChanged",
+  "media.uploaded": "admin.auditActions.mediaUploaded",
+};
+
+function summarizeJsonDiff(
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown> | null,
+): string {
+  const b = before ? JSON.stringify(before) : "—";
+  const a = after ? JSON.stringify(after) : "—";
+  if (before && after) return `${b} → ${a}`;
+  if (after) return a;
+  return b;
+}
+
+async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
+  await connection();
+  const admin = await requireAdmin({ allowE2EFixtureReadOnly: true });
+  const { slug } = await params;
+
+  const detail = await getAdminSellerDetail(slug);
+  if (!detail) {
+    notFound();
+  }
+
+  const { workspace, products, funnels, auditLog } = detail;
+
+  return (
+    <AdminShell activeNav="sellers" adminEmail={admin.email}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <Link
+          href="/admin/sellers"
+          className="text-sm font-medium text-emerald-700 hover:underline"
+        >
+          {tAdmin("admin.sellers.detail.backToList")}
+        </Link>
+
+        <Link
+          href={`/admin/funnels/new?seller=${encodeURIComponent(workspace.slug)}`}
+          className="inline-flex h-9 items-center rounded-lg bg-emerald-600 px-3.5 text-sm font-medium text-white hover:bg-emerald-700"
+        >
+          {tAdmin("admin.sellers.detail.newFunnelButton")}
+        </Link>
+      </div>
+
+      <div className="space-y-4">
+        <Card className="bg-white">
+          <CardHeader>
+            <CardTitle className="text-lg">
+              <h1>
+                {workspace.name}{" "}
+                <span className="font-mono text-sm font-normal text-slate-500">
+                  ({workspace.slug})
+                </span>
+              </h1>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <SellerEditForm
+              workspaceId={workspace.id}
+              slug={workspace.slug}
+              initialName={workspace.name}
+              initialUpdatedAt={workspace.updatedAt}
+              labels={{
+                nameLabel: tAdmin("admin.sellers.detail.nameLabel"),
+                saveName: tAdmin("admin.sellers.detail.saveName"),
+                savingName: tAdmin("admin.sellers.detail.savingName"),
+                savedName: tAdmin("admin.sellers.detail.savedName"),
+              }}
+            />
+
+            <div className="grid grid-cols-1 gap-3 pt-2 text-xs sm:grid-cols-3">
+              <div className="rounded-lg border border-slate-200 p-3">
+                <div className="font-semibold text-slate-700">
+                  {tAdmin("admin.sellers.telegramLabel")}
+                </div>
+                <div className="mt-1">
+                  {workspace.telegramChatId
+                    ? tAdmin("admin.sellers.connected")
+                    : tAdmin("admin.sellers.notConnected")}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-200 p-3">
+                <div className="font-semibold text-slate-700">
+                  {tAdmin("admin.sellers.pixelId")}
+                </div>
+                <div className="mt-1 font-mono">
+                  {workspace.metaPixelId ?? "—"}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-200 p-3">
+                <div className="font-semibold text-slate-700">
+                  {tAdmin("admin.sellers.createdAt")}
+                </div>
+                <div className="mt-1">
+                  {formatTashkentDateTime(workspace.createdAt)}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardHeader>
+            <CardTitle className="text-base">
+              {tAdmin("admin.sellers.detail.funnelsTitle")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {funnels.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                {tAdmin("admin.sellers.detail.emptyFunnels")}
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {funnels.map((funnel) => (
+                  <div
+                    key={funnel.id}
+                    className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm font-semibold text-slate-900">
+                          {funnel.slug}
+                        </span>
+                        <GenericStatusBadge value={funnel.status} />
+                        <span className="font-medium tabular-nums">
+                          {funnel.priceFormatted}
+                        </span>
+                        {funnel.oldPriceFormatted ? (
+                          <span className="text-slate-400 line-through tabular-nums">
+                            {funnel.oldPriceFormatted}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        <Link
+                          href={`/admin/funnels/${encodeURIComponent(funnel.slug)}/settings`}
+                          className="font-medium text-emerald-700 hover:underline"
+                        >
+                          {tAdmin("admin.sellers.settingsLink")}
+                        </Link>
+                        <Link
+                          href={`/admin/funnels/${encodeURIComponent(funnel.slug)}/content`}
+                          className="font-medium text-emerald-700 hover:underline"
+                        >
+                          {tAdmin("admin.sellers.contentLink")}
+                        </Link>
+                        <Link
+                          href={`/admin/funnels/${encodeURIComponent(funnel.slug)}/preview`}
+                          className="font-medium text-slate-700 hover:underline"
+                        >
+                          {tAdmin("admin.sellers.previewLink")}
+                        </Link>
+                        <Link
+                          href={`/shop/${encodeURIComponent(funnel.slug)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-slate-600 hover:underline"
+                        >
+                          {tAdmin("admin.sellers.landingLink")} ↗
+                        </Link>
+                      </div>
+                    </div>
+
+                    {funnel.offers.length > 0 ? (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {funnel.offers.map((offer) => (
+                          <span
+                            key={offer.id}
+                            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-slate-700"
+                          >
+                            <span>
+                              {offer.quantity}x ({offer.title}):
+                            </span>
+                            <strong className="tabular-nums">
+                              {offer.priceFormatted}
+                            </strong>
+                            {offer.isDefault ? (
+                              <span className="text-emerald-700">
+                                · {tAdmin("admin.sellers.defaultOffer")}
+                              </span>
+                            ) : null}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardHeader>
+            <CardTitle className="text-base">
+              {tAdmin("admin.sellers.detail.productsTitle")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {products.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                {tAdmin("admin.sellers.detail.emptyProducts")}
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100 text-sm">
+                {products.map((p) => (
+                  <li key={p.id} className="flex flex-wrap justify-between gap-2 py-2">
+                    <span className="font-medium text-slate-900">{p.name}</span>
+                    <span className="font-mono text-xs text-slate-500">
+                      {p.mxikCode ? `MXIK: ${p.mxikCode}` : "MXIK yo'q"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white">
+          <CardHeader>
+            <CardTitle className="text-base">
+              {tAdmin("admin.sellers.detail.auditTitle")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {auditLog.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                {tAdmin("admin.sellers.detail.emptyAudit")}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500">
+                      <th className="py-2 pr-3">
+                        {tAdmin("admin.sellers.detail.colTime")}
+                      </th>
+                      <th className="px-2 py-2">
+                        {tAdmin("admin.sellers.detail.colActor")}
+                      </th>
+                      <th className="px-2 py-2">
+                        {tAdmin("admin.sellers.detail.colAction")}
+                      </th>
+                      <th className="py-2 pl-2">
+                        {tAdmin("admin.sellers.detail.colDetails")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {auditLog.map((entry) => {
+                      const actionKey = AUDIT_ACTION_KEYS[entry.action];
+                      const label = actionKey ? tAdmin(actionKey) : entry.action;
+                      return (
+                        <tr key={entry.id}>
+                          <td className="whitespace-nowrap py-2 pr-3 text-slate-500">
+                            {formatTashkentDateTime(entry.createdAt)}
+                          </td>
+                          <td className="px-2 py-2 font-mono text-slate-700">
+                            {entry.actorEmail}
+                          </td>
+                          <td className="px-2 py-2 font-medium text-slate-900">
+                            {label}
+                          </td>
+                          <td className="max-w-md break-all py-2 pl-2 font-mono text-[11px] text-slate-600">
+                            {summarizeJsonDiff(entry.before, entry.after)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </AdminShell>
+  );
+}
+
+export default function AdminSellerDetailPage(props: AdminSellerDetailPageProps) {
+  return (
+    <Suspense fallback={<AdminPageSkeleton />}>
+      <SellerDetailContent params={props.params} />
+    </Suspense>
+  );
+}

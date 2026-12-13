@@ -20,7 +20,8 @@ test.describe("Admin panel access protection & robots", () => {
     expect(response?.status()).toBe(200);
 
     const robotsMeta = await page
-      .locator('meta[name="robots"]')
+      .locator('head meta[name="robots"]')
+      .first()
       .getAttribute("content");
     expect(robotsMeta).toContain("noindex");
     expect(robotsMeta).toContain("nofollow");
@@ -43,5 +44,69 @@ test.describe("Admin panel access protection & robots", () => {
     expect(sitemapRes.status()).toBe(200);
     const sitemapText = await sitemapRes.text();
     expect(sitemapText).not.toContain("/admin");
+  });
+
+  test("unauthenticated requests to M11-B edit pages redirect to /admin/login", async ({
+    page,
+  }) => {
+    for (const path of [
+      "/admin/sellers/new",
+      "/admin/funnels/test-mahsulot/content",
+      "/admin/funnels/test-mahsulot/settings",
+    ]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/admin\/login/);
+    }
+  });
+
+  test("preview renders with noindex, disabled form, banner, and zero Pixel/visits requests", async ({
+    page,
+    context,
+  }) => {
+    await context.addCookies([
+      {
+        name: "sellera_e2e_admin",
+        value: "1",
+        domain: "127.0.0.1",
+        path: "/",
+      },
+      {
+        name: "sellera_e2e_admin",
+        value: "1",
+        domain: "localhost",
+        path: "/",
+      },
+    ]);
+
+    const visitRequests: string[] = [];
+    const pixelRequests: string[] = [];
+    page.on("request", (req) => {
+      const url = req.url();
+      if (url.includes("/api/v1/visits")) visitRequests.push(url);
+      if (url.includes("fbevents.js") || url.includes("facebook.net")) {
+        pixelRequests.push(url);
+      }
+    });
+
+    const response = await page.goto("/admin/funnels/test/preview");
+    expect(response?.status()).toBe(200);
+
+    await expect(page.getByText("Bu oldindan ko'rish")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Buyurtma berish" }),
+    ).toBeDisabled();
+
+    const robotsContents = await page
+      .locator('head meta[name="robots"]')
+      .evaluateAll((els) =>
+        els.map((el) => el.getAttribute("content") ?? ""),
+      );
+    expect(robotsContents.length).toBeGreaterThan(0);
+    expect(robotsContents.some((c) => c.includes("noindex"))).toBe(true);
+
+    // Sahifa yuklanishi tugagach Pixel va visits so'rovlari yo'qligini tekshirish
+    await expect(page.locator("script[src*='fbevents.js']")).toHaveCount(0);
+    expect(visitRequests).toEqual([]);
+    expect(pixelRequests).toEqual([]);
   });
 });

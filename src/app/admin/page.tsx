@@ -94,8 +94,15 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
                         >
                           {row.workspaceName}
                         </Link>
-                        <div className="text-xs text-slate-400">
-                          {row.workspaceSlug}
+                        <div className="flex items-center gap-2 text-xs text-slate-400">
+                          <span>{row.workspaceSlug}</span>
+                          <span>·</span>
+                          <Link
+                            href={`/admin/sellers/${encodeURIComponent(row.workspaceSlug)}`}
+                            className="text-emerald-700 hover:underline"
+                          >
+                            {tAdmin("admin.sellers.detailLink")}
+                          </Link>
                         </div>
                       </td>
                       <td className="px-2 py-2.5 text-right tabular-nums">{row.visits}</td>

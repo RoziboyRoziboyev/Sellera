@@ -55,7 +55,13 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
             {tAdmin("admin.orderDetail.title", { number: order.number })}
           </h1>
           <p className="text-sm text-slate-500">
-            {order.workspaceName} ({order.workspaceSlug}) · {order.productName}
+            <Link
+              href={`/admin/sellers/${encodeURIComponent(order.workspaceSlug)}`}
+              className="font-medium text-emerald-700 hover:underline"
+            >
+              {order.workspaceName} ({order.workspaceSlug})
+            </Link>{" "}
+            · {order.productName}
             {order.offerTitle ? ` · ${order.offerTitle}` : ""} ·{" "}
             {formatTashkentDateTime(order.createdAt)}
           </p>

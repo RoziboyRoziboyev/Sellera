@@ -26,11 +26,12 @@ import {
   type DesiredFunnelOffer,
   type ExistingFunnelRef,
   type FunnelOffersSyncPlan,
-  type FunnelOffersSyncStore,
 } from "../src/lib/funnel/seed-helpers";
 import {
   createSupabaseAtmosStore,
   createSupabaseMetaCapiStore,
+  createSupabaseOffersStore,
+  createSupabaseProductStore,
 } from "../src/lib/funnel/supabase-integration-store";
 import { fromSoum } from "../src/lib/money";
 
@@ -159,70 +160,7 @@ async function main() {
       : []),
   ];
 
-  const offersStore: FunnelOffersSyncStore = {
-    async listOffers(workspaceId, funnelId) {
-      const { data, error } = await db
-        .from("funnel_offers")
-        .select("id, title, quantity, price_tiyin, badge, is_default, sort")
-        .eq("workspace_id", workspaceId)
-        .eq("funnel_id", funnelId);
-      if (error) throw error;
-      return (data ?? []).map((row) => ({
-        id: String(row.id),
-        title: String(row.title),
-        quantity: Number(row.quantity),
-        price_tiyin: String(row.price_tiyin),
-        badge: row.badge ? String(row.badge) : null,
-        is_default: Boolean(row.is_default),
-        sort: Number(row.sort),
-      }));
-    },
-    async countOrdersForOffer(workspaceId, offerId) {
-      const { count, error } = await db
-        .from("orders")
-        .select("id", { count: "exact", head: true })
-        .eq("workspace_id", workspaceId)
-        .eq("offer_id", offerId);
-      if (error) throw error;
-      return count ?? 0;
-    },
-    async countOpenOrdersForOffer(workspaceId, offerId) {
-      const { count, error } = await db
-        .from("orders")
-        .select("id", { count: "exact", head: true })
-        .eq("workspace_id", workspaceId)
-        .eq("offer_id", offerId)
-        .eq("payment_status", "unpaid")
-        .neq("stage", "abandoned")
-        .neq("fulfillment_status", "cancelled");
-      if (error) throw error;
-      return count ?? 0;
-    },
-    async updateOffer(workspaceId, offerId, patch) {
-      const { error } = await db
-        .from("funnel_offers")
-        .update(patch)
-        .eq("id", offerId)
-        .eq("workspace_id", workspaceId);
-      if (error) throw error;
-    },
-    async insertOffer(workspaceId, funnelId, offer) {
-      const { error } = await db.from("funnel_offers").insert({
-        ...offer,
-        workspace_id: workspaceId,
-        funnel_id: funnelId,
-      });
-      if (error) throw error;
-    },
-    async deleteOffer(workspaceId, offerId) {
-      const { error } = await db
-        .from("funnel_offers")
-        .delete()
-        .eq("id", offerId)
-        .eq("workspace_id", workspaceId);
-      if (error) throw error;
-    },
-  };
+  const offersStore = createSupabaseOffersStore(db);
 
   // 1. Pre-flight: workspace, voronka egasi va paketlar sinxronizatsiya rejasi (hech narsa yozishdan oldin)
   const envMetaPixelId = process.env.META_PIXEL_ID?.trim() || null;
@@ -299,32 +237,7 @@ async function main() {
 
   // 2. Mahsulotni yaratish/yangilash (voronka mavjud bo'lsa product_id qayta ishlatiladi)
   const product = await upsertPilotProduct(
-    {
-      async updateProduct(productId, workspaceId, patch) {
-        const { data, error } = await db
-          .from("products")
-          .update(patch)
-          .eq("id", productId)
-          .eq("workspace_id", workspaceId)
-          .select("id")
-          .single();
-        if (error || !data) {
-          throw error ?? new Error("Mahsulot yangilanmadi");
-        }
-        return { id: String(data.id) };
-      },
-      async insertProduct(inputRow) {
-        const { data, error } = await db
-          .from("products")
-          .insert(inputRow)
-          .select("id")
-          .single();
-        if (error || !data) {
-          throw error ?? new Error("Mahsulot yaratilmadi");
-        }
-        return { id: String(data.id) };
-      },
-    },
+    createSupabaseProductStore(db),
     {
       workspaceId: ws.id,
       existingProductId: existingFunnel?.product_id ?? null,

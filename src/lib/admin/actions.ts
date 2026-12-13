@@ -1,0 +1,245 @@
+"use server";
+
+import { revalidatePath, updateTag } from "next/cache";
+import { adminDb } from "@/lib/db/admin";
+import { funnelCacheTag } from "@/lib/funnel/queries";
+import { requireAdmin } from "@/lib/admin/require-admin";
+import {
+  changeFunnelStatus,
+  createFunnelWithProduct,
+  createSeller,
+  updateFunnelContent,
+  updateFunnelSettings,
+  updateSellerName,
+  type MutationFailure,
+} from "@/lib/admin/mutations";
+import {
+  tashkentLocalInputToUtcIso,
+  type FunnelSettingsInput,
+  type FunnelStatus,
+} from "@/lib/admin/validation";
+
+export type ActionResult<T extends Record<string, unknown>> =
+  | ({ ok: true } & T)
+  | MutationFailure;
+
+export async function createSellerAction(input: {
+  name: string;
+  slug: string;
+}): Promise<ActionResult<{ workspace: { id: string; name: string; slug: string } }>> {
+  const admin = await requireAdmin();
+  const result = await createSeller(adminDb(), admin.email, input);
+  if (!result.ok) return result;
+
+  revalidatePath("/admin/sellers");
+  revalidatePath("/admin");
+  return result;
+}
+
+export async function updateSellerNameAction(input: {
+  workspaceId: string;
+  slug: string;
+  name: string;
+  expectedUpdatedAt: string;
+}): Promise<
+  ActionResult<{
+    workspace: { id: string; name: string; slug: string; updatedAt: string };
+  }>
+> {
+  const admin = await requireAdmin();
+  const result = await updateSellerName(
+    adminDb(),
+    admin.email,
+    input.workspaceId,
+    {
+      name: input.name,
+      expectedUpdatedAt: input.expectedUpdatedAt,
+    },
+  );
+  if (!result.ok) return result;
+
+  revalidatePath(`/admin/sellers/${input.slug}`);
+  revalidatePath("/admin/sellers");
+  return result;
+}
+
+export async function createFunnelAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+  settings: FunnelSettingsInput;
+}): Promise<ActionResult<{ funnelId: string; slug: string; productId: string }>> {
+  const admin = await requireAdmin();
+  const result = await createFunnelWithProduct(adminDb(), admin.email, {
+    workspaceId: input.workspaceId,
+    input: input.settings,
+  });
+  if (!result.ok) return result;
+
+  updateTag(funnelCacheTag(result.slug));
+  revalidatePath(`/admin/sellers/${input.sellerSlug}`);
+  revalidatePath("/admin/sellers");
+  return result;
+}
+
+export async function updateFunnelSettingsAction(input: {
+  workspaceId: string;
+  funnelId: string;
+  sellerSlug?: string;
+  expectedUpdatedAt: string;
+  settings: FunnelSettingsInput;
+  confirmOpenPriceChange?: boolean;
+}): Promise<
+  ActionResult<{
+    funnelId: string;
+    oldSlug: string;
+    newSlug: string;
+    updatedAt: string;
+  }>
+> {
+  const admin = await requireAdmin();
+  const result = await updateFunnelSettings(adminDb(), admin.email, {
+    workspaceId: input.workspaceId,
+    funnelId: input.funnelId,
+    expectedUpdatedAt: input.expectedUpdatedAt,
+    input: input.settings,
+    confirmOpenPriceChange: input.confirmOpenPriceChange,
+  });
+  if (!result.ok) return result;
+
+  updateTag(funnelCacheTag(result.oldSlug));
+  if (result.newSlug !== result.oldSlug) {
+    updateTag(funnelCacheTag(result.newSlug));
+  }
+  revalidatePath(`/admin/funnels/${result.newSlug}/settings`);
+  revalidatePath(`/admin/funnels/${result.newSlug}/preview`);
+  if (input.sellerSlug) {
+    revalidatePath(`/admin/sellers/${input.sellerSlug}`);
+  }
+  revalidatePath("/admin/sellers");
+  return result;
+}
+
+export interface FunnelContentFormPayload {
+  shopName: string;
+  headline: string;
+  subheadline: string;
+  images: string[];
+  videoUrl: string | null;
+  countdownEnabled: boolean;
+  countdownEndsAtLocal: string;
+  stockBadgeEnabled: boolean;
+  benefits: { title: string; text: string }[];
+  reviews: {
+    name: string;
+    text: string;
+    image: string | null;
+    verified: boolean;
+    rating: number | null;
+  }[];
+  faq: { q: string; a: string }[];
+  ctaText: string;
+  deliveryInfo: string;
+  privacyUrl: string;
+}
+
+export async function updateFunnelContentAction(input: {
+  workspaceId: string;
+  funnelId: string;
+  slug: string;
+  expectedUpdatedAt: string;
+  content: FunnelContentFormPayload;
+}): Promise<ActionResult<{ funnelId: string; slug: string; updatedAt: string }>> {
+  const admin = await requireAdmin();
+
+  let endsAtIso: string | null = null;
+  if (input.content.countdownEnabled && input.content.countdownEndsAtLocal.trim()) {
+    try {
+      endsAtIso = tashkentLocalInputToUtcIso(input.content.countdownEndsAtLocal);
+    } catch (err) {
+      return {
+        ok: false,
+        code: "VALIDATION",
+        error: err instanceof Error ? err.message : "Taymer vaqti noto'g'ri",
+        fieldErrors: {
+          "countdown.endsAt":
+            err instanceof Error ? err.message : "Taymer vaqti noto'g'ri",
+        },
+      };
+    }
+  }
+
+  const normalizedContent = {
+    shopName: input.content.shopName,
+    headline: input.content.headline,
+    subheadline: input.content.subheadline,
+    images: input.content.images,
+    videoUrl: input.content.videoUrl?.trim() ? input.content.videoUrl.trim() : null,
+    countdown: {
+      enabled: input.content.countdownEnabled,
+      endsAt: endsAtIso,
+    },
+    stockBadge: {
+      enabled: input.content.stockBadgeEnabled,
+    },
+    benefits: input.content.benefits,
+    reviews: input.content.reviews.map((r) => ({
+      name: r.name,
+      text: r.text,
+      image: r.image?.trim() ? r.image.trim() : null,
+      verified: Boolean(r.verified),
+      rating: r.rating,
+    })),
+    faq: input.content.faq,
+    ctaText: input.content.ctaText,
+    deliveryInfo: input.content.deliveryInfo,
+    privacyUrl: input.content.privacyUrl.trim() || "/maxfiylik",
+  };
+
+  const result = await updateFunnelContent(adminDb(), admin.email, {
+    workspaceId: input.workspaceId,
+    funnelId: input.funnelId,
+    expectedUpdatedAt: input.expectedUpdatedAt,
+    rawContent: normalizedContent,
+  });
+  if (!result.ok) return result;
+
+  updateTag(funnelCacheTag(result.slug));
+  revalidatePath(`/admin/funnels/${result.slug}/content`);
+  revalidatePath(`/admin/funnels/${result.slug}/preview`);
+  revalidatePath("/admin/sellers");
+  return result;
+}
+
+export async function changeFunnelStatusAction(input: {
+  workspaceId: string;
+  funnelId: string;
+  expectedUpdatedAt: string;
+  nextStatus: FunnelStatus;
+  sellerSlug?: string;
+}): Promise<
+  ActionResult<{
+    funnelId: string;
+    slug: string;
+    status: FunnelStatus;
+    updatedAt: string;
+    warnings: string[];
+  }>
+> {
+  const admin = await requireAdmin();
+  const result = await changeFunnelStatus(adminDb(), admin.email, {
+    workspaceId: input.workspaceId,
+    funnelId: input.funnelId,
+    expectedUpdatedAt: input.expectedUpdatedAt,
+    nextStatus: input.nextStatus,
+  });
+  if (!result.ok) return result;
+
+  updateTag(funnelCacheTag(result.slug));
+  revalidatePath(`/admin/funnels/${result.slug}/settings`);
+  revalidatePath(`/admin/funnels/${result.slug}/preview`);
+  if (input.sellerSlug) {
+    revalidatePath(`/admin/sellers/${input.sellerSlug}`);
+  }
+  revalidatePath("/admin/sellers");
+  return result;
+}

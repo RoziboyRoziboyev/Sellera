@@ -1,7 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { isAllowedAdminEmail, parseAdminEmails } from "@/lib/admin/auth";
+import {
+  E2E_ADMIN_COOKIE_NAME,
+  isAllowedAdminEmail,
+  isE2EAdminReadOnlyCookieAllowed,
+  parseAdminEmails,
+} from "@/lib/admin/auth";
 import { tAdmin } from "@/lib/admin/i18n";
+import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
 
 export const config = {
   matcher: ["/admin", "/admin/:path*"],
@@ -63,6 +69,17 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     }
 
     return applySecurityHeaders(response);
+  }
+
+  if (
+    isE2EAdminReadOnlyCookieAllowed({
+      cookieValue: request.cookies.get(E2E_ADMIN_COOKIE_NAME)?.value,
+      method: request.method,
+      e2eEnabled: isE2EFixturesEnabled(),
+      hasNextActionHeader: request.headers.has("next-action"),
+    })
+  ) {
+    return applySecurityHeaders(NextResponse.next());
   }
 
   if (!supabaseUrl || !supabaseAnonKey) {

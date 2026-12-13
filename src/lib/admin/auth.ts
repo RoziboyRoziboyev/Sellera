@@ -5,6 +5,26 @@ export interface AdminUser {
   email: string;
 }
 
+export const E2E_ADMIN_COOKIE_NAME = "sellera_e2e_admin";
+export const E2E_ADMIN_ACTOR_EMAIL = "e2e-admin@sellera.local";
+
+/**
+ * E2E test muhitida faqat GET/HEAD o'qish sahifalari uchun ruxsat cookie'si.
+ * Server action, API upload/login va production muhitida hech qachon ishlamaydi.
+ */
+export function isE2EAdminReadOnlyCookieAllowed(options: {
+  cookieValue: string | undefined;
+  method?: string | null;
+  e2eEnabled?: boolean;
+  hasNextActionHeader?: boolean;
+}): boolean {
+  if (options.cookieValue !== "1") return false;
+  if (options.hasNextActionHeader) return false;
+  const method = (options.method ?? "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD") return false;
+  return Boolean(options.e2eEnabled);
+}
+
 export class AdminUnauthorizedError extends Error {
   readonly statusCode = 401;
 
