@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ADMIN_PERIODS, parseAdminPeriod } from "@/lib/admin/filters";
+import { getAdminLostLeads24hCount } from "@/lib/admin/pilot";
 import { getAdminOverview } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { tAdmin } from "@/lib/admin/i18n";
@@ -22,7 +23,10 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
   const query = await searchParams;
   const rawPeriod = Array.isArray(query.period) ? query.period[0] : query.period;
   const period = parseAdminPeriod(rawPeriod);
-  const data = await getAdminOverview(period);
+  const [data, lostLeads24h] = await Promise.all([
+    getAdminOverview(period),
+    getAdminLostLeads24hCount(),
+  ]);
 
   return (
     <AdminShell activeNav="overview" adminEmail={admin.email}>
@@ -55,6 +59,43 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
           })}
         </div>
       </div>
+
+      <Card
+        className={`mt-4 ${
+          lostLeads24h > 0
+            ? "border-red-200 bg-red-50/70"
+            : "bg-white"
+        }`}
+      >
+        <CardContent className="flex flex-wrap items-center justify-between gap-2 py-3 px-4 text-sm">
+          <div className="flex items-center gap-2">
+            <span
+              className={
+                lostLeads24h > 0
+                  ? "font-semibold text-red-800"
+                  : "text-slate-600"
+              }
+            >
+              {tAdmin("admin.overview.lostLeads24hLabel")}:
+            </span>
+            <span
+              className={`font-bold tabular-nums ${
+                lostLeads24h > 0 ? "text-red-700" : "text-slate-900"
+              }`}
+            >
+              {lostLeads24h}
+            </span>
+          </div>
+          {lostLeads24h > 0 && (
+            <Link
+              href="/admin/pilot"
+              className="text-xs font-semibold text-red-700 hover:underline"
+            >
+              {tAdmin("admin.overview.lostLeads24hLink")} →
+            </Link>
+          )}
+        </CardContent>
+      </Card>
 
       <Card className="mt-4 bg-white">
         <CardHeader>

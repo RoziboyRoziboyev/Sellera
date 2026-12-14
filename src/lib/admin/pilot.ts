@@ -1,0 +1,158 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { adminDb } from "@/lib/db/admin";
+import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
+import {
+  evaluatePilotCriteria,
+  getE2EFixturePilotMetrics,
+  pilotMetricsSchema,
+  type PilotCriteriaEvaluation,
+  type PilotFilter,
+  type PilotMetrics,
+} from "./pilot-shared";
+
+export interface PilotWorkspaceOption {
+  id: string;
+  name: string;
+  slug: string;
+  isSample: boolean;
+}
+
+export interface AdminPilotReportData {
+  filter: PilotFilter;
+  workspaces: PilotWorkspaceOption[];
+  selectedWorkspace: PilotWorkspaceOption | null;
+  atmosActive: boolean;
+  metrics: PilotMetrics | null;
+  criteria: PilotCriteriaEvaluation | null;
+}
+
+function hasDbEnv(): boolean {
+  return (
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) &&
+    Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  );
+}
+
+export async function getAdminPilotReport(
+  filter: PilotFilter,
+  dbOverride?: SupabaseClient,
+): Promise<AdminPilotReportData> {
+  if (!dbOverride && !hasDbEnv() && isE2EFixturesEnabled()) {
+    const sampleWs: PilotWorkspaceOption = {
+      id: "22222222-2222-4222-8222-222222222222",
+      name: "E2E Do'kon",
+      slug: "test",
+      isSample: false,
+    };
+    const selected =
+      filter.seller === "test" || !filter.seller ? sampleWs : null;
+    const metrics = selected ? getE2EFixturePilotMetrics() : null;
+    return {
+      filter: { ...filter, seller: selected?.slug ?? filter.seller },
+      workspaces: [sampleWs],
+      selectedWorkspace: selected,
+      atmosActive: false,
+      metrics,
+      criteria: metrics ? evaluatePilotCriteria(metrics, false) : null,
+    };
+  }
+
+  const db = dbOverride ?? adminDb();
+  const { data: wsRows, error: wsErr } = await db
+    .from("workspaces")
+    .select("id, name, slug")
+    .order("created_at", { ascending: true });
+
+  if (wsErr) {
+    throw new Error(`Workspaces yuklashda xato: ${wsErr.message}`);
+  }
+
+  const workspaces: PilotWorkspaceOption[] = (wsRows ?? []).map((w) => ({
+    id: String(w.id),
+    name: String(w.name),
+    slug: String(w.slug),
+    isSample: String(w.slug) === "namuna",
+  }));
+
+  const selectedWorkspace = filter.seller
+    ? (workspaces.find((w) => w.slug === filter.seller) ?? null)
+    : null;
+
+  if (!selectedWorkspace) {
+    return {
+      filter,
+      workspaces,
+      selectedWorkspace: null,
+      atmosActive: false,
+      metrics: null,
+      criteria: null,
+    };
+  }
+
+  const [{ data: intRow, error: intErr }, { data: rpcData, error: rpcErr }] =
+    await Promise.all([
+      db
+        .from("integrations")
+        .select("status, config")
+        .eq("workspace_id", selectedWorkspace.id)
+        .eq("provider", "atmos")
+        .maybeSingle(),
+      db.rpc("pilot_metrics", {
+        p_workspace_id: selectedWorkspace.id,
+        p_from: filter.fromIso,
+        p_to: filter.toIso,
+      }),
+    ]);
+
+  if (intErr) {
+    throw new Error(`Atmos holatini o'qishda xato: ${intErr.message}`);
+  }
+  if (rpcErr) {
+    throw new Error(`pilot_metrics xatosi: ${rpcErr.message}`);
+  }
+
+  const atmosCfg =
+    intRow?.config && typeof intRow.config === "object"
+      ? (intRow.config as Record<string, unknown>)
+      : {};
+  const atmosActive =
+    intRow?.status === "connected" && atmosCfg.test_mode !== true;
+
+  const metrics = pilotMetricsSchema.parse(rpcData);
+  const criteria = evaluatePilotCriteria(metrics, atmosActive);
+
+  return {
+    filter,
+    workspaces,
+    selectedWorkspace,
+    atmosActive,
+    metrics,
+    criteria,
+  };
+}
+
+export async function getAdminLostLeads24hCount(
+  dbOverride?: SupabaseClient,
+  now = new Date(),
+): Promise<number> {
+  if (!dbOverride && !hasDbEnv() && isE2EFixturesEnabled()) {
+    return 1;
+  }
+
+  const db = dbOverride ?? adminDb();
+  const toIso = now.toISOString();
+  const fromIso = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await db.rpc("pilot_metrics", {
+    p_workspace_id: null,
+    p_from: fromIso,
+    p_to: toIso,
+  });
+
+  if (error) {
+    throw new Error(`24 soatlik yo'qolgan lidlar xatosi: ${error.message}`);
+  }
+
+  const parsed = pilotMetricsSchema.parse(data);
+  return parsed.tg_lost;
+}

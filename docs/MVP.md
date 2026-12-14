@@ -361,6 +361,7 @@ ADMIN_EMAILS=
   - **M11-A (faqat ko'rish / read-only):** `/admin` (umumiy ko'rinish), `/admin/orders` (ro'yxat va filtrlar), `/admin/orders/[number]` (buyurtma tafsiloti), `/admin/sellers` (sotuvchilar va voronkalar), `/admin/health` (outbox, CAPI, webhook, `/api/health`).
   - **M11-B:** sotuvchi (`workspaces`) va voronkalarni (`products`, `funnels`, `funnel_offers`, `funnels.content`, holat) panel orqali yaratish va tahrirlash (`onboard:seller` va `funnel:content` o'rnini bosadi), `POST /api/admin/upload` orqali rasm yuklash, `/admin/funnels/[slug]/preview` (Pixel va `/api/v1/visits` siz) va `admin_audit_log` (`0009_m11_admin_audit.sql`).
   - **M11-C:** Telegram va Meta integratsiyalarini `/admin/sellers/[slug]` ichidan ulash (Telegram kod yangilash, guruhni almashtirish, outbox test xabar; Meta Pixel/CAPI/USD kursi; Atmos faqat ko'rish).
+  - **M14 (Pilot o'lchovlari):** `/admin/pilot` — pilot mezonlari (0 yo'qolgan lid, ≤4 daq tashlab ketish, ≥15% onlayn/predoplata), Telegram yetkazish tezligi (p50/p95/max), yo'qolgan lidlar ro'yxati (`0012_m14_pilot_metrics.sql`).
 
 ---
 
@@ -539,6 +540,12 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `ADMIN_EMAILS` dagi foydalanuvchi `/kabinet` ga kirsa `signOut` qilinmaydi — `/kabinet/admin-eslatma` orqali `/admin` ga yo'naltiriladi; `addSellerMember` admin emailni rad etadi (`auth.admin` chaqirilmaydi).
 - [ ] `/admin/sellers/[slug]` da sotuvchi a'zosi qo'shish, parolni tiklash (bir martalik vaqtinchalik parol), kirishni o'chirish (`ban_duration: "876000h"`).
 - [ ] Sotuvchi matnlari alohida `messages/uz.seller.json` da (`server-only`), `/shop/[slug]` client bundle o'zgarmagan.
+
+### M14 — Pilot o'lchovlari
+**Qabul mezonlari:**
+- [ ] `0012_m14_pilot_metrics.sql` (`outbox.done_at`, `outbox_complete`, `pilot_metrics`, B-qism `is distinct from` tuzatishlari) va `smoke_m14.sql` CI da o'tadi.
+- [ ] `/admin/pilot`: 3 pilot mezoni (✅/❌/ma'lumot yetarli emas/Atmos ulanmagan), Telegram yetkazish, tashlab ketish kechikishi, to'lov usullari va yo'qolgan lidlar ro'yxati (shaxsiy ma'lumotsiz).
+- [ ] `/admin` bosh sahifasida oxirgi 24 soatlik yo'qolgan lidlar kartochkasi.
 
 ---
 
