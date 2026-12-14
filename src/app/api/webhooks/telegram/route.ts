@@ -219,6 +219,44 @@ export async function POST(request: Request): Promise<Response> {
         const code = match[1];
         const chatId = update.message.chat.id;
 
+        if (code.startsWith("ops_")) {
+          const opsCode = code.slice(4);
+          const { data, error } = await db.rpc("ops_alert_connect", {
+            p_code: opsCode,
+            p_chat_id: chatId,
+            p_update_id: update.update_id,
+          });
+          if (error) throw new Error(error.message);
+
+          const row = Array.isArray(data) ? data[0] : data;
+          if (row?.duplicate) {
+            const dupPayload = { ok: true, duplicate: true };
+            await finalizeWebhookLog(logId, { response: dupPayload });
+            return Response.json(dupPayload);
+          }
+          if (row?.conflict_workspace) {
+            const conflictPayload = {
+              method: "sendMessage",
+              chat_id: chatId,
+              text: t("telegram.opsConflictWorkspace"),
+            };
+            await finalizeWebhookLog(logId, { response: conflictPayload });
+            return Response.json(conflictPayload);
+          }
+          if (row?.changed) {
+            const replyPayload = {
+              method: "sendMessage",
+              chat_id: chatId,
+              text: "✅ Sellera ogohlantirish guruhi ulandi",
+            };
+            await finalizeWebhookLog(logId, { response: replyPayload });
+            return Response.json(replyPayload);
+          }
+
+          await finalizeWebhookLog(logId, { response: { ok: true } });
+          return Response.json({ ok: true });
+        }
+
         const { data, error } = await db.rpc("telegram_connect", {
           p_code: code,
           p_chat_id: chatId,

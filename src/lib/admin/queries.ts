@@ -796,12 +796,41 @@ export interface AdminHealthData {
     error: string | null;
     receivedAt: string;
   }>;
+  opsConnected: boolean;
+  telegramBotUsername: string | null;
 }
 
 export async function getAdminHealth(
-  db: SupabaseClient = adminDb(),
+  dbOverride?: SupabaseClient,
   now = new Date(),
 ): Promise<AdminHealthData> {
+  const hasDbEnv =
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) &&
+    Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+  const botUsername = process.env.TELEGRAM_BOT_USERNAME?.trim() || null;
+
+  if (!dbOverride && !hasDbEnv && isE2EFixturesEnabled()) {
+    return {
+      apiHealth: {
+        status: 200,
+        body: {
+          ok: true,
+          db: "ok",
+          version: "e2e",
+          time: now.toISOString(),
+        },
+      },
+      outboxSummary: [],
+      deadOutbox: [],
+      capi7d: { sent: 0, failed: 0, skipped: 0 },
+      capiFailed: [],
+      webhookLogs: [],
+      opsConnected: false,
+      telegramBotUsername: botUsername,
+    };
+  }
+
+  const db = dbOverride ?? adminDb();
   const sevenDaysFromIso = getTashkentPeriodStartIso("7d", now);
 
   const [
@@ -813,6 +842,7 @@ export async function getAdminHealth(
     capiSkipped,
     capiFailedRes,
     webhooksRes,
+    opsRes,
   ] = await Promise.all([
     getHealthStatus(),
     db.rpc("outbox_status_summary"),
@@ -854,6 +884,11 @@ export async function getAdminHealth(
       .select("id, provider, signature_ok, error, received_at")
       .order("received_at", { ascending: false })
       .limit(20),
+    db
+      .from("platform_settings")
+      .select("ops_chat_id")
+      .eq("id", 1)
+      .maybeSingle(),
   ]);
 
   if (outboxRpc.error) throw new Error(outboxRpc.error.message);
@@ -931,6 +966,8 @@ export async function getAdminHealth(
       error: sanitizeAdminError(row.error ? String(row.error) : null),
       receivedAt: String(row.received_at),
     })),
+    opsConnected: Boolean(opsRes.data?.ops_chat_id),
+    telegramBotUsername: botUsername,
   };
 }
 
@@ -958,6 +995,7 @@ export interface AdminSellerDetailData {
   };
   telegramBotUsername: string | null;
   activeFunnelsCount: number;
+  pendingTelegramCount: number;
   meta: {
     pixelId: string | null;
     currency: "UZS" | "USD" | null;
@@ -1027,6 +1065,7 @@ export async function getAdminSellerDetail(
           },
           telegramBotUsername: process.env.TELEGRAM_BOT_USERNAME?.trim() || null,
           activeFunnelsCount: 1,
+          pendingTelegramCount: 0,
           meta: {
             pixelId: fixture.workspace.metaPixelId,
             currency: "UZS",
@@ -1102,7 +1141,7 @@ export async function getAdminSellerDetail(
   const workspaceId = String(ws.id);
   const sevenDaysAgoIso = getTashkentPeriodStartIso("7d");
 
-  const [productsRes, funnelsRes, offersRes, auditRes, intRes, membersRes] =
+  const [productsRes, funnelsRes, offersRes, auditRes, intRes, membersRes, pendingTgRes] =
     await Promise.all([
       db
         .from("products")
@@ -1139,6 +1178,14 @@ export async function getAdminSellerDetail(
         .select("user_id, email, must_change_password, created_at")
         .eq("workspace_id", workspaceId)
         .order("created_at", { ascending: false }),
+      countHead(
+        db
+          .from("outbox")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", workspaceId)
+          .eq("topic", "telegram.send")
+          .eq("status", "pending"),
+      ),
     ]);
 
   if (productsRes.error) throw new Error(productsRes.error.message);
@@ -1245,6 +1292,7 @@ export async function getAdminSellerDetail(
     telegramBotUsername: process.env.TELEGRAM_BOT_USERNAME?.trim() || null,
     activeFunnelsCount: funnelRows.filter((f) => String(f.status) === "active")
       .length,
+    pendingTelegramCount: pendingTgRes,
     meta: {
       pixelId: ws.meta_pixel_id ? String(ws.meta_pixel_id) : null,
       currency: metaCurrency,

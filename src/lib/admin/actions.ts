@@ -438,3 +438,51 @@ export async function removeSellerMemberAction(input: {
   revalidatePath(`/admin/sellers/${input.sellerSlug}`);
   return { ok: true, email: result.email };
 }
+
+export async function generateOpsConnectCodeAction(): Promise<
+  ActionResult<{ code: string; startgroupUrl: string | null }>
+> {
+  const admin = await requireAdmin();
+  const { randomBytes } = await import("node:crypto");
+  const { writeAdminAuditLog } = await import("./audit");
+  const code = randomBytes(12).toString("base64url");
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+  const db = adminDb();
+  const { error } = await db
+    .from("platform_settings")
+    .upsert(
+      {
+        id: 1,
+        ops_connect_code: code,
+        ops_connect_code_expires_at: expiresAt,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" },
+    );
+
+  if (error) {
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: `Ops ulash kodini saqlashda xato: ${error.message}`,
+    };
+  }
+
+  await writeAdminAuditLog(db, {
+    actorEmail: admin.email,
+    action: "opsConnectCodeGenerated",
+    entityType: "workspace",
+    entityId: "00000000-0000-0000-0000-000000000001",
+    workspaceId: null,
+    after: { expiresAt },
+  });
+
+  revalidatePath("/admin/health");
+  const botUsername = process.env.TELEGRAM_BOT_USERNAME?.trim() || null;
+  const startgroupUrl = botUsername
+    ? `https://t.me/${encodeURIComponent(botUsername)}?startgroup=ops_${encodeURIComponent(code)}`
+    : null;
+
+  return { ok: true, code, startgroupUrl };
+}

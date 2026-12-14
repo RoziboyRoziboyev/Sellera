@@ -365,7 +365,9 @@ export function checkFunnelActivationReadiness(input: {
   }
 
   if (!input.telegramConnected) {
-    warnings.push("Telegram guruh ulanmagan — lidlar Telegram'ga bormaydi");
+    errors.push(
+      "Telegram guruh ulanmagan — avval sotuvchiga Telegram guruh ulang",
+    );
   }
 
   if (input.pixelConnected === false) {

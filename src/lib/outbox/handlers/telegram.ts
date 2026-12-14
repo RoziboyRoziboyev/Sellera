@@ -77,6 +77,7 @@ export interface TelegramOrderBundle {
 
 export interface TelegramHandlerStore {
   getWorkspaceChatId?(workspaceId: string): Promise<number | null>;
+  getOpsChatId?(): Promise<number | null>;
   getOrderBundle(
     workspaceId: string,
     orderId: string,
@@ -193,6 +194,64 @@ function isSendTerminalOrMissing(sendStatus: string | null): boolean {
   return sendStatus === "done" || sendStatus === "dead" || sendStatus === null;
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function formatOpsDelay(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return r === 0 ? `${m} daq` : `${m} daq ${r} s`;
+}
+
+export function renderOpsAlertMessage(
+  payload: Record<string, unknown>,
+  siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://sellera.uz",
+): string {
+  const base = siteUrl.replace(/\/+$/, "");
+  const alert = typeof payload.alert === "string" ? payload.alert : "unknown";
+  const shopSlug = escapeHtml(
+    typeof payload.shop_slug === "string" ? payload.shop_slug : "noma'lum",
+  );
+  const orderNumber =
+    typeof payload.order_number === "number" ||
+    typeof payload.order_number === "string"
+      ? Number(payload.order_number)
+      : null;
+  const orderLink =
+    orderNumber && Number.isFinite(orderNumber)
+      ? `${base}/admin/orders/${orderNumber}`
+      : `${base}/admin/health`;
+
+  if (alert === "lost_lead") {
+    return `⚠️ Yo'qolgan lid #${orderNumber ?? "?"} (${shopSlug}) — Telegram guruhga yetmadi\n${orderLink}`;
+  }
+  if (alert === "outbox_dead") {
+    const topic = escapeHtml(
+      typeof payload.topic === "string" ? payload.topic : "unknown",
+    );
+    const attempts =
+      typeof payload.attempts === "number" ? payload.attempts : 0;
+    return `🔴 Outbox dead: ${topic}, ${attempts} urinish (${shopSlug})\n${orderLink}`;
+  }
+  if (alert === "abandon_slow") {
+    const delaySec =
+      typeof payload.delay_sec === "number" ? payload.delay_sec : 0;
+    return `🐢 Tashlab ketilgan lid #${orderNumber ?? "?"} Telegram'ga ${formatOpsDelay(delaySec)} da keldi (me'yor 4 daq)\n${orderLink}`;
+  }
+  if (alert === "summary") {
+    const remaining =
+      typeof payload.remaining === "number" ? payload.remaining : 0;
+    return `⚠️ Yana ${remaining} ta muammo — ${base}/admin/pilot`;
+  }
+  return `⚠️ Pilot ogohlantirishi (${shopSlug})\n${base}/admin/pilot`;
+}
+
 export async function handleTelegramOutbox(
   row: OutboxRow,
   deps: TelegramHandlerDeps,
@@ -216,6 +275,27 @@ export async function handleTelegramOutbox(
       await telegram.sendMessage({
         chatId,
         text: "✅ Sellera Telegram guruh ulandi! Test xabar muvaffaqiyatli keldi.",
+        parseMode: "HTML",
+      });
+      return { outcome: "done" };
+    } catch (err) {
+      return mapTelegramError(err);
+    }
+  }
+
+  if (row.topic === "telegram.send" && row.payload?.kind === "ops_alert") {
+    if (!deps.store.getOpsChatId) {
+      return { outcome: "done", note: "skipped" };
+    }
+    const telegram = deps.telegram ?? createTelegramClient();
+    try {
+      const opsChatId = await deps.store.getOpsChatId();
+      if (opsChatId == null) {
+        return { outcome: "done", note: "skipped" };
+      }
+      await telegram.sendMessage({
+        chatId: opsChatId,
+        text: renderOpsAlertMessage(row.payload),
         parseMode: "HTML",
       });
       return { outcome: "done" };
@@ -248,12 +328,26 @@ export async function handleTelegramOutbox(
   }
 
   const chatId = bundle.workspace.telegramChatId;
+  const nowMs = (deps.now ?? Date.now)();
   if (chatId == null) {
-    return { outcome: "done", note: "skipped" };
+    const createdMs = Date.parse(row.created_at);
+    if (Number.isFinite(createdMs) && nowMs - createdMs >= MAX_DEFER_MS) {
+      return {
+        outcome: "retry",
+        error: "message_id kutish muddati tugadi",
+        countAttempt: false,
+        forceDead: true,
+      };
+    }
+    return {
+      outcome: "retry",
+      error: "Telegram guruh ulanmagan",
+      countAttempt: false,
+      retryAfterSec: 300,
+    };
   }
 
   const telegram = deps.telegram ?? createTelegramClient();
-  const nowMs = (deps.now ?? Date.now)();
 
   try {
     if (row.topic === "telegram.send") {

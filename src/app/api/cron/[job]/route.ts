@@ -62,6 +62,21 @@ export async function POST(
       return jsonOk({ job, ...stats });
     }
 
+    if (job === "ops-alerts") {
+      const db = adminDb();
+      const { data, error } = await db.rpc("enqueue_ops_alerts", {
+        p_limit: 20,
+      });
+      if (error) {
+        throw new AppError(
+          "INTERNAL",
+          "Ops ogohlantirishlarni navbatga qo'yish xatosi",
+          error.message,
+        );
+      }
+      return jsonOk({ job, enqueued: Number(data ?? 0) });
+    }
+
     if (job === "rate-limits-cleanup") {
       const db = adminDb();
       const { data, error } = await db.rpc("rate_limits_cleanup");

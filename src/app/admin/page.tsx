@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ADMIN_PERIODS, parseAdminPeriod } from "@/lib/admin/filters";
+import { sanitizeAdminError } from "@/lib/admin/sanitize";
 import { getAdminLostLeads24hCount } from "@/lib/admin/pilot";
 import { getAdminOverview } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
@@ -25,7 +26,13 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
   const period = parseAdminPeriod(rawPeriod);
   const [data, lostLeads24h] = await Promise.all([
     getAdminOverview(period),
-    getAdminLostLeads24hCount(),
+    getAdminLostLeads24hCount().catch((err) => {
+      console.error(
+        "[admin] 24h lost leads count error:",
+        sanitizeAdminError(err instanceof Error ? err.message : String(err)),
+      );
+      return null;
+    }),
   ]);
 
   return (
@@ -62,7 +69,7 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
 
       <Card
         className={`mt-4 ${
-          lostLeads24h > 0
+          lostLeads24h !== null && lostLeads24h > 0
             ? "border-red-200 bg-red-50/70"
             : "bg-white"
         }`}
@@ -71,7 +78,7 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
           <div className="flex items-center gap-2">
             <span
               className={
-                lostLeads24h > 0
+                lostLeads24h !== null && lostLeads24h > 0
                   ? "font-semibold text-red-800"
                   : "text-slate-600"
               }
@@ -80,13 +87,20 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
             </span>
             <span
               className={`font-bold tabular-nums ${
-                lostLeads24h > 0 ? "text-red-700" : "text-slate-900"
+                lostLeads24h !== null && lostLeads24h > 0
+                  ? "text-red-700"
+                  : "text-slate-900"
               }`}
             >
-              {lostLeads24h}
+              {lostLeads24h === null ? "—" : lostLeads24h}
             </span>
+            {lostLeads24h === null && (
+              <span className="text-xs text-slate-500">
+                ({tAdmin("admin.overview.lostLeads24hUnavailable")})
+              </span>
+            )}
           </div>
-          {lostLeads24h > 0 && (
+          {lostLeads24h !== null && lostLeads24h > 0 && (
             <Link
               href="/admin/pilot"
               className="text-xs font-semibold text-red-700 hover:underline"
