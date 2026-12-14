@@ -1,5 +1,6 @@
 -- M15 SQL smoke test: platform_settings, ops_alert_connect, telegram_connect teskari tekshiruvi, enqueue_ops_alerts
 \set ON_ERROR_STOP on
+begin;
 
 do $$
 declare
@@ -22,6 +23,10 @@ declare
   v_pm jsonb;
   v_payloads text;
 begin
+  -- Oldingi smoke testlardan qolgan yozuvlarni 24 soatlik oynadan chiqarish (tranzaksiya oxirida rollback)
+  update public.orders set created_at = now() - interval '48 hours' where created_at >= now() - interval '48 hours';
+  update public.outbox set created_at = now() - interval '48 hours', updated_at = now() - interval '48 hours', status = 'done' where status = 'dead' or created_at >= now() - interval '48 hours';
+
   -- 1) platform_settings: anon/authenticated o'qiy olmaydi, 2-qator qo'shib bo'lmaydi
   if has_table_privilege('anon', 'public.platform_settings', 'SELECT')
      or has_table_privilege('authenticated', 'public.platform_settings', 'SELECT') then
@@ -198,3 +203,4 @@ begin
     raise exception 'SMOKE_M15_FAIL: anon/authenticated enqueue_ops_alerts ni chaqira oladi';
   end if;
 end $$;
+rollback;
