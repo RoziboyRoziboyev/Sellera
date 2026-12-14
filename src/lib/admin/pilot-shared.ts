@@ -45,6 +45,29 @@ export const pilotMetricsSchema = z.object({
 
 export type PilotMetrics = z.infer<typeof pilotMetricsSchema>;
 
+const methodDeliveryCountsSchema = z.object({
+  delivered: z.number().int().min(0),
+  returned: z.number().int().min(0),
+});
+
+export const fulfillmentMetricsSchema = z.object({
+  confirmed: z.number().int().min(0),
+  shipped: z.number().int().min(0),
+  delivered: z.number().int().min(0),
+  returned: z.number().int().min(0),
+  cancelled: z.number().int().min(0),
+  vykup_rate: z.number().nullable(),
+  delivered_tiyin: z.string(),
+  shipped_over_14d: z.number().int().min(0),
+  by_method: z.object({
+    cod: methodDeliveryCountsSchema,
+    atmos_prepay: methodDeliveryCountsSchema,
+    atmos_full: methodDeliveryCountsSchema,
+  }),
+});
+
+export type FulfillmentMetrics = z.infer<typeof fulfillmentMetricsSchema>;
+
 export interface PilotFilter {
   seller: string;
   from: string;
@@ -198,5 +221,23 @@ export function getE2EFixturePilotMetrics(): PilotMetrics {
       atmos_prepay: 0,
     },
     online_share_pct: 0,
+  };
+}
+
+export function getE2EFixtureFulfillmentMetrics(): FulfillmentMetrics {
+  return {
+    confirmed: 1,
+    shipped: 2,
+    delivered: 3,
+    returned: 1,
+    cancelled: 0,
+    vykup_rate: 0.75,
+    delivered_tiyin: "69000000",
+    shipped_over_14d: 1,
+    by_method: {
+      cod: { delivered: 3, returned: 1 },
+      atmos_prepay: { delivered: 0, returned: 0 },
+      atmos_full: { delivered: 0, returned: 0 },
+    },
   };
 }

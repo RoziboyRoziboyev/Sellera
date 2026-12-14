@@ -62,6 +62,9 @@ export interface SellerOrderDetail {
   id: string;
   number: number;
   createdAt: string;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  returnedAt: string | null;
   stage: string;
   paymentStatus: string;
   fulfillmentStatus: string;
@@ -155,6 +158,9 @@ function getE2ESellerFixtureOrders(): SellerOrderDetail[] {
       id: "00000000-0000-4000-8000-000000000101",
       number: 1001,
       createdAt: "2026-12-13T08:00:00.000Z",
+      shippedAt: null,
+      deliveredAt: null,
+      returnedAt: null,
       stage: "placed",
       paymentStatus: "unpaid",
       fulfillmentStatus: "new",
@@ -459,7 +465,7 @@ export async function getSellerOrderDetail(
   const { data: order, error } = await db
     .from("orders")
     .select(
-      "id, number, created_at, stage, payment_status, fulfillment_status, payment_method, quantity, unit_price_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, comment, customer_id, product_id, offer_id",
+      "id, number, created_at, shipped_at, delivered_at, returned_at, stage, payment_status, fulfillment_status, payment_method, quantity, unit_price_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, comment, customer_id, product_id, offer_id",
     )
     .eq("workspace_id", workspaceId)
     .eq("number", orderNumber)
@@ -507,6 +513,9 @@ export async function getSellerOrderDetail(
     id: order.id,
     number: order.number,
     createdAt: order.created_at,
+    shippedAt: order.shipped_at ?? null,
+    deliveredAt: order.delivered_at ?? null,
+    returnedAt: order.returned_at ?? null,
     stage: order.stage,
     paymentStatus: order.payment_status,
     fulfillmentStatus: order.fulfillment_status,

@@ -375,3 +375,40 @@ Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tik
           has_function_privilege('anon', 'public.enqueue_ops_alerts(int)', 'EXECUTE') as anon_enq;
    -- kutilgan: false, false
    ```
+
+## 15. COD buyurtmani yakunlash (`0014_m16_cod_fulfillment.sql`)
+
+1. **Operator uchun qisqa yo'riqnoma (sotuvchiga yuboriladi):**
+   - Buyurtma kuryer/pochtaga topshirilgach Telegram xabarida **🚚 Jo'natildi** tugmasini bosing.
+   - Xaridor mahsulotni olib pulini to'lagach **📬 Yetkazildi** tugmasini **30 soniya ichida 2 marta** bosing (1-bosish tasdiq so'raydi, 2-bosish yakunlaydi).
+   - Xaridor mahsulotni qaytarsa **↩️ Qaytdi** tugmasini **30 soniya ichida 2 marta** bosing.
+   - `Yetkazildi` va `Qaytdi` yakuniy holatlar — ortga qaytarib bo'lmaydi.
+2. **Xato `delivered` ni tuzatish (faqat asoschi, SQL):**
+   - Eslatma: Meta CAPI'ga `Purchase` allaqachon ketgan bo'lsa, uni Meta tomondan o'chirib bo'lmaydi.
+   ```sql
+   -- 1) Buyurtma va naqd to'lovni tekshiring
+   select id, number, fulfillment_status, payment_status, total_tiyin, paid_tiyin
+   from public.orders where number = <ORDER_NUMBER>;
+
+   -- 2) Zarur bo'lsa, naqd to'lovni o'chirib buyurtmani shipped ga qaytaring (bitta tranzaksiya)
+   begin;
+   delete from public.payments
+   where order_id = '<ORDER_UUID>' and provider = 'cash' and kind = 'cod_remainder';
+
+   update public.orders
+   set fulfillment_status = 'shipped',
+       delivered_at = null,
+       payment_status = case when paid_tiyin > 0 then 'partially_paid' else 'unpaid' end,
+       paid_tiyin = coalesce((select sum(amount_tiyin) from public.payments where order_id = '<ORDER_UUID>' and state = 'paid'), 0),
+       paid_at = null,
+       updated_at = now()
+   where id = '<ORDER_UUID>';
+   commit;
+   ```
+3. **`0014` ni production'ga qo'llash va tekshirish:**
+   - `supabase/migrations/0014_m16_cod_fulfillment.sql` ni SQL Editor'da ishga tushiring, so'ng tekshiring:
+   ```sql
+   select has_function_privilege('anon', 'public.apply_fulfillment_action(uuid,uuid,text,text,bigint,bigint)', 'EXECUTE') as anon_act,
+          has_function_privilege('anon', 'public.fulfillment_metrics(uuid,timestamptz,timestamptz)', 'EXECUTE') as anon_fm;
+   -- kutilgan: false, false
+   ```

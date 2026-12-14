@@ -16,6 +16,7 @@ export interface TelegramOrderAuditEvent {
   toValue: string | null;
   actor: string;
   createdAt: string;
+  data?: Record<string, unknown> | null;
 }
 
 export interface RenderOrderMessageInput {
@@ -85,6 +86,15 @@ export function formatTashkentTime(isoOrDate: string | Date): string {
 
 function getHeaderLine(input: RenderOrderMessageInput): string {
   const num = input.orderNumber;
+  if (input.fulfillmentStatus === "delivered") {
+    return `📬 Yetkazildi, pul olindi #${num}`;
+  }
+  if (input.fulfillmentStatus === "returned") {
+    return `↩️ Qaytdi #${num}`;
+  }
+  if (input.fulfillmentStatus === "shipped") {
+    return `🚚 Jo'natildi #${num}`;
+  }
   if (input.stage === "placed") {
     if (input.paymentStatus === "paid") {
       return `✅ To'langan buyurtma #${num}`;
@@ -113,12 +123,31 @@ export function buildOrderKeyboard(
   orderId: string,
   fulfillmentStatus: FulfillmentStatus,
 ): TelegramInlineKeyboardMarkup {
-  if (fulfillmentStatus === "cancelled") {
+  if (
+    fulfillmentStatus === "cancelled" ||
+    fulfillmentStatus === "delivered" ||
+    fulfillmentStatus === "returned"
+  ) {
     return { inline_keyboard: [] };
+  }
+  if (fulfillmentStatus === "shipped") {
+    return {
+      inline_keyboard: [
+        [
+          { text: "📬 Yetkazildi", callback_data: `deliver:${orderId}` },
+          { text: "↩️ Qaytdi", callback_data: `return:${orderId}` },
+        ],
+      ],
+    };
   }
   if (fulfillmentStatus === "confirmed") {
     return {
-      inline_keyboard: [[{ text: "❌ Bekor", callback_data: `cancel:${orderId}` }]],
+      inline_keyboard: [
+        [
+          { text: "🚚 Jo'natildi", callback_data: `ship:${orderId}` },
+          { text: "❌ Bekor", callback_data: `cancel:${orderId}` },
+        ],
+      ],
     };
   }
   return {
@@ -186,6 +215,12 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
 
   if (input.fulfillmentStatus === "confirmed") {
     lines.push("✅ Holat: Tasdiqlangan");
+  } else if (input.fulfillmentStatus === "shipped") {
+    lines.push("🚚 Holat: Jo'natildi");
+  } else if (input.fulfillmentStatus === "delivered") {
+    lines.push("📬 Holat: Yetkazildi, pul olindi");
+  } else if (input.fulfillmentStatus === "returned") {
+    lines.push("↩️ Holat: Qaytdi");
   } else if (input.fulfillmentStatus === "cancelled") {
     lines.push("❌ Holat: Bekor qilingan");
   }
@@ -194,9 +229,18 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
     const time = formatTashkentTime(evt.createdAt);
     const actorName = escapeHtml(evt.actor.replace(/^telegram:/, ""));
     if (evt.type === "telegram_action") {
-      lines.push(`📞 Qo'ng'iroq qildi: ${actorName} (${time})`);
+      const action = evt.data?.action;
+      if (action === undefined || action === "call") {
+        lines.push(`📞 Qo'ng'iroq qildi: ${actorName} (${time})`);
+      }
     } else if (evt.type === "fulfillment" && evt.toValue === "confirmed") {
       lines.push(`✅ Tasdiqladi: ${actorName} (${time})`);
+    } else if (evt.type === "fulfillment" && evt.toValue === "shipped") {
+      lines.push(`🚚 Jo'natdi: ${actorName} (${time})`);
+    } else if (evt.type === "fulfillment" && evt.toValue === "delivered") {
+      lines.push(`📬 Yetkazildi: ${actorName} (${time})`);
+    } else if (evt.type === "fulfillment" && evt.toValue === "returned") {
+      lines.push(`↩️ Qaytarildi: ${actorName} (${time})`);
     } else if (evt.type === "fulfillment" && evt.toValue === "cancelled") {
       lines.push(`❌ Bekor qildi: ${actorName} (${time})`);
     }

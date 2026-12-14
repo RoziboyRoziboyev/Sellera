@@ -356,6 +356,9 @@ export interface AdminOrderDetailData {
     fulfillmentStatus: string;
     paymentMethod: string | null;
     createdAt: string;
+    shippedAt: string | null;
+    deliveredAt: string | null;
+    returnedAt: string | null;
     customerName: string;
     customerPhoneDisplay: string;
     location: string;
@@ -410,12 +413,66 @@ export interface AdminOrderDetailData {
 
 export async function getAdminOrderDetail(
   orderNumber: number,
-  db: SupabaseClient = adminDb(),
+  dbOverride?: SupabaseClient,
 ): Promise<AdminOrderDetailData | null> {
+  const hasDbEnv =
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) &&
+    Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+  if (!hasDbEnv && isE2EFixturesEnabled()) {
+    const fixtureByNum: Record<number, { stage: string; fulfillment: string; payment: string }> = {
+      1001: { stage: "placed", fulfillment: "confirmed", payment: "unpaid" },
+      1002: { stage: "placed", fulfillment: "shipped", payment: "unpaid" },
+      1003: { stage: "placed", fulfillment: "delivered", payment: "paid" },
+    };
+    const match = fixtureByNum[orderNumber];
+    if (!match) return null;
+    return {
+      order: {
+        id: `00000000-0000-4000-8000-00000000${orderNumber}`,
+        number: orderNumber,
+        workspaceId: "22222222-2222-4222-8222-222222222222",
+        workspaceName: "E2E Do'kon",
+        workspaceSlug: "test",
+        funnelSlug: "test-mahsulot",
+        productName: "Aqlli soat",
+        offerTitle: "1 dona",
+        quantity: 1,
+        stage: match.stage,
+        paymentStatus: match.payment,
+        fulfillmentStatus: match.fulfillment,
+        paymentMethod: "cod",
+        createdAt: "2026-12-14T10:00:00.000Z",
+        shippedAt: match.fulfillment === "shipped" || match.fulfillment === "delivered" ? "2026-12-14T11:00:00.000Z" : null,
+        deliveredAt: match.fulfillment === "delivered" ? "2026-12-14T12:00:00.000Z" : null,
+        returnedAt: null,
+        customerName: "Ali Valiyev",
+        customerPhoneDisplay: "+998 90 123 45 67",
+        location: "Toshkent, Chilonzor",
+        utmSource: "fb",
+        utmMedium: null,
+        utmCampaign: null,
+        utmContent: null,
+        utmTerm: null,
+        subtotalFormatted: "199 000 so'm",
+        discountFormatted: "0 so'm",
+        deliveryFeeFormatted: "30 000 so'm",
+        totalFormatted: "229 000 so'm",
+        prepayFormatted: "0 so'm",
+        paidFormatted: match.payment === "paid" ? "229 000 so'm" : "0 so'm",
+        codFormatted: match.payment === "paid" ? "0 so'm" : "229 000 so'm",
+      },
+      events: [],
+      payments: [],
+      outbox: [],
+      capiEvents: [],
+    };
+  }
+
+  const db = dbOverride ?? adminDb();
   const { data: orderRow, error: orderErr } = await db
     .from("orders")
     .select(
-      "id, number, workspace_id, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, cod_tiyin, stage, payment_status, fulfillment_status, payment_method, created_at, customer_name, customer_phone, region, district, utm_source, utm_medium, utm_campaign, utm_content, utm_term, workspaces(name, slug), products(name), funnels(slug), funnel_offers(title)",
+      "id, number, workspace_id, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, cod_tiyin, stage, payment_status, fulfillment_status, payment_method, created_at, shipped_at, delivered_at, returned_at, customer_name, customer_phone, region, district, utm_source, utm_medium, utm_campaign, utm_content, utm_term, workspaces(name, slug), products(name), funnels(slug), funnel_offers(title)",
     )
     .eq("number", orderNumber)
     .maybeSingle();
@@ -497,6 +554,9 @@ export async function getAdminOrderDetail(
         ? String(orderRow.payment_method)
         : null,
       createdAt: String(orderRow.created_at),
+      shippedAt: orderRow.shipped_at ? String(orderRow.shipped_at) : null,
+      deliveredAt: orderRow.delivered_at ? String(orderRow.delivered_at) : null,
+      returnedAt: orderRow.returned_at ? String(orderRow.returned_at) : null,
       customerName: String(orderRow.customer_name),
       customerPhoneDisplay: displayPhone(String(orderRow.customer_phone)),
       location: locParts.length > 0 ? locParts.join(", ") : "—",

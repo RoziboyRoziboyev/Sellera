@@ -68,7 +68,7 @@ const telegramUpdateSchema = z
 const START_CODE_REGEX =
   /^\/start(?:@[A-Za-z0-9_]+)?\s+([A-Za-z0-9_-]{4,64})\s*$/;
 const CALLBACK_DATA_REGEX =
-  /^(call|confirm|cancel):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+  /^(call|confirm|cancel|ship|deliver|return):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 function verifyTelegramSecret(request: Request): boolean {
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
@@ -322,7 +322,13 @@ export async function POST(request: Request): Promise<Response> {
         return Response.json(badPayload);
       }
 
-      const action = parsedData[1].toLowerCase() as "call" | "confirm" | "cancel";
+      const action = parsedData[1].toLowerCase() as
+        | "call"
+        | "confirm"
+        | "cancel"
+        | "ship"
+        | "deliver"
+        | "return";
       const orderId = parsedData[2].toLowerCase();
 
       const { data: ws, error: wsErr } = await db
@@ -347,7 +353,7 @@ export async function POST(request: Request): Promise<Response> {
 
       const { data: orderRow, error: orderErr } = await db
         .from("orders")
-        .select("id, fulfillment_status")
+        .select("id, stage, fulfillment_status")
         .eq("id", orderId)
         .eq("workspace_id", ws.id)
         .maybeSingle();
@@ -368,11 +374,31 @@ export async function POST(request: Request): Promise<Response> {
       }
 
       const currentStatus = orderRow.fulfillment_status as FulfillmentStatus;
+      const isFulfillmentAction =
+        action === "ship" || action === "deliver" || action === "return";
       try {
         if (action === "confirm" && currentStatus === "new") {
           assertTransition("fulfillment_status", currentStatus, "confirmed");
         } else if (action === "cancel" && currentStatus !== "cancelled") {
           assertTransition("fulfillment_status", currentStatus, "cancelled");
+        } else if (isFulfillmentAction) {
+          if (orderRow.stage !== "placed") {
+            throw new InvalidTransitionError(
+              "stage",
+              String(orderRow.stage),
+              "placed",
+            );
+          }
+          const targetMap = {
+            ship: "shipped",
+            deliver: "delivered",
+            return: "returned",
+          } as const;
+          assertTransition(
+            "fulfillment_status",
+            currentStatus,
+            targetMap[action],
+          );
         }
       } catch (err) {
         if (err instanceof InvalidTransitionError) {
@@ -391,6 +417,109 @@ export async function POST(request: Request): Promise<Response> {
       }
 
       const actor = formatTelegramActor(cq.from);
+      if (isFulfillmentAction) {
+        const { data: fulfillRows, error: fulfillErr } = await db.rpc(
+          "apply_fulfillment_action",
+          {
+            p_workspace_id: ws.id,
+            p_order_id: orderId,
+            p_action: action,
+            p_actor: actor,
+            p_actor_tg_id: cq.from.id,
+            p_update_id: update.update_id,
+          },
+        );
+
+        if (fulfillErr) {
+          if (fulfillErr.message.includes("PAYMENT_IN_PROGRESS")) {
+            const busyPayload = {
+              method: "answerCallbackQuery",
+              callback_query_id: cq.id,
+              text: "Onlayn to'lov jarayonida — avval to'lov yakunlanishini kuting.",
+              show_alert: true,
+            };
+            await finalizeWebhookLog(logId, {
+              workspace_id: workspaceIdForLog,
+              response: busyPayload,
+            });
+            return Response.json(busyPayload);
+          }
+          if (fulfillErr.message.includes("INVALID_TRANSITION")) {
+            const invalidPayload = {
+              method: "answerCallbackQuery",
+              callback_query_id: cq.id,
+              text: t("telegram.invalidTransition"),
+            };
+            await finalizeWebhookLog(logId, {
+              workspace_id: workspaceIdForLog,
+              response: invalidPayload,
+            });
+            return Response.json(invalidPayload);
+          }
+          throw new Error(fulfillErr.message);
+        }
+
+        const fRow = Array.isArray(fulfillRows) ? fulfillRows[0] : fulfillRows;
+        if (fRow?.duplicate) {
+          const dupPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: { ...dupPayload, duplicate: true },
+          });
+          return Response.json(dupPayload);
+        }
+
+        if (fRow?.armed) {
+          const armPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text:
+              action === "deliver"
+                ? "Ishonchingiz komilmi? Pul olingan bo'lsa, 30 soniya ichida yana bir marta bosing."
+                : "Ishonchingiz komilmi? Buyurtma qaytgan bo'lsa, 30 soniya ichida yana bir marta bosing.",
+            show_alert: true,
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: armPayload,
+          });
+          return Response.json(armPayload);
+        }
+
+        if (fRow?.changed) {
+          scheduleAfter(() => runOrderOutboxFastPath(orderId));
+          const textByFulfillment = {
+            ship: "🚚 Buyurtma jo'natildi deb belgilandi",
+            deliver: "📬 Yetkazildi va pul olindi deb belgilandi",
+            return: "↩️ Buyurtma qaytdi deb belgilandi",
+          } as const;
+          const okPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text: textByFulfillment[action],
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: okPayload,
+          });
+          return Response.json(okPayload);
+        }
+
+        const noopPayload = {
+          method: "answerCallbackQuery",
+          callback_query_id: cq.id,
+          text: "Buyurtma holati allaqachon o'zgartirilgan",
+        };
+        await finalizeWebhookLog(logId, {
+          workspace_id: workspaceIdForLog,
+          response: noopPayload,
+        });
+        return Response.json(noopPayload);
+      }
+
       const { data: actionRows, error: actionErr } = await db.rpc(
         "apply_telegram_action",
         {

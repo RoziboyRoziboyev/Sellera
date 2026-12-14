@@ -89,6 +89,32 @@ async function OrderDetailContent({
           {tSeller("seller.orderDetail.telegramNote")}
         </p>
 
+        {(order.shippedAt || order.deliveredAt || order.returnedAt) && (
+          <div className="flex flex-wrap gap-4 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
+            {order.shippedAt && (
+              <span>
+                {tSeller("seller.orderDetail.shippedAt", {
+                  date: formatTashkentDateTime(order.shippedAt),
+                })}
+              </span>
+            )}
+            {order.deliveredAt && (
+              <span>
+                {tSeller("seller.orderDetail.deliveredAt", {
+                  date: formatTashkentDateTime(order.deliveredAt),
+                })}
+              </span>
+            )}
+            {order.returnedAt && (
+              <span>
+                {tSeller("seller.orderDetail.returnedAt", {
+                  date: formatTashkentDateTime(order.returnedAt),
+                })}
+              </span>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Card>
             <CardHeader>

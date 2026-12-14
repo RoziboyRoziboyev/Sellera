@@ -4,8 +4,11 @@ import { adminDb } from "@/lib/db/admin";
 import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
 import {
   evaluatePilotCriteria,
+  fulfillmentMetricsSchema,
+  getE2EFixtureFulfillmentMetrics,
   getE2EFixturePilotMetrics,
   pilotMetricsSchema,
+  type FulfillmentMetrics,
   type PilotCriteriaEvaluation,
   type PilotFilter,
   type PilotMetrics,
@@ -24,6 +27,7 @@ export interface AdminPilotReportData {
   selectedWorkspace: PilotWorkspaceOption | null;
   atmosActive: boolean;
   metrics: PilotMetrics | null;
+  fulfillment: FulfillmentMetrics | null;
   criteria: PilotCriteriaEvaluation | null;
 }
 
@@ -48,12 +52,14 @@ export async function getAdminPilotReport(
     const selected =
       filter.seller === "test" || !filter.seller ? sampleWs : null;
     const metrics = selected ? getE2EFixturePilotMetrics() : null;
+    const fulfillment = selected ? getE2EFixtureFulfillmentMetrics() : null;
     return {
       filter: { ...filter, seller: selected?.slug ?? filter.seller },
       workspaces: [sampleWs],
       selectedWorkspace: selected,
       atmosActive: false,
       metrics,
+      fulfillment,
       criteria: metrics ? evaluatePilotCriteria(metrics, false) : null,
     };
   }
@@ -86,30 +92,42 @@ export async function getAdminPilotReport(
       selectedWorkspace: null,
       atmosActive: false,
       metrics: null,
+      fulfillment: null,
       criteria: null,
     };
   }
 
-  const [{ data: intRow, error: intErr }, { data: rpcData, error: rpcErr }] =
-    await Promise.all([
-      db
-        .from("integrations")
-        .select("status, config")
-        .eq("workspace_id", selectedWorkspace.id)
-        .eq("provider", "atmos")
-        .maybeSingle(),
-      db.rpc("pilot_metrics", {
-        p_workspace_id: selectedWorkspace.id,
-        p_from: filter.fromIso,
-        p_to: filter.toIso,
-      }),
-    ]);
+  const [
+    { data: intRow, error: intErr },
+    { data: rpcData, error: rpcErr },
+    { data: fmData, error: fmErr },
+  ] = await Promise.all([
+    db
+      .from("integrations")
+      .select("status, config")
+      .eq("workspace_id", selectedWorkspace.id)
+      .eq("provider", "atmos")
+      .maybeSingle(),
+    db.rpc("pilot_metrics", {
+      p_workspace_id: selectedWorkspace.id,
+      p_from: filter.fromIso,
+      p_to: filter.toIso,
+    }),
+    db.rpc("fulfillment_metrics", {
+      p_workspace_id: selectedWorkspace.id,
+      p_from: filter.fromIso,
+      p_to: filter.toIso,
+    }),
+  ]);
 
   if (intErr) {
     throw new Error(`Atmos holatini o'qishda xato: ${intErr.message}`);
   }
   if (rpcErr) {
     throw new Error(`pilot_metrics xatosi: ${rpcErr.message}`);
+  }
+  if (fmErr) {
+    throw new Error(`fulfillment_metrics xatosi: ${fmErr.message}`);
   }
 
   const atmosCfg =
@@ -120,6 +138,7 @@ export async function getAdminPilotReport(
     intRow?.status === "connected" && atmosCfg.test_mode !== true;
 
   const metrics = pilotMetricsSchema.parse(rpcData);
+  const fulfillment = fulfillmentMetricsSchema.parse(fmData);
   const criteria = evaluatePilotCriteria(metrics, atmosActive);
 
   return {
@@ -128,6 +147,7 @@ export async function getAdminPilotReport(
     selectedWorkspace,
     atmosActive,
     metrics,
+    fulfillment,
     criteria,
   };
 }
