@@ -346,6 +346,9 @@
         "changedMessage": "Voronka holati yangilandi",
         "connectOnSellerLink": "Sotuvchi sahifasida ulash"
       },
+      "activate": {
+        "telegramRequired": "Telegram guruh ulanmagan — avval sotuvchiga Telegram guruh ulang"
+      },
       "content": {
         "title": "Voronka mazmuni",
         "backToSeller": "← Do'kon sahifasiga qaytish",

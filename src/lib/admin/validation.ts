@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tAdmin } from "@/lib/admin/i18n";
 import { fromSoum } from "@/lib/money";
 import { parsePaymentSettings } from "@/lib/orders/pricing";
 import { validateMetaPixelId } from "@/lib/funnel/meta-connect";
@@ -365,9 +366,7 @@ export function checkFunnelActivationReadiness(input: {
   }
 
   if (!input.telegramConnected) {
-    errors.push(
-      "Telegram guruh ulanmagan — avval sotuvchiga Telegram guruh ulang",
-    );
+    errors.push(tAdmin("admin.funnels.activate.telegramRequired"));
   }
 
   if (input.pixelConnected === false) {

@@ -79,23 +79,6 @@ select cron.schedule(
   $$
 );
 
--- Har 5 daqiqada asoschining ops guruhiga muammo ogohlantirishlarini navbatga qo'yish (/api/cron/ops-alerts)
-select cron.schedule(
-  'sellera-ops-alerts',
-  '*/5 * * * *',
-  $$
-  select net.http_post(
-    url := (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_site_url') || '/api/cron/ops-alerts',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_cron_secret')
-    ),
-    body := '{}'::jsonb,
-    timeout_milliseconds := 10000
-  );
-  $$
-);
-
 -- Har soatda eskirgan rate_limits qatorlarini tozalash
 select cron.schedule(
   'sellera-rate-limits-cleanup',
@@ -117,23 +100,6 @@ select cron.schedule(
   $$
   select net.http_post(
     url := (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_site_url') || '/api/cron/payment-poll',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_cron_secret')
-    ),
-    body := '{}'::jsonb,
-    timeout_milliseconds := 10000
-  );
-  $$
-);
-
--- Har 5 daqiqada asoschining ops guruhiga muammo ogohlantirishlarini navbatga qo'yish (/api/cron/ops-alerts)
-select cron.schedule(
-  'sellera-ops-alerts',
-  '*/5 * * * *',
-  $$
-  select net.http_post(
-    url := (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_site_url') || '/api/cron/ops-alerts',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_cron_secret')
