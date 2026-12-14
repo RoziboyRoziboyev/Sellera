@@ -45,6 +45,7 @@ const mockOrder = {
   },
   product: { id: "prod-1", name: "Watch", mxikCode: "12345678" },
   offer: { id: "off-1", title: "1 dona", quantity: 1, priceTiyin: 19900000n },
+  frozen: { subtotalTiyin: 19900000n, quantity: 1, deliveryFeeTiyin: 2500000n },
   isFixture: false,
 };
 

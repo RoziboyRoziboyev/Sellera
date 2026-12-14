@@ -52,6 +52,11 @@ function makeOrder(overrides: Partial<OrderByTokenData> = {}): OrderByTokenData 
     totalTiyin: fromSoum(224_000),
     prepayTiyin: 0n,
     paidTiyin: 0n,
+    frozen: {
+      subtotalTiyin: fromSoum(199_000),
+      quantity: 1,
+      deliveryFeeTiyin: fromSoum(25_000),
+    },
     customerName: "Alisher",
     customerPhone: "998901234567",
     region: null,

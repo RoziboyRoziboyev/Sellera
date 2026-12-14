@@ -95,6 +95,7 @@ export function CheckoutClient({
   const [district, setDistrict] = useState<string>(initialDistrict ?? "");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [priceChanged, setPriceChanged] = useState(false);
 
   const districts = region ? getDistrictsForRegion(region) : [];
 
@@ -180,15 +181,25 @@ export function CheckoutClient({
         });
 
       let response = await requestPay();
+      let body = (await response.json().catch(() => null)) as
+        | { ok: true; data: { placed?: boolean; redirectUrl?: string } }
+        | { ok: false; error?: { code?: string; message?: string } }
+        | null;
+
       if (response.status === 409) {
+        const errCode = body && !body.ok ? body.error?.code : undefined;
+        if (errCode === "PRICE_CHANGED") {
+          setPriceChanged(true);
+          setErrorMessage(body && !body.ok && body.error?.message ? body.error.message : t("checkout.priceChanged"));
+          return;
+        }
         await new Promise((resolve) => setTimeout(resolve, 2000));
         response = await requestPay();
+        body = (await response.json().catch(() => null)) as
+          | { ok: true; data: { placed?: boolean; redirectUrl?: string } }
+          | { ok: false; error?: { code?: string; message?: string } }
+          | null;
       }
-
-      const body = (await response.json().catch(() => null)) as
-        | { ok: true; data: { placed?: boolean; redirectUrl?: string } }
-        | { ok: false; error?: { message?: string } }
-        | null;
 
       if (!response.ok || !body || !body.ok) {
         setErrorMessage(
@@ -640,17 +651,31 @@ export function CheckoutClient({
               </div>
 
               {errorMessage && (
-                <p
+                <div
                   role="alert"
-                  className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+                  className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 space-y-2"
                 >
-                  {errorMessage}
-                </p>
+                  <p>{errorMessage}</p>
+                  {priceChanged && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setPriceChanged(false);
+                        setErrorMessage(null);
+                        router.refresh();
+                      }}
+                    >
+                      {t("checkout.refreshPage")}
+                    </Button>
+                  )}
+                </div>
               )}
 
               <Button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || priceChanged}
                 className="h-13 w-full rounded-xl bg-brand text-base font-bold text-white shadow-sm hover:bg-brand-strong"
               >
                 {isSubmitting

@@ -32,6 +32,11 @@ export interface OrderByTokenData {
   totalTiyin: Tiyin;
   prepayTiyin: Tiyin;
   paidTiyin: Tiyin;
+  frozen: {
+    subtotalTiyin: Tiyin;
+    quantity: number;
+    deliveryFeeTiyin: Tiyin;
+  };
   customerName: string;
   customerPhone: string;
   region: string | null;
@@ -91,7 +96,7 @@ export async function getOrderByToken(
   const { data: order, error: orderError } = await db
     .from("orders")
     .select(
-      "id, workspace_id, number, public_token, funnel_id, product_id, offer_id, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, customer_name, customer_phone, region, district, address",
+      "id, workspace_id, number, public_token, funnel_id, product_id, offer_id, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, lead_delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, customer_name, customer_phone, region, district, address",
     )
     .eq("public_token", token)
     .maybeSingle();
@@ -168,12 +173,11 @@ export async function getOrderByToken(
   const paymentSettings = parsePaymentSettings(funnel.payment_settings);
 
   const offerRow = offerRes.data;
-  const offerQuantity = offerRow
-    ? Number(offerRow.quantity)
-    : Number(order.quantity ?? 1);
-  const offerPriceTiyin = offerRow
-    ? parseDbTiyin(offerRow.price_tiyin)
-    : parseDbTiyin(order.subtotal_tiyin);
+  const frozenQuantity = Number(order.quantity ?? 1);
+  const frozenSubtotalTiyin = parseDbTiyin(order.subtotal_tiyin);
+  const frozenDeliveryFeeTiyin = parseDbTiyin(
+    order.lead_delivery_fee_tiyin ?? order.delivery_fee_tiyin,
+  );
 
   return {
     id: String(order.id),
@@ -184,13 +188,18 @@ export async function getOrderByToken(
     paymentStatus: order.payment_status as PaymentStatus,
     fulfillmentStatus: order.fulfillment_status as FulfillmentStatus,
     paymentMethod: (order.payment_method as PaymentMethod | null) ?? null,
-    quantity: Number(order.quantity ?? offerQuantity),
-    subtotalTiyin: parseDbTiyin(order.subtotal_tiyin),
+    quantity: frozenQuantity,
+    subtotalTiyin: frozenSubtotalTiyin,
     discountTiyin: parseDbTiyin(order.discount_tiyin),
     deliveryFeeTiyin: parseDbTiyin(order.delivery_fee_tiyin),
     totalTiyin: parseDbTiyin(order.total_tiyin),
     prepayTiyin: parseDbTiyin(order.prepay_tiyin),
     paidTiyin: parseDbTiyin(order.paid_tiyin),
+    frozen: {
+      subtotalTiyin: frozenSubtotalTiyin,
+      quantity: frozenQuantity,
+      deliveryFeeTiyin: frozenDeliveryFeeTiyin,
+    },
     customerName: String(order.customer_name),
     customerPhone: String(order.customer_phone),
     region: order.region ? String(order.region) : null,
@@ -223,9 +232,9 @@ export async function getOrderByToken(
       id: offerRow ? String(offerRow.id) : null,
       title: offerRow
         ? String(offerRow.title)
-        : t("landing.quantityUnit", { count: offerQuantity }),
-      quantity: offerQuantity,
-      priceTiyin: offerPriceTiyin,
+        : t("landing.quantityUnit", { count: frozenQuantity }),
+      quantity: frozenQuantity,
+      priceTiyin: frozenSubtotalTiyin,
     },
   };
 }

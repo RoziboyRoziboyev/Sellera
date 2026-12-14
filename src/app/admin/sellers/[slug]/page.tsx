@@ -110,26 +110,8 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
               }}
             />
 
-            <div className="grid grid-cols-1 gap-3 pt-2 text-xs sm:grid-cols-3">
-              <div className="rounded-lg border border-slate-200 p-3">
-                <div className="font-semibold text-slate-700">
-                  {tAdmin("admin.sellers.telegramLabel")}
-                </div>
-                <div className="mt-1">
-                  {workspace.telegramChatId
-                    ? tAdmin("admin.sellers.connected")
-                    : tAdmin("admin.sellers.notConnected")}
-                </div>
-              </div>
-              <div className="rounded-lg border border-slate-200 p-3">
-                <div className="font-semibold text-slate-700">
-                  {tAdmin("admin.sellers.pixelId")}
-                </div>
-                <div className="mt-1 font-mono">
-                  {workspace.metaPixelId ?? "—"}
-                </div>
-              </div>
-              <div className="rounded-lg border border-slate-200 p-3">
+            <div className="pt-2 text-xs">
+              <div className="inline-block rounded-lg border border-slate-200 p-3">
                 <div className="font-semibold text-slate-700">
                   {tAdmin("admin.sellers.createdAt")}
                 </div>

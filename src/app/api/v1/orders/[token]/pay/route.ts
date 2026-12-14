@@ -59,13 +59,13 @@ export async function POST(
 
     const order = await getOrderByToken(token);
 
-    // 1. Narx va usul ruxsatini serverda qayta hisoblash (brauzer summasi e'tiborsiz)
+    // 1. Narx va usul ruxsatini serverda qayta hisoblash (qotirilgan lid qiymatlaridan, brauzer summasi e'tiborsiz)
     const pricing = calculateOrderPricing({
       offer: {
-        priceTiyin: order.offer.priceTiyin,
-        quantity: order.offer.quantity,
+        priceTiyin: order.frozen.subtotalTiyin,
+        quantity: order.frozen.quantity,
       },
-      deliveryFeeTiyin: order.funnel.deliveryFeeTiyin,
+      deliveryFeeTiyin: order.frozen.deliveryFeeTiyin,
       paymentSettings: order.funnel.paymentSettings,
       method: parsed.method,
     });
@@ -151,6 +151,9 @@ export async function POST(
         }
         if (startErr.message.includes("PAYMENT_IN_PROGRESS")) {
           throw new AppError("CONFLICT", t("checkout.paymentInProgress"));
+        }
+        if (startErr.message.includes("PRICE_MISMATCH")) {
+          throw new AppError("PRICE_CHANGED", t("checkout.priceChanged"));
         }
         if (startErr.message.includes("INVALID_TRANSITION")) {
           throw new InvalidTransitionError("stage", order.stage, "payment_started");
@@ -269,6 +272,9 @@ export async function POST(
     if (error) {
       if (error.message.includes("ORDER_NOT_FOUND")) {
         throw new AppError("NOT_FOUND", t("errors.notFound"));
+      }
+      if (error.message.includes("PRICE_MISMATCH")) {
+        throw new AppError("PRICE_CHANGED", t("checkout.priceChanged"));
       }
       if (error.message.includes("INVALID_TRANSITION")) {
         throw new InvalidTransitionError("stage", order.stage, "placed");
