@@ -264,7 +264,7 @@ export interface PaymentProvider {
 ## 8. Telegram
 
 - Bitta platforma boti, token `TELEGRAM_BOT_TOKEN`. Webhook: `POST /api/webhooks/telegram`, sarlavha `X-Telegram-Bot-Api-Secret-Token` = `TELEGRAM_WEBHOOK_SECRET`.
-- **Guruhni ulash**: asoschi workspace uchun `telegram_connect_code` yaratadi → sotuvchiga havola `https://t.me/<bot>?startgroup=<code>` → bot guruhga qo'shilganda `my_chat_member` yoki `/start <code>` dan `chat_id` → `workspaces.telegram_chat_id`.
+- **Guruhni ulash**: asoschi workspace uchun `telegram_connect_code` yaratadi → sotuvchiga havola `https://t.me/<bot>?startgroup=<code>` → bot guruhga qo'shilganda `my_chat_member` yoki `/start <code>` dan `chat_id` → `workspaces.telegram_chat_id`. Guruh ulanmagan bo'lsa buyurtma xabarlari tashlab yuborilmaydi — 5 daqiqalik retry bilan 24 soat kutib turadi va guruh ulangach yetkaziladi.
 - **Bitta buyurtma = bitta xabar**: yangi lid `sendMessage`, keyingi holatlar `editMessageText` (`orders.telegram_message_id`), kech to'lov — `reply_to_message_id` bilan alohida xabar.
 - **Tugmalar** (`callback_data`): `call:<orderId>` 📞 Qo'ng'iroq qildim · `confirm:<orderId>` ✅ Tasdiqlash · `cancel:<orderId>` ❌ Bekor. Bosgan odamning ismi xabar oxiriga va `order_events` ga yoziladi.
 - 429 → `retry_after` qadar kutish, urinish soni oshmaydi.
@@ -319,7 +319,7 @@ COD buyurtma uchun Purchase **yuborilmaydi** (yetkazish natijasi keyingi bosqich
 - Yozish: `enqueue(tx, { workspaceId, topic, orderId, payload, dedupeKey })` — biznes o'zgarishi bilan bitta tranzaksiyada. `dedupe_key` takrorlansa e'tiborsiz.
 - Tez yo'l: so'rov tugagach `after()` ichida shu yozuvni bir marta sinash.
 - Worker (`/api/cron/outbox`, har daqiqa, 50 soniya ishlaydi): `select ... where status='pending' and next_attempt_at<=now() order by id limit 50 for update skip locked` → `processing` → handler → `done` | xato: `attempts+1`, `next_attempt_at = now() + min(2^attempts, 60) daqiqa`; 8 urinishdan keyin `dead`.
-- `pg_cron` (`supabase/cron.sql`): har daqiqa `outbox` va `abandon`, har 5 daqiqa `payment-poll` — `net.http_post` bilan Vercel URL'ga.
+- `pg_cron` (`supabase/cron.sql`): har daqiqa `outbox` va `abandon`, har 5 daqiqa `payment-poll` va `ops-alerts` — `net.http_post` bilan Vercel URL'ga.
 
 **Abandon cron**: `stage in (lead_captured, checkout_opened)` va `created_at < now() - abandon_after_sec` yoki `stage = payment_started` va `payment_started_at < now() - payment_wait_sec` → `abandoned` (transitions orqali, `for update skip locked`).
 
@@ -362,6 +362,7 @@ ADMIN_EMAILS=
   - **M11-B:** sotuvchi (`workspaces`) va voronkalarni (`products`, `funnels`, `funnel_offers`, `funnels.content`, holat) panel orqali yaratish va tahrirlash (`onboard:seller` va `funnel:content` o'rnini bosadi), `POST /api/admin/upload` orqali rasm yuklash, `/admin/funnels/[slug]/preview` (Pixel va `/api/v1/visits` siz) va `admin_audit_log` (`0009_m11_admin_audit.sql`).
   - **M11-C:** Telegram va Meta integratsiyalarini `/admin/sellers/[slug]` ichidan ulash (Telegram kod yangilash, guruhni almashtirish, outbox test xabar; Meta Pixel/CAPI/USD kursi; Atmos faqat ko'rish).
   - **M14 (Pilot o'lchovlari):** `/admin/pilot` — pilot mezonlari (0 yo'qolgan lid, ≤4 daq tashlab ketish, ≥15% onlayn/predoplata), Telegram yetkazish tezligi (p50/p95/max), yo'qolgan lidlar ro'yxati (`0012_m14_pilot_metrics.sql`).
+  - **M15 (Pilot nazorati):** ulanmagan guruhda lid xabarini kutish (`retryAfterSec: 300`), Telegram'siz voronkani faollashtirish taqiqi, "Sellera ops" ogohlantirish guruhi (`/admin/health`, `/start ops_<kod>`, `enqueue_ops_alerts` cron).
 
 ---
 
@@ -546,6 +547,12 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `0012_m14_pilot_metrics.sql` (`outbox.done_at`, `outbox_complete`, `pilot_metrics`, B-qism `is distinct from` tuzatishlari) va `smoke_m14.sql` CI da o'tadi.
 - [ ] `/admin/pilot`: 3 pilot mezoni (✅/❌/ma'lumot yetarli emas/Atmos ulanmagan), Telegram yetkazish, tashlab ketish kechikishi, to'lov usullari va yo'qolgan lidlar ro'yxati (shaxsiy ma'lumotsiz).
 - [ ] `/admin` bosh sahifasida oxirgi 24 soatlik yo'qolgan lidlar kartochkasi.
+
+### M15 — Pilot nazorati
+**Qabul mezonlari:**
+- [ ] `0013_m15_ops_alerts.sql` (`platform_settings`, `is_order_tg_lost`, `ops_alert_connect`, `enqueue_ops_alerts`, `telegram_connect` teskari tekshiruvi) va `smoke_m15.sql` CI da o'tadi.
+- [ ] Ulanmagan guruhda lid xabari `skipped` bo'lmaydi (`retry`, `countAttempt: false`, 300 s); Telegram'siz voronkani faollashtirib bo'lmaydi.
+- [ ] `/admin/health` da "Ogohlantirish guruhi" (`ops_chat_id` ko'rsatilmaydi), `/start ops_<kod>` webhook orqali ulash va `/admin` 24h kartochkasi xatoda yiqilmasligi.
 
 ---
 

@@ -475,10 +475,20 @@ describe("admin mutations", () => {
     });
     expect(blockedAct.ok).toBe(false);
 
-    // Rasm qo'shilgach faollashadi va Telegram ogohlantirishi qaytadi
+    // Rasm qo'shilgach ham Telegram ulanmagan bo'lsa faollashtirish rad etiladi (M15)
     (state.funnels[0].content as Record<string, unknown>).images = [
       "https://cdn.example/1.jpg",
     ];
+    const noTgAct = await changeFunnelStatus(db, "founder@sellera.uz", {
+      workspaceId: WS_A,
+      funnelId: FUNNEL_ID,
+      expectedUpdatedAt: RAW_UPDATED_AT,
+      nextStatus: "active",
+    });
+    expect(noTgAct.ok).toBe(false);
+
+    // Telegram ulangach faollashadi va audit yoziladi
+    state.workspaces[0].telegram_chat_id = -100123456;
     const okAct = await changeFunnelStatus(db, "founder@sellera.uz", {
       workspaceId: WS_A,
       funnelId: FUNNEL_ID,
@@ -486,11 +496,6 @@ describe("admin mutations", () => {
       nextStatus: "active",
     });
     expect(okAct.ok).toBe(true);
-    if (okAct.ok) {
-      expect(okAct.warnings).toContain(
-        "Telegram guruh ulanmagan — lidlar Telegram'ga bormaydi",
-      );
-    }
     const lastAudit = state.auditLogs.at(-1)!;
     expect(lastAudit.action).toBe("funnel.status_changed");
     expect(lastAudit.before).toEqual({ status: "draft" });

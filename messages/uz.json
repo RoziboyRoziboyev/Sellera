@@ -244,6 +244,7 @@
   },
   "telegram": {
     "alreadyConnected": "❌ Bu guruh boshqa do'konga ulangan.",
+    "opsConflictWorkspace": "❌ Bu guruh allaqachon sotuvchi guruhi sifatida ulangan.",
     "invalidTransition": "Buyurtmaning joriy holatida bu amalni bajarib bo'lmaydi."
   }
 }

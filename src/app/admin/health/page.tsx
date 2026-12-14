@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { GenericStatusBadge } from "@/components/admin/AdminBadges";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
+import { OpsAlertCard } from "@/components/admin/OpsAlertCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAdminHealth } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
@@ -11,7 +12,7 @@ import { tAdmin } from "@/lib/admin/i18n";
 
 async function HealthContent() {
   await connection();
-  const admin = await requireAdmin();
+  const admin = await requireAdmin({ allowE2EFixtureReadOnly: true });
   const data = await getAdminHealth();
 
   const oldestPendingSec = data.outboxSummary.reduce<number | null>(
@@ -28,6 +29,25 @@ async function HealthContent() {
       <h1 className="text-xl font-bold text-slate-900">
         {tAdmin("admin.health.title")}
       </h1>
+
+      <div className="mt-4">
+        <OpsAlertCard
+          opsConnected={data.opsConnected}
+          labels={{
+            title: tAdmin("admin.health.opsAlert.title"),
+            description: tAdmin("admin.health.opsAlert.description"),
+            connectedBadge: tAdmin("admin.health.opsAlert.connectedBadge"),
+            notConnectedBadge: tAdmin("admin.health.opsAlert.notConnectedBadge"),
+            generateButton: tAdmin("admin.health.opsAlert.generateButton"),
+            generatingButton: tAdmin("admin.health.opsAlert.generatingButton"),
+            codeTitle: tAdmin("admin.health.opsAlert.codeTitle"),
+            codeHint: tAdmin("admin.health.opsAlert.codeHint"),
+            copyCommand: tAdmin("admin.health.opsAlert.copyCommand"),
+            copied: tAdmin("admin.health.opsAlert.copied"),
+            startgroupButton: tAdmin("admin.health.opsAlert.startgroupButton"),
+          }}
+        />
+      </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="bg-white">

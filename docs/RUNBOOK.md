@@ -355,3 +355,23 @@ Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tik
    select pg_get_functiondef('public.outbox_complete(bigint,text)'::regprocedure) ilike '%done_at%' as has_done_at;
    -- kutilgan: true
    ```
+
+---
+
+## 14. Ogohlantirish guruhi (`Sellera ops`) va ulanmagan do'kon lidlari (`0013`)
+
+1. **Ogohlantirish guruhini ulash:**
+   - Telegram'da "Sellera ops" guruhini yarating va `@Sellera_uzbot` ni qo'shing (admin qiling).
+   - `https://sellera.uz/admin/health` sahifasidagi **"Ogohlantirish guruhi (Sellera ops)"** blokida **"Ulash kodi yaratish"** ni bosing (15 daqiqa amal qiladi).
+   - Chiqqan `/start ops_<kod>` buyrug'ini guruhga yuboring (yoki Telegram havolasini oching).
+2. **Telegram ulanmagan do'kon lidlari:**
+   - Guruh 24 soat ichida ulansa, kutayotgan xabarlar 5 daqiqa ichida avtomatik ketadi.
+   - 24 soatdan keyin `dead` bo'lgan xabarlarni guruh ulangach `npm run outbox:requeue -- --apply` orqali qayta yuboring.
+3. **`0013` va `cron.sql` ni production'ga qo'llash va tekshirish:**
+   - Avval `supabase/migrations/0013_m15_ops_alerts.sql`, so'ng `supabase/cron.sql` dagi `sellera-ops-alerts` blokini SQL Editor'da ishga tushiring:
+   ```sql
+   select jobname, schedule, active from cron.job where jobname = 'sellera-ops-alerts';
+   select has_table_privilege('anon', 'public.platform_settings', 'SELECT') as anon_ps,
+          has_function_privilege('anon', 'public.enqueue_ops_alerts(int)', 'EXECUTE') as anon_enq;
+   -- kutilgan: false, false
+   ```

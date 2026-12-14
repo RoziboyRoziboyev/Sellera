@@ -35,6 +35,7 @@
       "subtitle": "Sotuvchilar bo'yicha asosiy ko'rsatkichlar (Toshkent vaqti)",
       "lostLeads24hLabel": "Oxirgi 24 soat: yo'qolgan lid",
       "lostLeads24hLink": "Pilot hisobotini ochish",
+      "lostLeads24hUnavailable": "o'lchov vaqtincha ishlamayapti",
       "periods": {
         "today": "Bugun",
         "7d": "7 kun",
@@ -225,7 +226,8 @@
           "testQueuedMessage": "Navbatga qo'yildi, 1 daqiqa ichida keladi",
           "refreshButton": "Holatni yangilash",
           "confirmYes": "Tasdiqlash",
-          "confirmCancel": "Bekor qilish"
+          "confirmCancel": "Bekor qilish",
+          "pendingLeadsBadge": "Telegram ulanmagan — lidlar kutmoqda ({count} ta)"
         },
         "members": {
           "title": "Kabinetga kirish (sotuvchi akkaunti)",
@@ -344,6 +346,9 @@
         "changedMessage": "Voronka holati yangilandi",
         "connectOnSellerLink": "Sotuvchi sahifasida ulash"
       },
+      "activate": {
+        "telegramRequired": "Telegram guruh ulanmagan — avval sotuvchiga Telegram guruh ulang"
+      },
       "content": {
         "title": "Voronka mazmuni",
         "backToSeller": "← Do'kon sahifasiga qaytish",
@@ -438,7 +443,20 @@
       "emptyDead": "Dead outbox yozuvlari yo'q",
       "emptyCapiFailed": "Xato CAPI yozuvlari yo'q",
       "emptyWebhooks": "Webhook yozuvlari yo'q",
-      "orderLink": "Buyurtma #{number}"
+      "orderLink": "Buyurtma #{number}",
+      "opsAlert": {
+        "title": "Ogohlantirish guruhi (Sellera ops)",
+        "description": "Yo'qolgan lid, dead outbox va sekin abandon xabarlari shu guruhga keladi.",
+        "connectedBadge": "Ulangan",
+        "notConnectedBadge": "Ulanmagan",
+        "generateButton": "Ulash kodi yaratish",
+        "generatingButton": "Yaratilmoqda…",
+        "codeTitle": "Bir martalik ulash kodi (15 daqiqa amal qiladi):",
+        "codeHint": "Botni \"Sellera ops\" guruhiga qo'shing va yuqoridagi buyruqni yuboring.",
+        "copyCommand": "Nusxalash",
+        "copied": "Nusxalandi",
+        "startgroupButton": "Guruhga botni qo'shish (Telegram)"
+      }
     },
     "pilot": {
       "title": "Pilot o'lchovlari",

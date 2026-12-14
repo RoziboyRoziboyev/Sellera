@@ -126,6 +126,21 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
       return Number(ws.telegram_chat_id);
     },
 
+    async getOpsChatId(): Promise<number | null> {
+      const { data, error } = await db
+        .from("platform_settings")
+        .select("ops_chat_id")
+        .eq("id", 1)
+        .maybeSingle();
+      if (error) {
+        throw new Error(`getOpsChatId xatosi: ${error.message}`);
+      }
+      if (!data || data.ops_chat_id == null) {
+        return null;
+      }
+      return Number(data.ops_chat_id);
+    },
+
     async getOrderBundle(
       workspaceId: string,
       orderId: string,

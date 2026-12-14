@@ -58,6 +58,7 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
     workspace,
     telegramBotUsername,
     activeFunnelsCount,
+    pendingTelegramCount,
     meta,
     atmos,
     products,
@@ -110,7 +111,7 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
               }}
             />
 
-            <div className="pt-2 text-xs">
+            <div className="pt-2 flex flex-wrap items-center gap-3 text-xs">
               <div className="inline-block rounded-lg border border-slate-200 p-3">
                 <div className="font-semibold text-slate-700">
                   {tAdmin("admin.sellers.createdAt")}
@@ -119,6 +120,13 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
                   {formatTashkentDateTime(workspace.createdAt)}
                 </div>
               </div>
+              {!workspace.telegramChatId && (
+                <div className="inline-block rounded-lg border border-red-200 bg-red-50 px-3 py-2 font-semibold text-red-700">
+                  {tAdmin("admin.sellers.detail.telegram.pendingLeadsBadge", {
+                    count: pendingTelegramCount,
+                  })}
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
