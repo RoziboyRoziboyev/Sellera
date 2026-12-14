@@ -163,8 +163,12 @@ Yaxlitlash: so'mga (100 tiyin) qadar, `Math.round`. Barcha hisob `bigint`.
 | stage | abandoned, payment_started | checkout_opened | xaridor qaytib keldi |
 | payment_status | unpaid | paid | to'liq to'lov keldi |
 | payment_status | unpaid | partially_paid | predoplata keldi |
+| payment_status | unpaid, partially_paid | paid | COD `delivered` bilan birga (naqd pul olindi) |
 | fulfillment_status | new | confirmed | Telegram "Tasdiqlash" |
 | fulfillment_status | new, confirmed | cancelled | Telegram "Bekor" |
+| fulfillment_status | confirmed | shipped | Telegram "🚚 Jo'natildi" yoki panel (`placed` buyurtmada) |
+| fulfillment_status | shipped | delivered | Telegram "📬 Yetkazildi" (2 marta bosish) yoki panel |
+| fulfillment_status | shipped | returned | Telegram "↩️ Qaytdi" (2 marta bosish) yoki panel |
 
 Boshqa barcha o'tishlar `InvalidTransitionError` beradi.
 
@@ -179,7 +183,10 @@ Boshqa barcha o'tishlar `InvalidTransitionError` beradi.
 | placed + partially_paid | `telegram.edit` 💳, `capi.send` Prepaid, `crm.update` |
 | placed (COD) | `telegram.edit` 📦, `crm.update` |
 | abandoned → placed (to'lov) | yuqoridagilar + `telegram.reply` 🚨 |
-| confirmed / cancelled | `telegram.edit` |
+| confirmed / cancelled | `telegram.edit`, `crm.update` |
+| shipped | `telegram.edit` 🚚, `crm.update` |
+| delivered | `telegram.edit` 📬, `capi.send` Purchase (`capi:Purchase:<id>`, `payment_method: 'cod'` agar naqd to'lov yaratilsa), `crm.update` |
+| returned | `telegram.edit` ↩️, `crm.update` (CAPI yo'q) |
 
 Har bir o'tish `order_events` ga yoziladi.
 
@@ -266,7 +273,7 @@ export interface PaymentProvider {
 - Bitta platforma boti, token `TELEGRAM_BOT_TOKEN`. Webhook: `POST /api/webhooks/telegram`, sarlavha `X-Telegram-Bot-Api-Secret-Token` = `TELEGRAM_WEBHOOK_SECRET`.
 - **Guruhni ulash**: asoschi workspace uchun `telegram_connect_code` yaratadi → sotuvchiga havola `https://t.me/<bot>?startgroup=<code>` → bot guruhga qo'shilganda `my_chat_member` yoki `/start <code>` dan `chat_id` → `workspaces.telegram_chat_id`. Guruh ulanmagan bo'lsa buyurtma xabarlari tashlab yuborilmaydi — 5 daqiqalik retry bilan 24 soat kutib turadi va guruh ulangach yetkaziladi.
 - **Bitta buyurtma = bitta xabar**: yangi lid `sendMessage`, keyingi holatlar `editMessageText` (`orders.telegram_message_id`), kech to'lov — `reply_to_message_id` bilan alohida xabar.
-- **Tugmalar** (`callback_data`): `call:<orderId>` 📞 Qo'ng'iroq qildim · `confirm:<orderId>` ✅ Tasdiqlash · `cancel:<orderId>` ❌ Bekor. Bosgan odamning ismi xabar oxiriga va `order_events` ga yoziladi.
+- **Tugmalar** (`callback_data`): `call:<orderId>` 📞 Qo'ng'iroq qildim · `confirm:<orderId>` ✅ Tasdiqlash · `cancel:<orderId>` ❌ Bekor · `ship:<orderId>` 🚚 Jo'natildi · `deliver:<orderId>` 📬 Yetkazildi · `return:<orderId>` ↩️ Qaytdi. `deliver` va `return` Telegram'da bir odam tomonidan 30 soniya ichida 2 marta bosishni talab qiladi. Bosgan odamning ismi xabar oxiriga va `order_events` ga yoziladi.
 - 429 → `retry_after` qadar kutish, urinish soni oshmaydi.
 - Matnda HTML escaping majburiy (mijoz ismi orqali inyeksiya bo'lmasin).
 
@@ -297,9 +304,9 @@ Holat emojilari: 🟡 lid · 🧾 to'lov sahifasida · 🔴 tashlab ketilgan · 
 | Lead | lid yaratildi | ✅ | ✅ | paket narxi |
 | InitiateCheckout | checkout ochildi | ✅ | ✅ | paket narxi |
 | Prepaid (custom) | predoplata to'landi | — | ✅ | predoplata |
-| Purchase | to'liq onlayn to'lov | ✅ (result sahifasi) | ✅ | jami |
+| Purchase | to'liq onlayn to'lov yoki COD `delivered` | ✅ (onlayn result sahifasi) | ✅ | jami |
 
-COD buyurtma uchun Purchase **yuborilmaydi** (yetkazish natijasi keyingi bosqichda Oson Pochta orqali).
+COD buyurtma uchun Purchase — operator Telegram'da `delivered` belgilaganda (keyinchalik Oson Pochta orqali) yuboriladi (`event_time = delivered_at`, `custom_data.payment_method = 'cod'`). `event_id = "<order_id>:Purchase"` bo'lgani uchun onlayn Purchase bilan dublikat ketmaydi.
 
 `user_data`: `ph` = sha256('998901234567'), `fn` = sha256(ism, kichik harf), `external_id` = sha256(customer_id), `country` = sha256('uz'), `client_ip_address`, `client_user_agent`, `fbc`, `fbp`. `fbc` bo'lmasa va `fbclid` bo'lsa: `fb.1.<ms>.<fbclid>`. `event_time` — hodisa haqiqiy vaqti; 7 kundan eski bo'lsa yuborilmaydi (`skipped`). `test_event_code` env orqali.
 
@@ -363,6 +370,7 @@ ADMIN_EMAILS=
   - **M11-C:** Telegram va Meta integratsiyalarini `/admin/sellers/[slug]` ichidan ulash (Telegram kod yangilash, guruhni almashtirish, outbox test xabar; Meta Pixel/CAPI/USD kursi; Atmos faqat ko'rish).
   - **M14 (Pilot o'lchovlari):** `/admin/pilot` — pilot mezonlari (0 yo'qolgan lid, ≤4 daq tashlab ketish, ≥15% onlayn/predoplata), Telegram yetkazish tezligi (p50/p95/max), yo'qolgan lidlar ro'yxati (`0012_m14_pilot_metrics.sql`).
   - **M15 (Pilot nazorati):** ulanmagan guruhda lid xabarini kutish (`retryAfterSec: 300`), Telegram'siz voronkani faollashtirish taqiqi, "Sellera ops" ogohlantirish guruhi (`/admin/health`, `/start ops_<kod>`, `enqueue_ops_alerts` cron).
+  - **M16 (COD yakuni):** `/admin/orders/[number]` da tasdiq oynali `Jo'natildi` / `Yetkazildi, pul olindi` / `Qaytdi` tugmalari (`admin_audit_log`), `/admin/pilot` da `fulfillment_metrics` ("COD yakuni" va vykup %).
 
 ---
 
@@ -553,6 +561,12 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `0013_m15_ops_alerts.sql` (`platform_settings`, `is_order_tg_lost`, `ops_alert_connect`, `enqueue_ops_alerts`, `telegram_connect` teskari tekshiruvi) va `smoke_m15.sql` CI da o'tadi.
 - [ ] Ulanmagan guruhda lid xabari `skipped` bo'lmaydi (`retry`, `countAttempt: false`, 300 s); Telegram'siz voronkani faollashtirib bo'lmaydi.
 - [ ] `/admin/health` da "Ogohlantirish guruhi" (`ops_chat_id` ko'rsatilmaydi), `/start ops_<kod>` webhook orqali ulash va `/admin` 24h kartochkasi xatoda yiqilmasligi.
+
+### M16 — COD buyurtma yakuni
+**Qabul mezonlari:**
+- [ ] `0014_m16_cod_fulfillment.sql` (`shipped_at`, `delivered_at`, `returned_at`, `apply_fulfillment_action`, `fulfillment_metrics`) va `smoke_m16.sql` CI da o'tadi.
+- [ ] Telegram'da `confirmed → shipped → delivered / returned`, `deliver`/`return` 30 soniyalik ikki marta bosish, `cash` to'lov va `cod_tiyin = 0` invarianti.
+- [ ] COD `deliver` dan keyin CAPI `Purchase` (`event_time = delivered_at`, `payment_method: 'cod'`) bir marta ketadi; panel tugmalari (`admin_audit_log`) va `/admin/pilot` vykup %.
 
 ---
 

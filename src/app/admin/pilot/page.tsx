@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import { tAdmin } from "@/lib/admin/i18n";
 import { getAdminPilotReport } from "@/lib/admin/pilot";
 import {
@@ -395,6 +396,90 @@ async function PilotContent({ searchParams }: AdminPilotPageProps) {
                 )}
               </CardContent>
             </Card>
+
+            {report.fulfillment ? (
+              <Card className="bg-white">
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    {tAdmin("admin.pilot.codOutcome.title")}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                    <div className="rounded-md bg-slate-50 p-3">
+                      <div className="text-xs text-slate-500">
+                        {tAdmin("admin.pilot.codOutcome.confirmed")}
+                      </div>
+                      <div className="mt-1 text-lg font-bold tabular-nums text-slate-900">
+                        {report.fulfillment.confirmed}
+                      </div>
+                    </div>
+                    <div className="rounded-md bg-slate-50 p-3">
+                      <div className="text-xs text-slate-500">
+                        {tAdmin("admin.pilot.codOutcome.shipped")}
+                      </div>
+                      <div className="mt-1 text-lg font-bold tabular-nums text-slate-900">
+                        {report.fulfillment.shipped}
+                      </div>
+                    </div>
+                    <div className="rounded-md bg-emerald-50 p-3">
+                      <div className="text-xs text-emerald-700">
+                        {tAdmin("admin.pilot.codOutcome.delivered")}
+                      </div>
+                      <div className="mt-1 text-lg font-bold tabular-nums text-emerald-800">
+                        {report.fulfillment.delivered}
+                      </div>
+                    </div>
+                    <div className="rounded-md bg-amber-50 p-3">
+                      <div className="text-xs text-amber-700">
+                        {tAdmin("admin.pilot.codOutcome.returned")}
+                      </div>
+                      <div className="mt-1 text-lg font-bold tabular-nums text-amber-800">
+                        {report.fulfillment.returned}
+                      </div>
+                    </div>
+                    <div className="rounded-md bg-slate-50 p-3">
+                      <div className="text-xs text-slate-500">
+                        {tAdmin("admin.pilot.codOutcome.vykup")}
+                      </div>
+                      <div className="mt-1 text-lg font-bold tabular-nums text-slate-900">
+                        {report.fulfillment.vykup_rate !== null
+                          ? `${Math.round(report.fulfillment.vykup_rate * 1000) / 10}%`
+                          : "—"}
+                      </div>
+                    </div>
+                    <div className="rounded-md bg-slate-50 p-3">
+                      <div className="text-xs text-slate-500">
+                        {tAdmin("admin.pilot.codOutcome.deliveredAmount")}
+                      </div>
+                      <div className="mt-1 text-sm font-bold tabular-nums text-slate-900">
+                        {formatMoney(parseDbTiyin(report.fulfillment.delivered_tiyin))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="text-xs text-slate-600">
+                    <span className="font-medium text-slate-700">
+                      {tAdmin("admin.pilot.codOutcome.byMethodTitle")}:{" "}
+                    </span>
+                    COD: {report.fulfillment.by_method.cod.delivered} /{" "}
+                    {report.fulfillment.by_method.cod.returned} · Predoplata:{" "}
+                    {report.fulfillment.by_method.atmos_prepay.delivered} /{" "}
+                    {report.fulfillment.by_method.atmos_prepay.returned} · Atmos:{" "}
+                    {report.fulfillment.by_method.atmos_full.delivered} /{" "}
+                    {report.fulfillment.by_method.atmos_full.returned}
+                  </div>
+
+                  {report.fulfillment.shipped_over_14d > 0 ? (
+                    <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                      {tAdmin("admin.pilot.codOutcome.over14dNotice", {
+                        count: report.fulfillment.shipped_over_14d,
+                      })}
+                    </p>
+                  ) : null}
+                </CardContent>
+              </Card>
+            ) : null}
           </>
         )}
       </div>

@@ -67,8 +67,8 @@ export const ALLOWED_FULFILLMENT_TRANSITIONS: Readonly<
   Record<FulfillmentStatus, readonly FulfillmentStatus[]>
 > = {
   new: ["confirmed", "cancelled"],
-  confirmed: ["cancelled"],
-  shipped: [],
+  confirmed: ["shipped", "cancelled"],
+  shipped: ["delivered", "returned"],
   delivered: [],
   returned: [],
   cancelled: [],

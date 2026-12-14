@@ -10,6 +10,7 @@ import {
   StageBadge,
 } from "@/components/admin/AdminBadges";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
+import { OrderFulfillmentActions } from "@/components/admin/OrderFulfillmentActions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { adminOrderNumberSchema } from "@/lib/admin/filters";
 import { getAdminOrderDetail } from "@/lib/admin/queries";
@@ -23,7 +24,7 @@ interface AdminOrderDetailPageProps {
 
 async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
   await connection();
-  const admin = await requireAdmin();
+  const admin = await requireAdmin({ allowE2EFixtureReadOnly: true });
   const { number: rawNumber } = await params;
 
   const parsedNum = adminOrderNumberSchema.safeParse(rawNumber);
@@ -72,6 +73,43 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
           <FulfillmentStatusBadge value={order.fulfillmentStatus} />
         </div>
       </div>
+
+      <OrderFulfillmentActions
+        workspaceId={order.workspaceId}
+        orderId={order.id}
+        orderNumber={order.number}
+        stage={order.stage}
+        fulfillmentStatus={order.fulfillmentStatus}
+        labels={{
+          title: tAdmin("admin.orderDetail.fulfillment.title"),
+          shipButton: tAdmin("admin.orderDetail.fulfillment.shipButton"),
+          deliverButton: tAdmin("admin.orderDetail.fulfillment.deliverButton"),
+          returnButton: tAdmin("admin.orderDetail.fulfillment.returnButton"),
+          deliverWarning: tAdmin("admin.orderDetail.fulfillment.deliverWarning"),
+          confirmShipTitle: tAdmin("admin.orderDetail.fulfillment.confirmShipTitle"),
+          confirmShipBody: tAdmin("admin.orderDetail.fulfillment.confirmShipBody", {
+            number: order.number,
+          }),
+          confirmDeliverTitle: tAdmin(
+            "admin.orderDetail.fulfillment.confirmDeliverTitle",
+          ),
+          confirmDeliverBody: tAdmin(
+            "admin.orderDetail.fulfillment.confirmDeliverBody",
+            { number: order.number },
+          ),
+          confirmReturnTitle: tAdmin(
+            "admin.orderDetail.fulfillment.confirmReturnTitle",
+          ),
+          confirmReturnBody: tAdmin(
+            "admin.orderDetail.fulfillment.confirmReturnBody",
+            { number: order.number },
+          ),
+          confirmYes: tAdmin("admin.orderDetail.fulfillment.confirmYes"),
+          confirmCancel: tAdmin("admin.orderDetail.fulfillment.confirmCancel"),
+          saving: tAdmin("admin.orderDetail.fulfillment.saving"),
+          doneMessage: tAdmin("admin.orderDetail.fulfillment.doneMessage"),
+        }}
+      />
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="bg-white">

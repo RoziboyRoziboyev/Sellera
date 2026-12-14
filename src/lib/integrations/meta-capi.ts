@@ -191,6 +191,7 @@ export interface MetaCapiCustomData {
   content_ids: string[];
   content_type: "product";
   order_id: string;
+  payment_method?: "cod";
 }
 
 export interface MetaCapiEventPayload {

@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fromSoum } from "@/lib/money";
 import { parsePaymentSettings } from "@/lib/orders/pricing";
@@ -1418,5 +1419,109 @@ export async function saveSellerMetaIntegration(
     hasSecret: connectResult.hasSecret,
     currency: finalCurrency,
     usdRateUzs: finalRate,
+  };
+}
+
+export type AdminFulfillmentActionType = "ship" | "deliver" | "return";
+
+const adminFulfillmentInputSchema = z.object({
+  workspaceId: z.string().uuid(),
+  orderId: z.string().uuid(),
+  action: z.enum(["ship", "deliver", "return"]),
+});
+
+export async function applyAdminFulfillmentAction(
+  db: SupabaseClient,
+  input: {
+    workspaceId: string;
+    orderId: string;
+    action: AdminFulfillmentActionType;
+    adminEmail: string;
+  },
+): Promise<
+  | {
+      ok: true;
+      changed: boolean;
+      fromStatus: string | null;
+      toStatus: string | null;
+      paymentStatus: string | null;
+    }
+  | MutationFailure
+> {
+  const parsed = adminFulfillmentInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: "Buyurtma yoki amal parametrlari noto'g'ri",
+    };
+  }
+
+  const { workspaceId, orderId, action } = parsed.data;
+  const { data, error } = await db.rpc("apply_fulfillment_action", {
+    p_workspace_id: workspaceId,
+    p_order_id: orderId,
+    p_action: action,
+    p_actor: `admin:${input.adminEmail}`,
+    p_actor_tg_id: null,
+    p_update_id: null,
+  });
+
+  if (error) {
+    if (error.message.includes("PAYMENT_IN_PROGRESS")) {
+      return {
+        ok: false,
+        code: "CONFLICT",
+        error: "Onlayn to'lov jarayonida — avval to'lov yakunlanishini kuting",
+      };
+    }
+    if (error.message.includes("PRICE_MISMATCH")) {
+      return {
+        ok: false,
+        code: "CONFLICT",
+        error: "Buyurtma summasi mos emas — bazani tekshiring (PRICE_MISMATCH)",
+      };
+    }
+    if (error.message.includes("ORDER_NOT_FOUND")) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        error: "Buyurtma topilmadi",
+      };
+    }
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: sanitizeAdminError(error.message) ?? "Noma'lum xato",
+    };
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  const changed = Boolean(row?.changed);
+  const fromStatus = row?.from_status ? String(row.from_status) : null;
+  const toStatus = row?.to_status ? String(row.to_status) : null;
+  const paymentStatus = row?.payment_status ? String(row.payment_status) : null;
+
+  if (changed) {
+    await writeAdminAuditLog(db, {
+      actorEmail: input.adminEmail,
+      action: `order.fulfillment.${action}`,
+      entityType: "order",
+      entityId: orderId,
+      workspaceId,
+      before: { fulfillment_status: fromStatus },
+      after: {
+        fulfillment_status: toStatus,
+        payment_status: paymentStatus,
+      },
+    });
+  }
+
+  return {
+    ok: true,
+    changed,
+    fromStatus,
+    toStatus,
+    paymentStatus,
   };
 }

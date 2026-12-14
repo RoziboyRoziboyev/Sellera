@@ -394,6 +394,10 @@ export async function handleCapiOutbox(
           content_ids: [bundle.order.productId],
           content_type: "product",
           order_id: bundle.order.id,
+          ...(eventName === "Purchase" &&
+          row.payload?.payment_method === "cod"
+            ? { payment_method: "cod" as const }
+            : {}),
         },
       },
     });

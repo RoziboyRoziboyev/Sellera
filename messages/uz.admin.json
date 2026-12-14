@@ -137,6 +137,23 @@
         "error": "Xato (tozalangan)",
         "eventName": "Event",
         "fbtraceId": "fbtrace_id"
+      },
+      "fulfillment": {
+        "title": "Yetkazish bosqichi",
+        "shipButton": "🚚 Jo'natildi",
+        "deliverButton": "📬 Yetkazildi, pul olindi",
+        "returnButton": "↩️ Qaytdi",
+        "deliverWarning": "Meta'ga Purchase yuboriladi, ortga qaytarib bo'lmaydi",
+        "confirmShipTitle": "Buyurtmani jo'natildi deb belgilash",
+        "confirmShipBody": "Buyurtma #{number} holati «Jo'natildi» ga o'zgaradi.",
+        "confirmDeliverTitle": "Yetkazildi va pul olindi",
+        "confirmDeliverBody": "Buyurtma #{number} yetkazildi deb belgilanadi, naqd to'lov yoziladi va Meta'ga Purchase yuboriladi. Bu amalni ortga qaytarib bo'lmaydi.",
+        "confirmReturnTitle": "Buyurtma qaytdi",
+        "confirmReturnBody": "Buyurtma #{number} «Qaytdi» deb belgilanadi. Bu amalni ortga qaytarib bo'lmaydi.",
+        "confirmYes": "Tasdiqlayman",
+        "confirmCancel": "Bekor qilish",
+        "saving": "Saqlanmoqda…",
+        "doneMessage": "Buyurtma holati yangilandi"
       }
     },
     "sellers": {
@@ -509,7 +526,18 @@
       "colCreated": "Yaratilgan",
       "colOutboxStatus": "Outbox holati",
       "colAttempts": "Urinish",
-      "colError": "Oxirgi xato"
+      "colError": "Oxirgi xato",
+      "codOutcome": {
+        "title": "COD yakuni",
+        "confirmed": "Tasdiqlangan",
+        "shipped": "Jo'natilgan",
+        "delivered": "Yetkazilgan",
+        "returned": "Qaytgan",
+        "vykup": "Vykup %",
+        "deliveredAmount": "Yetkazilgan summa",
+        "byMethodTitle": "To'lov usuli bo'yicha (yetkazilgan / qaytgan)",
+        "over14dNotice": "{count} ta buyurtma 14 kundan ortiq «Jo'natildi» holatida turibdi."
+      }
     },
     "stages": {
       "lead_captured": "Lid",

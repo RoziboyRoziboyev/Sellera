@@ -4,7 +4,9 @@ import { revalidatePath, updateTag } from "next/cache";
 import { adminDb } from "@/lib/db/admin";
 import { funnelCacheTag } from "@/lib/funnel/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
+import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
 import {
+  applyAdminFulfillmentAction,
   changeFunnelStatus,
   createFunnelWithProduct,
   createSeller,
@@ -15,6 +17,7 @@ import {
   updateFunnelContent,
   updateFunnelSettings,
   updateSellerName,
+  type AdminFulfillmentActionType,
   type MutationFailure,
 } from "@/lib/admin/mutations";
 import {
@@ -485,4 +488,41 @@ export async function generateOpsConnectCodeAction(): Promise<
     : null;
 
   return { ok: true, code, startgroupUrl };
+}
+
+export async function applyOrderFulfillmentAction(input: {
+  workspaceId: string;
+  orderId: string;
+  orderNumber: number;
+  action: AdminFulfillmentActionType;
+}): Promise<
+  ActionResult<{
+    changed: boolean;
+    toStatus: string | null;
+    paymentStatus: string | null;
+  }>
+> {
+  const admin = await requireAdmin();
+  const result = await applyAdminFulfillmentAction(adminDb(), {
+    workspaceId: input.workspaceId,
+    orderId: input.orderId,
+    action: input.action,
+    adminEmail: admin.email,
+  });
+
+  if (!result.ok) return result;
+
+  if (result.changed) {
+    scheduleAfter(() => runOrderOutboxFastPath(input.orderId));
+    revalidatePath(`/admin/orders/${input.orderNumber}`);
+    revalidatePath("/admin/orders");
+    revalidatePath("/admin/pilot");
+  }
+
+  return {
+    ok: true,
+    changed: result.changed,
+    toStatus: result.toStatus,
+    paymentStatus: result.paymentStatus,
+  };
 }

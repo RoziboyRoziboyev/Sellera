@@ -184,7 +184,7 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
 
       const { data: events } = await db
         .from("order_events")
-        .select("type, to_value, actor, created_at")
+        .select("type, to_value, actor, created_at, data")
         .eq("order_id", orderId)
         .eq("workspace_id", workspaceId)
         .in("type", ["telegram_action", "fulfillment"])
@@ -241,6 +241,10 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
           toValue: evt.to_value != null ? String(evt.to_value) : null,
           actor: String(evt.actor),
           createdAt: String(evt.created_at),
+          data:
+            evt.data && typeof evt.data === "object"
+              ? (evt.data as Record<string, unknown>)
+              : null,
         })),
         sendOutboxStatus: sendRow?.status ? String(sendRow.status) : null,
       };

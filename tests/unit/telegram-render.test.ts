@@ -140,6 +140,10 @@ describe("telegram render & HTML escaping", () => {
     expect(confirmedMsg.replyMarkup.inline_keyboard).toEqual([
       [
         {
+          text: "🚚 Jo'natildi",
+          callback_data: "ship:11111111-1111-4111-8111-111111111111",
+        },
+        {
           text: "❌ Bekor",
           callback_data: "cancel:11111111-1111-4111-8111-111111111111",
         },
