@@ -333,3 +333,25 @@ Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tik
      has_function_privilege('anon', 'public.set_order_lead_delivery_fee()', 'EXECUTE') as anon_trg;
    -- kutilgan: false, false, false
    ```
+
+---
+
+## 13. Pilot hisoboti (`/admin/pilot`) va `0012_m14_pilot_metrics.sql`
+
+1. **Haftalik nazorat:** har hafta `https://sellera.uz/admin/pilot` sahifasini ochib, har bir pilot sotuvchi bo'yicha 3 ta mezonni tekshiring.
+2. **Agar ❌ chiqsa:**
+   - **Yo'qolgan lid (`tg_lost > 0`):** ro'yxatdagi buyurtma raqamiga kiring; `outbox` holati `dead` bo'lsa terminalda `npm run outbox:status` va `npm run outbox:requeue -- --apply` bilan qayta urining, Telegram guruh ulanganini tekshiring.
+   - **Tashlab ketish > 4 daq:** `pg_cron` (`abandon` va `outbox`) hamda `/api/cron/abandon` loglarini tekshiring (4-bo'lim).
+3. **`0012` ni production'ga qo'llash va tekshirish:**
+   Supabase Dashboard → **SQL Editor** orqali `supabase/migrations/0012_m14_pilot_metrics.sql` ni ishga tushiring, so'ng tekshiring:
+   ```sql
+   select column_name from information_schema.columns
+   where table_schema = 'public' and table_name = 'outbox' and column_name = 'done_at';
+   -- kutilgan: done_at
+
+   select has_function_privilege('anon', 'public.pilot_metrics(uuid,timestamptz,timestamptz)', 'EXECUTE') as anon_pilot;
+   -- kutilgan: false
+
+   select pg_get_functiondef('public.outbox_complete(bigint,text)'::regprocedure) ilike '%done_at%' as has_done_at;
+   -- kutilgan: true
+   ```
