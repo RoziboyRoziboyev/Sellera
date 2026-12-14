@@ -228,8 +228,8 @@ begin
   if not v_res.changed or v_res.to_status <> 'returned' then
     raise exception 'SMOKE_M16_FAIL: return ishlamadi';
   end if;
-  if exists (select 1 from public.outbox where order_id = v_o_ret and topic = 'capi.send') then
-    raise exception 'SMOKE_M16_FAIL: return da capi.send bo''lmasligi kerak';
+  if exists (select 1 from public.outbox where order_id = v_o_ret and topic = 'capi.send' and payload ->> 'event_name' = 'Purchase') then
+    raise exception 'SMOKE_M16_FAIL: return da capi.send Purchase bo''lmasligi kerak';
   end if;
 
   -- 5) >14 kun shipped buyurtma

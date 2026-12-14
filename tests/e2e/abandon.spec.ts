@@ -15,9 +15,14 @@ test.describe("M6 — Abandon cron & late COD recovery", () => {
     const phoneInput = page.getByLabel("Telefon raqamingiz");
     await phoneInput.fill("905554433");
     await expect(phoneInput).toHaveValue("+998 90 555 44 33");
+    const checkoutOpenedPromise = page.waitForResponse(
+      (res) =>
+        res.url().includes("/checkout-opened") && res.request().method() === "POST",
+    );
     await page.locator('#order-form button[type="submit"]').click();
 
     await page.waitForURL(/\/shop\/test\/checkout\?t=.+/);
+    await checkoutOpenedPromise;
     const token = new URL(page.url()).searchParams.get("t");
     expect(token).toBeTruthy();
 
