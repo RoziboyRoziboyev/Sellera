@@ -667,7 +667,7 @@ export function CheckoutClient({
                         router.refresh();
                       }}
                     >
-                      Sahifani yangilash
+                      {t("checkout.refreshPage")}
                     </Button>
                   )}
                 </div>
