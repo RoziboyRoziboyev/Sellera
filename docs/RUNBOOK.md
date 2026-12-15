@@ -281,7 +281,7 @@ Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tik
    2. **`pg_cron` jadvallari:** `supabase/cron.sql` skriptini SQL Editor'da qayta ishga tushiring.
    3. **Telegram webhook:** `npm run telegram:set-webhook` orqali Telegram webhookni qayta ulang.
    4. **Storage rasmlari:** har bir faol voronka uchun `npm run funnel:content:prod -- --dir pilots/<slug> --prod` bilan `funnel-media` rasmlarini qayta yuklang.
-   5. **Health tekshiruvi:** `https://sellera.uz/api/health` manzilini ochib, `ok: true` va `db: true` qaytishini tasdiqlang.
+   5. **Health tekshiruvi:** `https://sellera.uz/api/health` manzilini ochib, `"ok": true`, `"db": "ok"` va `"schema": { "ok": true }` qaytishini tasdiqlang.
 
 ### 4. Nima zaxiralanmaydi
 - **Storage fayllari** (`funnel-media` bucket rasmlari — manbalari `pilots/` papkalarida saqlanadi).
@@ -412,3 +412,21 @@ Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tik
           has_function_privilege('anon', 'public.fulfillment_metrics(uuid,timestamptz,timestamptz)', 'EXECUTE') as anon_fm;
    -- kutilgan: false, false
    ```
+
+## 16. Migratsiyali PR tartibi (`migration-gate`) va `PRICE_MISMATCH` (`0015`)
+
+1. **Migratsiyali PR tartibi:**
+   - Agar PR `supabase/migrations/` ga fayl qo'shsa yoki tahrirlasa, `.github/workflows/migration-gate.yml` (`migration-gate` job) `db:prod-applied` label'isiz qizil bo'ladi.
+   - Tartib: (1) Claude PR'ni tekshiradi → (2) asoschi "ha" deydi → (3) Claude migratsiyani production bazasiga qo'llaydi va `select public.schema_version();` natijasi `EXPECTED_SCHEMA_VERSION` ga tengligini tekshiradi → (4) Claude PR'ga `db:prod-applied` label'ini qo'yadi → (5) asoschi PR'ni merge qiladi.
+   - Agar `db:prod-applied` label'i qo'yilgandan keyin PR'ga yangi migratsiya commit'i kelsa, label'ni olib tashlab migratsiyani qayta qo'llash va label'ni qayta berish shart.
+   - GitHub'da `main` branch protection: **Settings → Branches → main → Require status checks to pass before merging** ichida `migration-gate` job'ini majburiy qiling.
+2. **`PRICE_MISMATCH` alert kelsa nima qilish:**
+   - Buyurtma raqami (`#<order_number>`) ni `https://sellera.uz/admin/orders/<number>` sahifasida oching.
+   - Quyidagi SQL bilan summalarni tekshiring (`total_tiyin`, `paid_tiyin`, `cod_tiyin` va `payments` yig'indisi):
+     ```sql
+     select id, number, stage, payment_status, fulfillment_status, total_tiyin, paid_tiyin, cod_tiyin
+     from public.orders where number = <ORDER_NUMBER>;
+     select id, provider, kind, state, amount_tiyin, created_at
+     from public.payments where order_id = '<ORDER_UUID>';
+     ```
+   - Holat o'zgarmagan bo'ladi — qo'lda to'g'rilashdan oldin Claude'ga murojaat qiling.

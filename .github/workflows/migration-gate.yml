@@ -1,0 +1,36 @@
+name: Migration Gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  migration-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check production migration label
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          CHANGED=$(git diff --name-only "origin/${BASE_REF}...HEAD" -- supabase/migrations/)
+          if [ -z "$CHANGED" ]; then
+            echo "Migratsiya o'zgarishi yo'q — o'tdi."
+            exit 0
+          fi
+          echo "O'zgargan migratsiyalar:"
+          echo "$CHANGED"
+          if echo "$LABELS_JSON" | grep -qF '"db:prod-applied"'; then
+            echo "db:prod-applied label'i mavjud — o'tdi."
+            exit 0
+          fi
+          echo "::error::Production bazaga migratsiya hali qo'llanmagan. MERGE QILMANG. Claude migratsiyani qo'llab, db:prod-applied label qo'yadi."
+          exit 1
