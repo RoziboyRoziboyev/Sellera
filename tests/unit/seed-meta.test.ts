@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   parseMetaCurrencyEnv,
   syncAtmosIntegration,
+  stampUsdRateSetAt,
   syncMetaCapiIntegration,
   type AtmosSeedStore,
   type MetaCapiSeedStore,
 } from "@/lib/funnel/seed-helpers";
+
+const NOW = "2026-12-16T05:00:00.000Z";
 
 function makeMetaStore(
   existing: {
@@ -77,12 +80,13 @@ describe("onboard:seller Meta currency & integration sync", () => {
     const store = makeMetaStore({ id: "int-1", secret_id: "vault-secret-1" });
     const res = await syncMetaCapiIntegration(store, {
       workspaceId: "ws-1",
+      nowIso: NOW,
       env: { META_CURRENCY: "USD", META_USD_RATE_UZS: "12850" },
     });
 
     expect(res).toEqual({
       mode: "config_updated",
-      config: { currency: "USD", usd_rate_uzs: 12850 },
+      config: { currency: "USD", usd_rate_uzs: 12850, usd_rate_set_at: NOW },
     });
     expect(store.createSecret).not.toHaveBeenCalled();
     expect(store.updateSecret).not.toHaveBeenCalled();
@@ -91,6 +95,7 @@ describe("onboard:seller Meta currency & integration sync", () => {
     expect(store.updateConfigOnly).toHaveBeenCalledWith("ws-1", {
       currency: "USD",
       usd_rate_uzs: 12850,
+      usd_rate_set_at: NOW,
     });
   });
 
@@ -98,18 +103,20 @@ describe("onboard:seller Meta currency & integration sync", () => {
     const store = makeMetaStore(null);
     const res = await syncMetaCapiIntegration(store, {
       workspaceId: "ws-1",
+      nowIso: NOW,
       env: { META_CURRENCY: "USD", META_USD_RATE_UZS: "12500" },
     });
 
     expect(res).toEqual({
       mode: "config_inserted",
-      config: { currency: "USD", usd_rate_uzs: 12500 },
+      config: { currency: "USD", usd_rate_uzs: 12500, usd_rate_set_at: NOW },
     });
     expect(store.createSecret).not.toHaveBeenCalled();
     expect(store.updateSecret).not.toHaveBeenCalled();
     expect(store.insertConfigOnly).toHaveBeenCalledWith("ws-1", {
       currency: "USD",
       usd_rate_uzs: 12500,
+      usd_rate_set_at: NOW,
     });
   });
 
@@ -117,6 +124,7 @@ describe("onboard:seller Meta currency & integration sync", () => {
     const store = makeMetaStore(null);
     const res = await syncMetaCapiIntegration(store, {
       workspaceId: "ws-1",
+      nowIso: NOW,
       env: {
         META_CAPI_TOKEN: "EAA_TEST",
         META_CURRENCY: "USD",
@@ -126,14 +134,14 @@ describe("onboard:seller Meta currency & integration sync", () => {
 
     expect(res).toEqual({
       mode: "connected_with_token",
-      config: { currency: "USD", usd_rate_uzs: 12500 },
+      config: { currency: "USD", usd_rate_uzs: 12500, usd_rate_set_at: NOW },
       secretAction: "created",
     });
     expect(store.createSecret).toHaveBeenCalledWith("ws-1", "EAA_TEST");
     expect(store.updateSecret).not.toHaveBeenCalled();
     expect(store.upsertWithSecret).toHaveBeenCalledWith(
       "ws-1",
-      { currency: "USD", usd_rate_uzs: 12500 },
+      { currency: "USD", usd_rate_uzs: 12500, usd_rate_set_at: NOW },
       "vault-secret-new",
     );
     expect(store.updateConfigOnly).not.toHaveBeenCalled();
@@ -143,6 +151,7 @@ describe("onboard:seller Meta currency & integration sync", () => {
     const store = makeMetaStore({ id: "int-1", secret_id: "vault-existing-1" }, true);
     const res = await syncMetaCapiIntegration(store, {
       workspaceId: "ws-1",
+      nowIso: NOW,
       env: {
         META_CAPI_TOKEN: "EAA_NEW",
         META_CURRENCY: "USD",
@@ -152,7 +161,7 @@ describe("onboard:seller Meta currency & integration sync", () => {
 
     expect(res).toEqual({
       mode: "connected_with_token",
-      config: { currency: "USD", usd_rate_uzs: 12900 },
+      config: { currency: "USD", usd_rate_uzs: 12900, usd_rate_set_at: NOW },
       secretAction: "updated",
     });
     expect(store.secretExists).toHaveBeenCalledWith("vault-existing-1");
@@ -160,7 +169,7 @@ describe("onboard:seller Meta currency & integration sync", () => {
     expect(store.createSecret).not.toHaveBeenCalled();
     expect(store.upsertWithSecret).toHaveBeenCalledWith(
       "ws-1",
-      { currency: "USD", usd_rate_uzs: 12900 },
+      { currency: "USD", usd_rate_uzs: 12900, usd_rate_set_at: NOW },
       "vault-existing-1",
     );
   });
@@ -169,6 +178,7 @@ describe("onboard:seller Meta currency & integration sync", () => {
     const store = makeMetaStore({ id: "int-1", secret_id: "orphaned-uuid" }, false);
     const res = await syncMetaCapiIntegration(store, {
       workspaceId: "ws-1",
+      nowIso: NOW,
       env: {
         META_CAPI_TOKEN: "EAA_RESTORED",
         META_CURRENCY: "USD",
@@ -178,7 +188,7 @@ describe("onboard:seller Meta currency & integration sync", () => {
 
     expect(res).toEqual({
       mode: "connected_with_token",
-      config: { currency: "USD", usd_rate_uzs: 12500 },
+      config: { currency: "USD", usd_rate_uzs: 12500, usd_rate_set_at: NOW },
       secretAction: "created",
     });
     expect(store.secretExists).toHaveBeenCalledWith("orphaned-uuid");
@@ -186,7 +196,7 @@ describe("onboard:seller Meta currency & integration sync", () => {
     expect(store.createSecret).toHaveBeenCalledWith("ws-1", "EAA_RESTORED");
     expect(store.upsertWithSecret).toHaveBeenCalledWith(
       "ws-1",
-      { currency: "USD", usd_rate_uzs: 12500 },
+      { currency: "USD", usd_rate_uzs: 12500, usd_rate_set_at: NOW },
       "vault-secret-new",
     );
   });
@@ -328,5 +338,64 @@ describe("onboard:seller Atmos Vault sync", () => {
       { store_id: 42, test_mode: false },
       "atmos-secret-new",
     );
+  });
+});
+
+describe("M18: usd_rate_set_at", () => {
+  const OLD = "2026-12-01T00:00:00.000Z";
+
+  it("keeps the old date when the rate is unchanged", () => {
+    expect(
+      stampUsdRateSetAt(
+        { currency: "USD", usd_rate_uzs: 12850 },
+        { currency: "USD", usd_rate_uzs: 12850, usd_rate_set_at: OLD },
+        NOW,
+      ),
+    ).toEqual({ currency: "USD", usd_rate_uzs: 12850, usd_rate_set_at: OLD });
+  });
+
+  it("sets a new date only when the rate changes", () => {
+    expect(
+      stampUsdRateSetAt(
+        { currency: "USD", usd_rate_uzs: 12900 },
+        { currency: "USD", usd_rate_uzs: 12850, usd_rate_set_at: OLD },
+        NOW,
+      ),
+    ).toEqual({ currency: "USD", usd_rate_uzs: 12900, usd_rate_set_at: NOW });
+  });
+
+  it("does not invent a date for a legacy record with the same rate", () => {
+    expect(
+      stampUsdRateSetAt(
+        { currency: "USD", usd_rate_uzs: 12850 },
+        { currency: "USD", usd_rate_uzs: 12850 },
+        NOW,
+      ),
+    ).toEqual({ currency: "USD", usd_rate_uzs: 12850 });
+  });
+
+  it("UZS has no date", () => {
+    expect(
+      stampUsdRateSetAt({ currency: "UZS" }, { currency: "USD", usd_rate_uzs: 1, usd_rate_set_at: OLD }, NOW),
+    ).toEqual({ currency: "UZS" });
+  });
+
+  it("token-only save keeps the existing date", async () => {
+    const store = makeMetaStore(
+      {
+        id: "int-1",
+        secret_id: "vault-existing-1",
+        config: { currency: "USD", usd_rate_uzs: 12850, usd_rate_set_at: OLD },
+      },
+      true,
+    );
+    const res = await syncMetaCapiIntegration(store, {
+      workspaceId: "ws-1",
+      nowIso: NOW,
+      env: { META_CAPI_TOKEN: "EAA_ONLY_TOKEN" },
+    });
+    expect(res).toMatchObject({
+      config: { currency: "USD", usd_rate_uzs: 12850, usd_rate_set_at: OLD },
+    });
   });
 });

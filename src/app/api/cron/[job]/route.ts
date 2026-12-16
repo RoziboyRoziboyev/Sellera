@@ -30,7 +30,7 @@ function verifyCronSecret(request: Request): boolean {
 /**
  * POST /api/cron/[job]
  * Authorization: Bearer <CRON_SECRET>
- * Mavjud vazifalar: outbox, abandon, payment-poll, rate-limits-cleanup, telegram-updates-cleanup
+ * Mavjud vazifalar: outbox, abandon, payment-poll, ops-alerts, daily-digest, rate-limits-cleanup, telegram-updates-cleanup
  */
 export async function POST(
   request: Request,
@@ -71,6 +71,19 @@ export async function POST(
         throw new AppError(
           "INTERNAL",
           "Ops ogohlantirishlarni navbatga qo'yish xatosi",
+          error.message,
+        );
+      }
+      return jsonOk({ job, enqueued: Number(data ?? 0) });
+    }
+
+    if (job === "daily-digest") {
+      const db = adminDb();
+      const { data, error } = await db.rpc("enqueue_daily_digests");
+      if (error) {
+        throw new AppError(
+          "INTERNAL",
+          "Kunlik xulosani navbatga qo'yish xatosi",
           error.message,
         );
       }

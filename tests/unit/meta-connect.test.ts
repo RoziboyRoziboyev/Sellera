@@ -145,7 +145,7 @@ describe("meta:connect", () => {
       pixelId: "987654321098765",
       capiResult: {
         mode: "config_updated",
-        config: { currency: "USD", usd_rate_uzs: 12900 },
+        config: { currency: "USD", usd_rate_uzs: 12900, usd_rate_set_at: expect.any(String) },
       },
       hasSecret: true,
     });
@@ -156,6 +156,7 @@ describe("meta:connect", () => {
     expect(store.metaCapiStore.updateConfigOnly).toHaveBeenCalledWith("ws-1", {
       currency: "USD",
       usd_rate_uzs: 12900,
+      usd_rate_set_at: expect.any(String),
     });
     expect(store.metaCapiStore.secretExists).not.toHaveBeenCalled();
     expect(store.metaCapiStore.createSecret).not.toHaveBeenCalled();
@@ -190,7 +191,7 @@ describe("meta:connect", () => {
       pixelId: "111111111111111",
       capiResult: {
         mode: "connected_with_token",
-        config: { currency: "USD", usd_rate_uzs: 12950 },
+        config: { currency: "USD", usd_rate_uzs: 12950, usd_rate_set_at: expect.any(String) },
         secretAction: "updated",
       },
       hasSecret: true,
@@ -203,7 +204,7 @@ describe("meta:connect", () => {
     expect(store.metaCapiStore.createSecret).not.toHaveBeenCalled();
     expect(store.metaCapiStore.upsertWithSecret).toHaveBeenCalledWith(
       "ws-1",
-      { currency: "USD", usd_rate_uzs: 12950 },
+      { currency: "USD", usd_rate_uzs: 12950, usd_rate_set_at: expect.any(String) },
       "vault-existing-1",
     );
   });

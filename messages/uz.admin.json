@@ -449,7 +449,8 @@
       "schemaTitle": "Baza versiyasi",
       "schemaExpected": "Kutilgan versiya",
       "schemaDb": "Bazada",
-      "schemaMissing": "Topilmadi",
+      "schemaMissing": "noma'lum (funksiya topilmadi)",
+      "schemaUnknown": "Bazadagi versiyani o'qib bo'lmadi (schema_version() topilmadi). 0015 qo'llanganini tekshiring. RUNBOOK 14-bo'lim.",
       "schemaBehind": "Kod bazadan oldin chiqdi: {next} migratsiya production'ga qo'llanmagan. RUNBOOK 14-bo'lim.",
       "outboxMatrixTitle": "Outbox holati (topic × status)",
       "countColumn": "Soni",
@@ -585,6 +586,46 @@
       "sent": "Yuborildi",
       "failed": "Xato",
       "skipped": "O'tkazilgan"
+    },
+    "readiness": {
+      "title": "Pilotga tayyorlik",
+      "subtitle": "Faqat ko'rish. Hammasi ✅ bo'lguncha real reklamani yoqmang (RUNBOOK 1-bo'lim).",
+      "ready": "Tayyor",
+      "problems": "{n} muammo",
+      "unavailable": "Tayyorlikni hisoblab bo'lmadi",
+      "checks": {
+        "funnelActive": "Voronka faol",
+        "telegramConnected": "Telegram guruhi ulangan",
+        "telegramDelivered": "Telegram oxirgi 7 kunda xabar yetkazgan",
+        "lostLeads": "Yo'qolgan lid (7 kun)",
+        "pixel": "Meta Pixel ID",
+        "capi": "Meta CAPI token",
+        "usdRate": "USD kursi (≤7 kun)",
+        "cabinet": "Sotuvchi kabineti akkaunti",
+        "testLead": "Telegram'ga yetgan test lid",
+        "staleOrders": "Osilib qolgan buyurtmalar"
+      },
+      "notes": {
+        "ok": "Bor",
+        "funnelActiveOk": "{n} ta faol",
+        "funnelActiveNo": "Faol voronka yo'q",
+        "telegramConnectedNo": "Ulanmagan — pastdagi Telegram kartasidan ulang",
+        "telegramDeliveredOk": "{n} ta xabar",
+        "telegramDeliveredNo": "Xabar yo'q — test xabar yuboring",
+        "lostLeadsOk": "0",
+        "lostLeadsNo": "{n} ta — /admin/pilot",
+        "pixelNo": "Pixel ID kiritilmagan",
+        "capiNo": "CAPI token yo'q",
+        "usdRateMissing": "Valyuta USD, lekin kurs yo'q",
+        "usdRateUnknownDate": "1 USD = {rate} so'm, sana noma'lum — kursni qayta saqlang",
+        "usdRateOld": "1 USD = {rate} so'm, {days} kun eski — yangilang",
+        "usdRateOk": "1 USD = {rate} so'm, {days} kun oldin",
+        "cabinetOk": "{n} ta a'zo",
+        "cabinetNo": "Kabinet akkaunti berilmagan",
+        "testLeadNo": "Hali hech bir lid Telegram'ga yetmagan",
+        "staleOrdersOk": "0",
+        "staleOrdersNo": "{n} ta — 24 soat jo'natilmagan yoki 7 kun yakunlanmagan"
+      }
     }
   }
 }

@@ -8,10 +8,12 @@ import { SellerAtmosCard } from "@/components/admin/SellerAtmosCard";
 import { SellerEditForm } from "@/components/admin/SellerEditForm";
 import { SellerMembersCard } from "@/components/admin/SellerMembersCard";
 import { SellerMetaCard } from "@/components/admin/SellerMetaCard";
+import { SellerReadinessCard } from "@/components/admin/SellerReadinessCard";
 import { SellerTelegramCard } from "@/components/admin/SellerTelegramCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { tAdmin, type AdminMessageKey } from "@/lib/admin/i18n";
 import { getAdminSellerDetail } from "@/lib/admin/queries";
+import { getSellerReadinessSafe } from "@/lib/admin/readiness";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
 
@@ -66,6 +68,7 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
     auditLog,
     members,
   } = detail;
+  const readiness = await getSellerReadinessSafe(workspace.id);
 
   return (
     <AdminShell activeNav="sellers" adminEmail={admin.email}>
@@ -86,6 +89,8 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
       </div>
 
       <div className="space-y-4">
+        <SellerReadinessCard readiness={readiness} />
+
         <Card className="bg-white">
           <CardHeader>
             <CardTitle className="text-lg">

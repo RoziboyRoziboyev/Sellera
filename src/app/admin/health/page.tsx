@@ -97,9 +97,11 @@ async function HealthContent() {
               </div>
               {!data.apiHealth.body.schema.ok ? (
                 <p className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
-                  {tAdmin("admin.health.schemaBehind", {
-                    next: String((data.apiHealth.body.schema.db ?? 0) + 1).padStart(4, "0"),
-                  })}
+                  {data.apiHealth.body.schema.db == null
+                    ? tAdmin("admin.health.schemaUnknown")
+                    : tAdmin("admin.health.schemaBehind", {
+                        next: String(data.apiHealth.body.schema.db + 1).padStart(4, "0"),
+                      })}
                 </p>
               ) : null}
             </div>

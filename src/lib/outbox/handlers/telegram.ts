@@ -13,6 +13,7 @@ import {
   renderOrderMessage,
   type TelegramOrderAuditEvent,
 } from "@/lib/telegram/render";
+import { renderDailyDigest, renderOpsDigest } from "@/lib/telegram/digest";
 
 export const SUPPORTED_OUTBOX_TOPICS = [
   "telegram.send",
@@ -278,6 +279,49 @@ export async function handleTelegramOutbox(
       await telegram.sendMessage({
         chatId,
         text: "✅ Sellera Telegram guruh ulandi! Test xabar muvaffaqiyatli keldi.",
+        parseMode: "HTML",
+      });
+      return { outcome: "done" };
+    } catch (err) {
+      return mapTelegramError(err);
+    }
+  }
+
+  if (row.topic === "telegram.send" && row.payload?.kind === "daily_digest") {
+    // Guruh ulanmagan bo'lsa darhol skipped: eskirgan xulosani kutishdan foyda yo'q.
+    if (!deps.store.getWorkspaceChatId) {
+      return { outcome: "done", note: "skipped" };
+    }
+    const telegram = deps.telegram ?? createTelegramClient();
+    try {
+      const chatId = await deps.store.getWorkspaceChatId(row.workspace_id);
+      if (chatId == null) {
+        return { outcome: "done", note: "skipped" };
+      }
+      await telegram.sendMessage({
+        chatId,
+        text: renderDailyDigest(row.payload),
+        parseMode: "HTML",
+      });
+      return { outcome: "done" };
+    } catch (err) {
+      return mapTelegramError(err);
+    }
+  }
+
+  if (row.topic === "telegram.send" && row.payload?.kind === "ops_digest") {
+    if (!deps.store.getOpsChatId) {
+      return { outcome: "done", note: "skipped" };
+    }
+    const telegram = deps.telegram ?? createTelegramClient();
+    try {
+      const opsChatId = await deps.store.getOpsChatId();
+      if (opsChatId == null) {
+        return { outcome: "done", note: "skipped" };
+      }
+      await telegram.sendMessage({
+        chatId: opsChatId,
+        text: renderOpsDigest(row.payload, (deps.now ?? Date.now)()),
         parseMode: "HTML",
       });
       return { outcome: "done" };
