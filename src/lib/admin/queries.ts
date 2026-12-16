@@ -1,7 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { EXPECTED_SCHEMA_VERSION } from "@/config/schema";
 import { adminDb } from "@/lib/db/admin";
 import { getHealthStatus, type HealthPayload } from "@/lib/health";
+import { isVisibleOrderEvent } from "@/lib/orders/events";
 import {
   format as formatMoney,
   parseDbTiyin,
@@ -488,7 +490,7 @@ export async function getAdminOrderDetail(
   const [eventsRes, paymentsRes, outboxRes, capiRes] = await Promise.all([
     db
       .from("order_events")
-      .select("id, type, from_value, to_value, actor, created_at")
+      .select("id, type, from_value, to_value, actor, created_at, data")
       .eq("workspace_id", workspaceId)
       .eq("order_id", orderId)
       .order("id", { ascending: true }),
@@ -589,14 +591,21 @@ export async function getAdminOrderDetail(
         parseDbTiyin(orderRow.cod_tiyin as string | number | null),
       ),
     },
-    events: (eventsRes.data ?? []).map((ev) => ({
-      id: Number(ev.id),
-      type: String(ev.type),
-      fromValue: ev.from_value ? String(ev.from_value) : null,
-      toValue: ev.to_value ? String(ev.to_value) : null,
-      actor: String(ev.actor),
-      createdAt: String(ev.created_at),
-    })),
+    events: (eventsRes.data ?? [])
+      .filter((ev) =>
+        isVisibleOrderEvent({
+          type: String(ev.type),
+          data: (ev as { data?: unknown }).data,
+        }),
+      )
+      .map((ev) => ({
+        id: Number(ev.id),
+        type: String(ev.type),
+        fromValue: ev.from_value ? String(ev.from_value) : null,
+        toValue: ev.to_value ? String(ev.to_value) : null,
+        actor: String(ev.actor),
+        createdAt: String(ev.created_at),
+      })),
     payments: (paymentsRes.data ?? []).map((pay) => ({
       id: String(pay.id),
       provider: String(pay.provider),
@@ -876,6 +885,11 @@ export async function getAdminHealth(
         body: {
           ok: true,
           db: "ok",
+          schema: {
+            expected: EXPECTED_SCHEMA_VERSION,
+            db: EXPECTED_SCHEMA_VERSION,
+            ok: true,
+          },
           version: "e2e",
           time: now.toISOString(),
         },

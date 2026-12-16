@@ -371,6 +371,7 @@ ADMIN_EMAILS=
   - **M14 (Pilot o'lchovlari):** `/admin/pilot` — pilot mezonlari (0 yo'qolgan lid, ≤4 daq tashlab ketish, ≥15% onlayn/predoplata), Telegram yetkazish tezligi (p50/p95/max), yo'qolgan lidlar ro'yxati (`0012_m14_pilot_metrics.sql`).
   - **M15 (Pilot nazorati):** ulanmagan guruhda lid xabarini kutish (`retryAfterSec: 300`), Telegram'siz voronkani faollashtirish taqiqi, "Sellera ops" ogohlantirish guruhi (`/admin/health`, `/start ops_<kod>`, `enqueue_ops_alerts` cron).
   - **M16 (COD yakuni):** `/admin/orders/[number]` da tasdiq oynali `Jo'natildi` / `Yetkazildi, pul olindi` / `Qaytdi` tugmalari (`admin_audit_log`), `/admin/pilot` da `fulfillment_metrics` ("COD yakuni" va vykup %).
+  - **M17 (Xavfsiz chiqarish):** `GET /api/health` javobiga `schema: { expected, db, ok }` qo'shiladi (`db < expected` yoki `null` bo'lsa HTTP `503`), `/admin/health` da "Baza versiyasi" kartochkasi va qizil ogohlantirish; `_arm` hodisalari panel va kabinet tarixida yashiriladi.
 
 ---
 
@@ -567,6 +568,12 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `0014_m16_cod_fulfillment.sql` (`shipped_at`, `delivered_at`, `returned_at`, `apply_fulfillment_action`, `fulfillment_metrics`) va `smoke_m16.sql` CI da o'tadi.
 - [ ] Telegram'da `confirmed → shipped → delivered / returned`, `deliver`/`return` 30 soniyalik ikki marta bosish, `cash` to'lov va `cod_tiyin = 0` invarianti.
 - [ ] COD `deliver` dan keyin CAPI `Purchase` (`event_time = delivered_at`, `payment_method: 'cod'`) bir marta ketadi; panel tugmalari (`admin_audit_log`) va `/admin/pilot` vykup %.
+
+### M17 — Xavfsiz chiqarish (migratsiya himoyasi + M16 tuzatishlari)
+**Qabul mezonlari:**
+- [ ] `.github/workflows/migration-gate.yml`: migratsiyasiz PR yashil, migratsiyali PR `db:prod-applied` label'siz qizil, label bilan yashil.
+- [ ] `0015_m17_schema_guard.sql` (`schema_migrations`, `schema_version()`, `enqueue_ops_alert`), `EXPECTED_SCHEMA_VERSION = 15`, `/api/health` baza orqada bo'lsa 503.
+- [ ] Webhook `PRICE_MISMATCH` → HTTP 200 + `show_alert` + `enqueue_ops_alert`; `_arm` hodisalari panel va kabinet tarixida ko'rinmaydi.
 
 ---
 

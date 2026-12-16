@@ -80,6 +80,29 @@ async function HealthContent() {
               <span className="text-slate-500">{tAdmin("admin.health.checkedAt")}</span>
               <span>{formatTashkentDateTime(data.apiHealth.body.time)}</span>
             </div>
+            <div className="border-t border-slate-100 pt-2">
+              <div className="flex justify-between">
+                <span className="text-slate-500">{tAdmin("admin.health.schemaTitle")}</span>
+                <span
+                  className={
+                    data.apiHealth.body.schema.ok
+                      ? "font-mono text-emerald-700"
+                      : "font-mono font-semibold text-red-700"
+                  }
+                >
+                  {tAdmin("admin.health.schemaExpected")}: {data.apiHealth.body.schema.expected} ·{" "}
+                  {tAdmin("admin.health.schemaDb")}:{" "}
+                  {data.apiHealth.body.schema.db ?? tAdmin("admin.health.schemaMissing")}
+                </span>
+              </div>
+              {!data.apiHealth.body.schema.ok ? (
+                <p className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                  {tAdmin("admin.health.schemaBehind", {
+                    next: String((data.apiHealth.body.schema.db ?? 0) + 1).padStart(4, "0"),
+                  })}
+                </p>
+              ) : null}
+            </div>
           </CardContent>
         </Card>
 

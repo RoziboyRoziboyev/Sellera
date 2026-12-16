@@ -3,6 +3,7 @@ import { z } from "zod";
 import { adminDb } from "@/lib/db/admin";
 import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
 import { parseDbTiyin } from "@/lib/money";
+import { isVisibleOrderEvent } from "@/lib/orders/events";
 import {
   FULFILLMENT_STATUSES,
   ORDER_STAGES,
@@ -497,7 +498,7 @@ export async function getSellerOrderDetail(
         : Promise.resolve({ data: null }),
       db
         .from("order_events")
-        .select("id, type, from_value, to_value, created_at")
+        .select("id, type, from_value, to_value, created_at, data")
         .eq("workspace_id", workspaceId)
         .eq("order_id", order.id)
         .order("created_at", { ascending: true }),
@@ -534,13 +535,20 @@ export async function getSellerOrderDetail(
     deliveryFeeTiyin: parseDbTiyin(order.delivery_fee_tiyin).toString(),
     totalTiyin: parseDbTiyin(order.total_tiyin).toString(),
     prepayTiyin: parseDbTiyin(order.prepay_tiyin).toString(),
-    events: (eventsRes.data ?? []).map((e) => ({
-      id: e.id,
-      type: e.type,
-      fromValue: e.from_value,
-      toValue: e.to_value,
-      createdAt: e.created_at,
-    })),
+    events: (eventsRes.data ?? [])
+      .filter((e) =>
+        isVisibleOrderEvent({
+          type: String(e.type),
+          data: (e as { data?: unknown }).data,
+        }),
+      )
+      .map((e) => ({
+        id: e.id,
+        type: e.type,
+        fromValue: e.from_value,
+        toValue: e.to_value,
+        createdAt: e.created_at,
+      })),
     payments: (paymentsRes.data ?? []).map((p) => ({
       id: p.id,
       provider: p.provider,

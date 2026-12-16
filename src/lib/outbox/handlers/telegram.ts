@@ -249,6 +249,9 @@ export function renderOpsAlertMessage(
       typeof payload.remaining === "number" ? payload.remaining : 0;
     return `⚠️ Yana ${remaining} ta muammo — ${base}/admin/pilot`;
   }
+  if (alert === "price_mismatch") {
+    return `⚠️ Summa mos kelmadi — #${orderNumber ?? "?"} (${shopSlug}). Yetkazildi bosilganda bazada summa invarianti buzildi, buyurtma o'zgarmadi. RUNBOOK: PRICE_MISMATCH.`;
+  }
   return `⚠️ Pilot ogohlantirishi (${shopSlug})\n${base}/admin/pilot`;
 }
 

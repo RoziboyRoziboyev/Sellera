@@ -155,7 +155,7 @@ Skript production bazasiga yozishdan oldin tasdiq so'raydi — `ha` deb yozing. 
 ## 11. Ishga tushirishdan keyingi tekshiruv ro'yxati
 
 Quyidagilarni ketma-ket tekshiring:
-- [ ] `https://sellera.uz/api/health` ochiladi va `{"ok":true,"db":"ok",...}` qaytaradi.
+- [ ] `https://sellera.uz/api/health` ochiladi va `{"ok":true,"db":"ok","schema":{"ok":true,...},...}` qaytaradi.
 - [ ] `https://sellera.uz/maxfiylik` va `https://sellera.uz/oferta` sahifalari ochiladi.
 - [ ] Voronka sahifasi (`https://sellera.uz/shop/<slug>`) ochiladi va lid formasi yuboriladi.
 - [ ] Telegram guruhga **3 soniya** ichida yangi buyurtma xabari keladi; tugmalar (`Qo'ng'iroq qildim`, `Tasdiqlash`, `Bekor`) ishlaydi.

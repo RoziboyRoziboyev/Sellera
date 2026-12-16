@@ -24,7 +24,7 @@ Next.js 16 (App Router, TypeScript strict) · Tailwind v4 · shadcn/ui · Supaba
 8. **Har bir kiruvchi webhook** avval `webhook_logs` ga xom yoziladi, keyin qayta ishlanadi. Imzo noto'g'ri bo'lsa holat o'zgarmaydi.
 9. **UI matnlari** `messages/uz.json` da (MVP faqat o'zbek tili, lekin kalitlar orqali — keyin ru/en qo'shiladi). Asoschi paneli matnlari — `messages/uz.admin.json` (xaridor bundle'iga tushmasligi uchun).
 10. **Testlar**: pul hisobi, holat o'tishlari, webhook imzosi — unit test majburiy. Har modulda kamida bitta Playwright e2e.
-11. **Migratsiya**: `supabase/migrations/` da, bitta modul = ko'pi bilan bitta yangi migratsiya.
+11. **Migratsiya**: `supabase/migrations/` da, bitta modul = ko'pi bilan bitta yangi migratsiya. Har yangi migratsiya fayli oxirida `insert into public.schema_migrations (version, name) values (N, '<fayl nomi>') on conflict (version) do nothing;` bo'lishi va `src/config/schema.ts` dagi `EXPECTED_SCHEMA_VERSION` oshirilishi shart.
 12. **Commit**: har modul alohida branch (`mvp/m2-lead` va h.k.) va alohida PR. PR tavsifida qabul mezonlari jadvali (✅/❌).
 13. **Tashqi kod va kutubxonalar**: yangi npm paket qo'shish yoki GitHub'dan kod ko'chirishdan oldin litsenziyani tekshir.
     - Ruxsat: MIT, Apache-2.0, BSD-2/3-Clause, ISC (va shunga o'xshash ruxsat beruvchi litsenziyalar). Ko'chirilgan kod faylining boshida manba havolasi va litsenziya nomi izohda qoldiriladi.

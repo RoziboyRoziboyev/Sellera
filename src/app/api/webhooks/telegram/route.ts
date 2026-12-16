@@ -444,6 +444,39 @@ export async function POST(request: Request): Promise<Response> {
             });
             return Response.json(busyPayload);
           }
+          if (fulfillErr.message.includes("PRICE_MISMATCH")) {
+            let alertErrMsg: string | null = null;
+            try {
+              const { error: alertErr } = await db.rpc("enqueue_ops_alert", {
+                p_workspace_id: ws.id,
+                p_order_id: orderId,
+                p_alert: "price_mismatch",
+              });
+              if (alertErr) {
+                alertErrMsg = alertErr.message;
+              } else {
+                scheduleAfter(() => runOrderOutboxFastPath(orderId));
+              }
+            } catch (err) {
+              alertErrMsg =
+                err instanceof Error ? err.message : "Noma'lum xato";
+            }
+
+            const mismatchPayload = {
+              method: "answerCallbackQuery",
+              callback_query_id: cq.id,
+              text: "Buyurtma summasida nomuvofiqlik — holat o'zgarmadi. Asoschiga xabar yuborildi, tugmani qayta bosmang.",
+              show_alert: true,
+            };
+            await finalizeWebhookLog(logId, {
+              workspace_id: workspaceIdForLog,
+              response: mismatchPayload,
+              error: alertErrMsg
+                ? `PRICE_MISMATCH; alert: ${alertErrMsg.slice(0, 120)}`
+                : "PRICE_MISMATCH",
+            });
+            return Response.json(mismatchPayload);
+          }
           if (fulfillErr.message.includes("INVALID_TRANSITION")) {
             const invalidPayload = {
               method: "answerCallbackQuery",
