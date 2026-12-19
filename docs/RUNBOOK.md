@@ -538,6 +538,6 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
    - `schema_version() = 19` tasdiqlangach PR'ga `db:prod-applied` label qo'ying va **shu zahoti** merge qiling.
 2. **Sotuvchi va operatorlarga tushuntirish:**
    - Endi Telegram'da `❌ Bekor` tugmasi bosilganda buyurtma darhol bekor qilinmaydi — **5 ta sabab** chiqadi: Javob bermadi, Fikridan qaytdi, Qimmat, Takroriy / xato, Boshqa (hamda `↩️ Orqaga`).
-   - Sabab tanlash oynasi **120 soniya** ko'rinib turadi; muddat o'tsa tugmalar oddiy holatga qaytadi (operator qayta `❌ Bekor` bosishi mumkin).
+   - Sabab tugmalari xabar keyingi marta yangilanguncha turadi; 120 soniyadan keyin bosilgan sabab ham qabul qilinadi. Bekor qilmaslik uchun ↩️ Orqaga bosiladi.
    - Agar xaridor shu do'kondan avval ham buyurtma bergan bo'lsa, Telegram xabarida telefon raqamidan keyin `🔁 Avval: N ta` (qaytarish bo'lsa `⚠️` bilan) va ochiq buyurtmasi bo'lsa `⏳ Ochiq buyurtmasi bor: N ta` qatori chiqadi.
    - Bekor qilish sabablari statistikasi `/admin/pilot` va `/kabinet` da ("Shu davrda kelgan lidlardan") ko'rinadi; M24 dan oldin bekor qilingan buyurtmalar "Sabab ko'rsatilmagan" qatorida sanaladi.
