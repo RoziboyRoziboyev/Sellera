@@ -178,7 +178,7 @@ jobs:
           rm -f "$RAW_DUMP"
 
           if [ "$RESTORE_RC" -ne 0 ]; then
-            UNEXPECTED_ERRORS="$(grep -E '^pg_restore: error:' "$RESTORE_ERR" | grep -vF 'schema "public" already exists' || true)"
+            UNEXPECTED_ERRORS="$(grep -E '^pg_restore: error:' "$RESTORE_ERR" | grep -vF 'schema "public" never exists' || true)"
             IGNORED_LINE="$(grep -E '^pg_restore: warning: errors ignored on restore:' "$RESTORE_ERR" || true)"
             if [ -n "$UNEXPECTED_ERRORS" ]; then
               SAFE="$(printf '%s\n' "$UNEXPECTED_ERRORS" \
