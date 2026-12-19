@@ -142,11 +142,12 @@ jobs:
             "$GPG_FILE"
 
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/ci-prelude.sql
-          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -q -c "
-            do \$\$ begin
-              if not exists (select 1 from pg_roles where rolname = 'supabase_admin') then create role supabase_admin nologin; end if;
-            end \$\$;
-          "
+          # TEMP TEST: skip supabase_admin role to verify redacted pg_restore failure log
+          # psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -q -c "
+          #   do \$\$ begin
+          #     if not exists (select 1 from pg_roles where rolname = 'supabase_admin') then create role supabase_admin nologin; end if;
+          #   end \$\$;
+          # "
           /usr/lib/postgresql/17/bin/pg_restore --data-only --table=workspace_members -f - "$RAW_DUMP" \
             | awk '
               /^COPY public\.workspace_members \(/ {
