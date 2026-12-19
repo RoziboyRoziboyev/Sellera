@@ -35,14 +35,30 @@ export function normalizeOrThrow(input: string): string {
   return result.phone;
 }
 
+export const ERASED_ORDER_PHONE = "000000000000";
+export const ERASED_PHONE_PREFIX = "erased:";
+export const ERASED_PHONE_DISPLAY = "O'chirilgan";
+export const ERASED_CUSTOMER_NAME = "O'chirilgan mijoz";
+
+/** O'chirilgan xaridor telefonini aniqlaydi ("000000000000" yoki "erased:<uuid>"). */
+export function isErasedPhone(phone: string | null | undefined): boolean {
+  if (!phone) return false;
+  const trimmed = phone.trim();
+  return (
+    trimmed === ERASED_ORDER_PHONE || trimmed.startsWith(ERASED_PHONE_PREFIX)
+  );
+}
+
 /** "998901234567" → "+998 90 123 45 67" */
 export function display(phone: string): string {
+  if (isErasedPhone(phone)) return ERASED_PHONE_DISPLAY;
   if (!/^998\d{9}$/.test(phone)) return phone;
   return `+998 ${phone.slice(3, 5)} ${phone.slice(5, 8)} ${phone.slice(8, 10)} ${phone.slice(10, 12)}`;
 }
 
 /** Ko'rish huquqi cheklangan foydalanuvchilar uchun: "+998 90 *** ** 67" */
 export function masked(phone: string): string {
+  if (isErasedPhone(phone)) return ERASED_PHONE_DISPLAY;
   if (!/^998\d{9}$/.test(phone)) return "***";
   return `+998 ${phone.slice(3, 5)} *** ** ${phone.slice(10, 12)}`;
 }

@@ -11,13 +11,23 @@ import {
   type OpsHeartbeatJob,
   type OpsHeartbeatStatus,
 } from "@/lib/ops/heartbeat-limits";
+import {
+  DB_QUOTA_MB,
+  evaluateDbSizeStatus,
+  isRetentionStale,
+  type DbSizeHealthState,
+} from "@/lib/ops/hygiene-limits";
 import { isVisibleOrderEvent } from "@/lib/orders/events";
 import {
   format as formatMoney,
   parseDbTiyin,
   toSoumNumber,
 } from "@/lib/money";
-import { display as displayPhone } from "@/lib/phone";
+import {
+  display as displayPhone,
+  ERASED_CUSTOMER_NAME,
+  isErasedPhone,
+} from "@/lib/phone";
 import {
   getE2EFixtureFunnel,
   isE2EFixturesEnabled,
@@ -329,7 +339,9 @@ export async function getAdminOrders(
       totalFormatted: formatMoney(
         parseDbTiyin(row.total_tiyin as string | number | null),
       ),
-      customerName: String(row.customer_name),
+      customerName: isErasedPhone(String(row.customer_phone))
+        ? ERASED_CUSTOMER_NAME
+        : String(row.customer_name),
       customerPhoneDisplay: displayPhone(String(row.customer_phone)),
       location: locParts.length > 0 ? locParts.join(", ") : "—",
       stage: String(row.stage),
@@ -567,7 +579,9 @@ export async function getAdminOrderDetail(
       shippedAt: orderRow.shipped_at ? String(orderRow.shipped_at) : null,
       deliveredAt: orderRow.delivered_at ? String(orderRow.delivered_at) : null,
       returnedAt: orderRow.returned_at ? String(orderRow.returned_at) : null,
-      customerName: String(orderRow.customer_name),
+      customerName: isErasedPhone(String(orderRow.customer_phone))
+        ? ERASED_CUSTOMER_NAME
+        : String(orderRow.customer_name),
       customerPhoneDisplay: displayPhone(String(orderRow.customer_phone)),
       location: locParts.length > 0 ? locParts.join(", ") : "—",
       utmSource: orderRow.utm_source ? String(orderRow.utm_source) : null,
@@ -941,6 +955,112 @@ export interface AdminHealthData {
     secretConfigured: boolean;
     items: OpsHeartbeatItem[];
   };
+  dataHygiene: DataHygieneHealth;
+}
+
+export interface DataHygieneHealth {
+  ok: boolean;
+  databaseMb: number;
+  quotaMb: number;
+  dbSizeState: DbSizeHealthState;
+  topTables: Array<{ name: string; sizeMb: number }>;
+  retentionLastRunAt: string | null;
+  retentionStale: boolean;
+  retentionResult: {
+    ordersScrubbed: number;
+    webhookLogsDeleted: number;
+    visitsDeleted: number;
+  } | null;
+}
+
+function bytesToMb(raw: unknown): number {
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.round((n / (1024 * 1024)) * 10) / 10;
+}
+
+async function loadDataHygieneSafe(
+  db: SupabaseClient,
+  nowMs: number,
+): Promise<DataHygieneHealth> {
+  const fallback: DataHygieneHealth = {
+    ok: false,
+    databaseMb: 0,
+    quotaMb: DB_QUOTA_MB,
+    dbSizeState: "ok",
+    topTables: [],
+    retentionLastRunAt: null,
+    retentionStale: true,
+    retentionResult: null,
+  };
+
+  try {
+    const [sizeRes, psRes] = await Promise.all([
+      db.rpc("db_size_report"),
+      db
+        .from("platform_settings")
+        .select("retention_last_run_at, retention_last_result")
+        .eq("id", 1)
+        .maybeSingle(),
+    ]);
+
+    if (sizeRes.error || psRes.error) {
+      return fallback;
+    }
+
+    const report =
+      sizeRes.data && typeof sizeRes.data === "object" && !Array.isArray(sizeRes.data)
+        ? (sizeRes.data as Record<string, unknown>)
+        : null;
+    if (!report) {
+      return fallback;
+    }
+
+    const databaseMb = bytesToMb(report.database_bytes);
+    const rawTables = Array.isArray(report.tables) ? report.tables : [];
+    const topTables = rawTables
+      .filter(
+        (t): t is Record<string, unknown> =>
+          Boolean(t && typeof t === "object" && !Array.isArray(t)),
+      )
+      .slice(0, 8)
+      .map((t) => ({
+        name: String(t.name ?? ""),
+        sizeMb: bytesToMb(t.bytes),
+      }));
+
+    const retentionLastRunAt =
+      psRes.data?.retention_last_run_at != null
+        ? String(psRes.data.retention_last_run_at)
+        : null;
+
+    const rawResult = psRes.data?.retention_last_result;
+    const resultObj =
+      rawResult && typeof rawResult === "object" && !Array.isArray(rawResult)
+        ? (rawResult as Record<string, unknown>)
+        : null;
+
+    const retentionResult = resultObj
+      ? {
+          ordersScrubbed: Number(resultObj.orders_scrubbed ?? 0),
+          webhookLogsDeleted: Number(resultObj.webhook_logs_deleted ?? 0),
+          visitsDeleted: Number(resultObj.visits_deleted ?? 0),
+        }
+      : null;
+
+    return {
+      ok: true,
+      databaseMb,
+      quotaMb: DB_QUOTA_MB,
+      dbSizeState: evaluateDbSizeStatus(databaseMb),
+      topTables,
+      retentionLastRunAt,
+      retentionStale: isRetentionStale(retentionLastRunAt, nowMs),
+      retentionResult,
+    };
+  } catch {
+    return fallback;
+  }
 }
 
 function buildHeartbeatItems(
@@ -1065,6 +1185,23 @@ export async function getAdminHealth(
         secretConfigured: heartbeatSecretConfigured,
         items: buildHeartbeatItems([], now.getTime()),
       },
+      dataHygiene: {
+        ok: true,
+        databaseMb: 24.5,
+        quotaMb: DB_QUOTA_MB,
+        dbSizeState: evaluateDbSizeStatus(24.5),
+        topTables: [
+          { name: "orders", sizeMb: 1.2 },
+          { name: "outbox", sizeMb: 0.8 },
+        ],
+        retentionLastRunAt: now.toISOString(),
+        retentionStale: false,
+        retentionResult: {
+          ordersScrubbed: 0,
+          webhookLogsDeleted: 0,
+          visitsDeleted: 0,
+        },
+      },
     };
   }
 
@@ -1082,6 +1219,7 @@ export async function getAdminHealth(
     webhooksRes,
     opsRes,
     opsHeartbeats,
+    dataHygiene,
   ] = await Promise.all([
     getHealthStatus(),
     db.rpc("outbox_status_summary"),
@@ -1129,6 +1267,7 @@ export async function getAdminHealth(
       .eq("id", 1)
       .maybeSingle(),
     loadOpsHeartbeatsSafe(db, now.getTime(), heartbeatSecretConfigured),
+    loadDataHygieneSafe(db, now.getTime()),
   ]);
 
   if (outboxRpc.error) throw new Error(outboxRpc.error.message);
@@ -1209,6 +1348,7 @@ export async function getAdminHealth(
     opsConnected: Boolean(opsRes.data?.ops_chat_id),
     telegramBotUsername: botUsername,
     opsHeartbeats,
+    dataHygiene,
   };
 }
 

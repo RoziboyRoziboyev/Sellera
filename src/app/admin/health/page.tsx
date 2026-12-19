@@ -153,6 +153,137 @@ async function HealthContent() {
         </CardContent>
       </Card>
 
+      <Card className="mt-4 bg-white">
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">
+                {tAdmin("admin.health.hygiene.title")}
+              </CardTitle>
+              <p className="mt-1 text-xs text-slate-500">
+                {tAdmin("admin.health.hygiene.subtitle")}
+              </p>
+            </div>
+            {data.dataHygiene.ok ? (
+              <span
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                  data.dataHygiene.dbSizeState === "ok"
+                    ? "bg-emerald-100 text-emerald-800"
+                    : data.dataHygiene.dbSizeState === "warn"
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-red-100 text-red-800"
+                }`}
+              >
+                {tAdmin(
+                  `admin.health.hygiene.states.${data.dataHygiene.dbSizeState}`,
+                )}
+              </span>
+            ) : null}
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {!data.dataHygiene.ok ? (
+            <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              {tAdmin("admin.health.hygiene.loadError")}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="space-y-3 text-sm">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <span className="text-slate-500">
+                    {tAdmin("admin.health.hygiene.dbSizeLabel")}
+                  </span>
+                  <span className="font-mono font-semibold text-slate-900">
+                    {tAdmin("admin.health.hygiene.quotaText", {
+                      used: data.dataHygiene.databaseMb,
+                      quota: data.dataHygiene.quotaMb,
+                    })}
+                  </span>
+                </div>
+
+                <div>
+                  <p className="mb-1.5 text-xs font-medium text-slate-600">
+                    {tAdmin("admin.health.hygiene.lastRetentionTitle")}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-mono text-slate-800">
+                      {data.dataHygiene.retentionLastRunAt
+                        ? formatTashkentDateTime(
+                            data.dataHygiene.retentionLastRunAt,
+                          )
+                        : tAdmin("admin.health.hygiene.lastRetentionNever")}
+                    </span>
+                    {data.dataHygiene.retentionStale ? (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800">
+                        {tAdmin("admin.health.hygiene.lastRetentionStale")}
+                      </span>
+                    ) : null}
+                  </div>
+                  {data.dataHygiene.retentionResult ? (
+                    <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-600">
+                      <span className="rounded bg-slate-100 px-2 py-0.5">
+                        {tAdmin("admin.health.hygiene.ordersScrubbed", {
+                          count: data.dataHygiene.retentionResult.ordersScrubbed,
+                        })}
+                      </span>
+                      <span className="rounded bg-slate-100 px-2 py-0.5">
+                        {tAdmin("admin.health.hygiene.webhooksDeleted", {
+                          count:
+                            data.dataHygiene.retentionResult.webhookLogsDeleted,
+                        })}
+                      </span>
+                      <span className="rounded bg-slate-100 px-2 py-0.5">
+                        {tAdmin("admin.health.hygiene.visitsDeleted", {
+                          count: data.dataHygiene.retentionResult.visitsDeleted,
+                        })}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-slate-600">
+                  {tAdmin("admin.health.hygiene.topTablesTitle")}
+                </p>
+                {data.dataHygiene.topTables.length === 0 ? (
+                  <p className="text-xs text-slate-500">—</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-slate-500">
+                          <th className="py-1.5 pr-2">
+                            {tAdmin("admin.health.hygiene.colTable")}
+                          </th>
+                          <th className="py-1.5 pl-2 text-right">
+                            {tAdmin("admin.health.hygiene.colSize")}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {data.dataHygiene.topTables.map((tbl) => (
+                          <tr key={tbl.name}>
+                            <td className="py-1.5 pr-2 font-mono text-slate-800">
+                              {tbl.name}
+                            </td>
+                            <td className="py-1.5 pl-2 text-right font-mono tabular-nums text-slate-600">
+                              {tAdmin("admin.health.hygiene.sizeMb", {
+                                mb: tbl.sizeMb,
+                              })}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="bg-white">
           <CardHeader>

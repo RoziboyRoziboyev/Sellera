@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { tAdmin } from "@/lib/admin/i18n";
 
-export type AdminNavKey = "overview" | "orders" | "sellers" | "pilot" | "health";
+export type AdminNavKey =
+  | "overview"
+  | "orders"
+  | "sellers"
+  | "pilot"
+  | "health"
+  | "privacy";
 
 interface AdminShellProps {
   activeNav: AdminNavKey;
@@ -17,13 +23,15 @@ const NAV_ITEMS: Array<{
     | "admin.nav.orders"
     | "admin.nav.sellers"
     | "admin.nav.pilot"
-    | "admin.nav.health";
+    | "admin.nav.health"
+    | "admin.nav.privacy";
 }> = [
   { key: "overview", href: "/admin", labelKey: "admin.nav.overview" },
   { key: "orders", href: "/admin/orders", labelKey: "admin.nav.orders" },
   { key: "sellers", href: "/admin/sellers", labelKey: "admin.nav.sellers" },
   { key: "pilot", href: "/admin/pilot", labelKey: "admin.nav.pilot" },
   { key: "health", href: "/admin/health", labelKey: "admin.nav.health" },
+  { key: "privacy", href: "/admin/privacy", labelKey: "admin.nav.privacy" },
 ];
 
 export function AdminShell({

@@ -208,30 +208,14 @@ Meta reklama kabinetida event qiymatlari USD da yuboriladi (bazadagi narxlar esa
 
 ---
 
-## 8. Xaridor ma'lumotini o'chirish so'rovi (SQL namunasi)
+## 8. Xaridor ma'lumotini o'chirish so'rovi (`/admin/privacy`)
 
-Xaridor shaxsiy ma'lumotlarini o'chirishni so'raganda, buxgalteriya/buyurtma tarixini buzmasdan shaxsiy maydonlarni anonimizatsiya qiling (`<TELEFON>` o'rniga `998901234567` formatida):
+Xaridor shaxsiy ma'lumotlarini o'chirishni so'raganda qo'lda SQL **ishlatmang** (eski SQL `customers` jadvalidagi `unique (workspace_id, phone)` cheklovi tufayli ikkinchi xaridorda yiqiladi va `customers` da `updated_at` ustuni yo'q).
 
-```sql
-begin;
-
-update public.customers
-set
-  name = 'O''chirilgan mijoz',
-  phone = '000000000000',
-  updated_at = now()
-where phone = '<TELEFON>';
-
-update public.orders
-set
-  customer_name = 'O''chirilgan mijoz',
-  customer_phone = '000000000000',
-  address = null,
-  customer_comment = null
-where customer_phone = '<TELEFON>';
-
-commit;
-```
+1. `https://sellera.uz/admin/privacy` sahifasini oching.
+2. **1-qadam (Tekshirish / dry-run):** xaridor telefon raqamini kiriting → **"Tekshirish"** (`N ta buyurtma, M ta do'kon`). Yetkazilayotgan (`confirmed`/`shipped`) buyurtma bo'lsa, amal bloklanadi — avval buyurtmani yakunlang.
+3. **2-qadam (Tasdiqlash):** `O'CHIRISH` so'zini yozib tasdiqlang. `erase_customer_data` barcha do'konlarda ism/telefon/manzil va texnik maydonlarni anonimlashtiradi (`customers.phone = 'erased:<uuid>'`, `orders.customer_phone = '000000000000'`), `crm.*` pending outbox yozuvlarini `dead` (`erased`) qiladi va `admin_audit_log` ga telefonsiz/ismsiz yozuv qo'shadi.
+4. **Muhim:** Telegram guruhidagi eski xabarlar o'chmaydi — sotuvchiga ularni o'zi o'chirishini ayting. Amalni ortga qaytarib bo'lmaydi.
 
 ---
 
@@ -481,3 +465,35 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
    -- kutilgan: false, false, false, false, false
    ```
    - `0017` qo'llangach `main` dan qo'lda `DB Backup` ishga tushirib, PR'dagi `DB Restore Drill` ni qayta yurgizing va `db:prod-applied` label'idan keyin o'sha kuni merge qiling (aks holda 30 soatdan keyin `backup_stale` ogohlantirishi keladi).
+
+---
+
+## 19. Ma'lumot gigiyenasi, baza hajmi va `0018_m22_data_hygiene.sql`
+
+1. **Kechki tozalash:** `sellera-data-retention` cron (`47 22 * * *` UTC = **03:47 Toshkent**, tungi backup 03:17 dan keyin) `select public.run_data_retention();` ni chaqiradi. Muddatlar `m22_hygiene_limits()` da (`orders` texnik maydonlar 45/180 kun, `new` himoyalanmaydi; `webhook_logs` 30/365/90 kun; `visits` 400 kun; `batch_size = 5000`).
+2. **Ogohlantirish kelsa nima qilish:**
+   - **`db_size_high` (≥ 400 MB / 500 MB Free kvota):**
+     1. `/admin/health` dagi **"Baza va tozalash"** kartasini yoki SQL Editor'da `select public.db_size_report();` natijasini ko'ring.
+     2. Tozalash natijasini tekshiring: `select public.run_data_retention(p_dry_run => true);` (kerak bo'lsa bir necha marta `select public.run_data_retention();`).
+     3. Agar hajm baribir `400 MB` atrofida tursa — **Supabase Pro** tarifiga o'ting (kvota oshmasdan yozish to'xtamasligi uchun).
+   - **`retention_stale` (> 36 soat):**
+     1. `select jobname, schedule, active from cron.job where jobname = 'sellera-data-retention';` va `cron.job_run_details` dan oxirgi xatoni tekshiring.
+     2. Qo'lda `select public.run_data_retention();` ni ishga tushiring va `/admin/health` da ✅ bo'lganini tasdiqlang.
+3. **`0018` va cron'ni production'ga qo'llash va tekshirish:**
+   - Supabase Dashboard → **SQL Editor** orqali `supabase/migrations/0018_m22_data_hygiene.sql` ni ishga tushiring, so'ng tekshiring:
+   ```sql
+   select public.schema_version();
+   -- kutilgan: 18
+
+   select
+     has_function_privilege('anon', 'public.m22_hygiene_limits()', 'EXECUTE') as anon_lim,
+     has_function_privilege('anon', 'public.run_data_retention(timestamptz,boolean)', 'EXECUTE') as anon_ret,
+     has_function_privilege('anon', 'public.db_size_report()', 'EXECUTE') as anon_sz,
+     has_function_privilege('anon', 'public.erase_customer_data(text,text,boolean)', 'EXECUTE') as anon_er,
+     has_function_privilege('anon', 'public.enqueue_ops_alerts(int)', 'EXECUTE') as anon_enq;
+   -- kutilgan: false, false, false, false, false
+
+   select public.run_data_retention(p_dry_run => true);
+   select public.db_size_report();
+   ```
+   - Merge'dan keyin `supabase/cron.sql` dagi `sellera-data-retention` blokini SQL Editor'da ishga tushiring va bir marta `select public.run_data_retention();` bajarib `/admin/health` ni tekshiring.

@@ -3,6 +3,11 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { adminDb } from "@/lib/db/admin";
 import { funnelCacheTag } from "@/lib/funnel/queries";
+import {
+  executeCustomerErase,
+  previewCustomerErase,
+  type EraseCustomerResult,
+} from "@/lib/admin/privacy";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
 import {
@@ -525,4 +530,36 @@ export async function applyOrderFulfillmentAction(input: {
     toStatus: result.toStatus,
     paymentStatus: result.paymentStatus,
   };
+}
+
+export async function previewCustomerEraseAction(input: {
+  phone: string;
+}): Promise<EraseCustomerResult> {
+  const admin = await requireAdmin();
+  return previewCustomerErase(adminDb(), admin.email, input.phone);
+}
+
+export async function executeCustomerEraseAction(input: {
+  phone: string;
+  confirmationText: string;
+}): Promise<EraseCustomerResult> {
+  const admin = await requireAdmin();
+  const result = await executeCustomerErase(
+    adminDb(),
+    admin.email,
+    input.phone,
+    input.confirmationText,
+  );
+  if (
+    result.ok &&
+    !result.blocked &&
+    (result.orders > 0 || result.customers > 0)
+  ) {
+    revalidatePath("/admin");
+    revalidatePath("/admin/orders");
+    revalidatePath("/admin/sellers");
+    revalidatePath("/kabinet");
+    revalidatePath("/kabinet/buyurtmalar");
+  }
+  return result;
 }

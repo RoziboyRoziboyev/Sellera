@@ -9,6 +9,7 @@
       "sellers": "Sotuvchilar",
       "pilot": "Pilot",
       "health": "Tizim holati",
+      "privacy": "Maxfiylik",
       "logout": "Chiqish"
     },
     "login": {
@@ -437,7 +438,8 @@
       "metaUpdated": "Meta sozlamalari",
       "sellerMemberAdded": "Kabinet a'zosi qo'shildi",
       "sellerMemberPasswordReset": "Kabinet paroli tiklandi",
-      "sellerMemberRemoved": "Kabinet a'zosi o'chirildi"
+      "sellerMemberRemoved": "Kabinet a'zosi o'chirildi",
+      "customerErase": "Xaridor ma'lumoti o'chirildi"
     },
     "health": {
       "title": "Tizim holati",
@@ -501,6 +503,28 @@
           "failure": "Xato"
         },
         "runLink": "Run #{runId}"
+      },
+      "hygiene": {
+        "title": "Baza va tozalash",
+        "subtitle": "Supabase baza hajmi (chegara 400 MB / 500 MB) va kechki tozalash holati",
+        "loadError": "Baza va tozalash ma'lumotlarini o'qib bo'lmadi",
+        "dbSizeLabel": "Baza hajmi",
+        "quotaText": "{used} MB / {quota} MB",
+        "states": {
+          "ok": "✅ Joyida",
+          "warn": "⚠️ Ogohlantirish",
+          "critical": "❌ Yuqori"
+        },
+        "topTablesTitle": "Eng katta 8 ta jadval (public)",
+        "colTable": "Jadval",
+        "colSize": "Hajmi",
+        "sizeMb": "{mb} MB",
+        "lastRetentionTitle": "Oxirgi tozalash",
+        "lastRetentionNever": "Hali ishlamagan",
+        "lastRetentionStale": "⚠️ 36 soatdan eski",
+        "ordersScrubbed": "Buyurtmalar (texnik): {count}",
+        "webhooksDeleted": "Webhook loglar: {count}",
+        "visitsDeleted": "Tashriflar: {count}"
       }
     },
     "pilot": {
@@ -663,7 +687,30 @@
       "backupStale": "⚠️ Oxirgi muvaffaqiyatli tungi zaxira (DB Backup) {hours} soat oldin (chegara {maxHours} soat)",
       "backupStaleNever": "⚠️ Tungi zaxira (DB Backup) {hours} soatdan beri muvaffaqiyatli kelmadi (chegara {maxHours} soat)",
       "drillStale": "⚠️ Oxirgi muvaffaqiyatli tiklash mashqi (DB Restore Drill) {hours} soat oldin (chegara {maxHours} soat)",
-      "drillStaleNever": "⚠️ Tiklash mashqi (DB Restore Drill) {hours} soatdan beri muvaffaqiyatli kelmadi (chegara {maxHours} soat)"
+      "drillStaleNever": "⚠️ Tiklash mashqi (DB Restore Drill) {hours} soatdan beri muvaffaqiyatli kelmadi (chegara {maxHours} soat)",
+      "dbSizeHigh": "⚠️ Baza hajmi {sizeMb} MB (chegara {warnMb} MB)",
+      "retentionStale": "⚠️ Ma'lumot tozalash {hours} soatdan beri ishlamadi"
+    },
+    "privacy": {
+      "title": "Xaridor ma'lumotini o'chirish",
+      "subtitle": "Telefon raqami bo'yicha barcha do'konlardagi shaxsiy ma'lumotlarni xavfsiz anonimlashtirish",
+      "warning": "Telegram guruhidagi eski xabarlar o'chmaydi — sotuvchiga o'zi o'chirishini ayting. Amalni ortga qaytarib bo'lmaydi.",
+      "phoneLabel": "Xaridor telefon raqami",
+      "phonePlaceholder": "+998 90 123 45 67",
+      "previewButton": "Tekshirish",
+      "previewingButton": "Tekshirilmoqda…",
+      "invalidPhone": "Iltimos, to'g'ri O'zbekiston mobil raqamini kiriting",
+      "notFound": "Bu telefon raqami bo'yicha ma'lumot topilmadi (0 ta buyurtma).",
+      "previewSummary": "{orders} ta buyurtma, {workspaces} ta do'kon ({customers} ta xaridor yozuvi)",
+      "blockedMessage": "Yetkazilayotgan buyurtma bor ({count} ta), avval yakunlang",
+      "confirmLabel": "Tasdiqlash uchun O'CHIRISH so'zini yozing",
+      "confirmPlaceholder": "O'CHIRISH",
+      "confirmMismatch": "Tasdiqlash uchun aynan O'CHIRISH deb yozing",
+      "executeButton": "Ma'lumotni o'chirish",
+      "executingButton": "O'chirilmoqda…",
+      "doneSummary": "O'chirildi: {orders} ta buyurtma, {workspaces} ta do'kon",
+      "resetButton": "Yangi tekshiruv",
+      "internalError": "So'rovni bajarishda ichki xatolik yuz berdi"
     }
   }
 }

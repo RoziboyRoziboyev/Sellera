@@ -6,7 +6,7 @@ import {
   type MetaValueResult,
 } from "@/lib/integrations/meta-currency";
 import { parseDbTiyin, type Tiyin } from "@/lib/money";
-import { normalize as normalizePhone } from "@/lib/phone";
+import { isErasedPhone, normalize as normalizePhone } from "@/lib/phone";
 
 export type { MetaPixelCurrency, MetaValueResult };
 
@@ -54,7 +54,7 @@ export function hashSha256(value: string): string {
 }
 
 export function hashPhone(phone: string | null | undefined): string | undefined {
-  if (!phone) return undefined;
+  if (!phone || isErasedPhone(phone)) return undefined;
   const norm = normalizePhone(phone);
   if (norm.ok) {
     return hashSha256(norm.phone);

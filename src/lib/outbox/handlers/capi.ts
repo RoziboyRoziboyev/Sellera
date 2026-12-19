@@ -13,6 +13,7 @@ import {
 import { parseDbTiyin } from "@/lib/money";
 import type { PaymentStatus } from "@/lib/orders/transitions";
 import type { OutboxHandlerResult, OutboxRow } from "@/lib/outbox/handlers/telegram";
+import { isErasedPhone } from "@/lib/phone";
 import { readJsonSecret } from "@/lib/secrets/vault";
 
 export type CapiEventName = "Lead" | "InitiateCheckout" | "Prepaid" | "Purchase";
@@ -351,11 +352,13 @@ export async function handleCapiOutbox(
     external_id: [hashSha256(bundle.order.customerId)],
     country: [hashSha256("uz")],
   };
-  const phHash = hashPhone(bundle.order.customerPhone);
-  if (phHash) userData.ph = [phHash];
-  const { fn: fnHash, ln: lnHash } = hashNameParts(bundle.order.customerName);
-  if (fnHash) userData.fn = [fnHash];
-  if (lnHash) userData.ln = [lnHash];
+  if (!isErasedPhone(bundle.order.customerPhone)) {
+    const phHash = hashPhone(bundle.order.customerPhone);
+    if (phHash) userData.ph = [phHash];
+    const { fn: fnHash, ln: lnHash } = hashNameParts(bundle.order.customerName);
+    if (fnHash) userData.fn = [fnHash];
+    if (lnHash) userData.ln = [lnHash];
+  }
   if (bundle.order.clientIp) userData.client_ip_address = bundle.order.clientIp;
   if (bundle.order.clientUserAgent) {
     userData.client_user_agent = bundle.order.clientUserAgent;

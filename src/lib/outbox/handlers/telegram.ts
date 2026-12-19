@@ -9,6 +9,7 @@ import {
   BACKUP_MAX_HOURS,
   DRILL_MAX_HOURS,
 } from "@/lib/ops/heartbeat-limits";
+import { DB_WARN_MB } from "@/lib/ops/hygiene-limits";
 import type {
   FulfillmentStatus,
   OrderStage,
@@ -302,6 +303,25 @@ export function renderOpsAlertMessage(
         ? "admin.opsAlerts.drillStale"
         : "admin.opsAlerts.drillStaleNever";
     return `${tAdmin(msgKey, { hours, maxHours })}\n${base}/admin/health`;
+  }
+  if (alert === "db_size_high") {
+    const sizeMb =
+      typeof payload.size_mb === "number" && Number.isFinite(payload.size_mb)
+        ? Math.max(0, Math.round(payload.size_mb))
+        : 0;
+    const warnMb =
+      typeof payload.warn_mb === "number" && Number.isFinite(payload.warn_mb)
+        ? Math.max(0, Math.round(payload.warn_mb))
+        : DB_WARN_MB;
+    return `${tAdmin("admin.opsAlerts.dbSizeHigh", { sizeMb, warnMb })}\n${base}/admin/health`;
+  }
+  if (alert === "retention_stale") {
+    const hours =
+      typeof payload.hours_since === "number" &&
+      Number.isFinite(payload.hours_since)
+        ? Math.max(0, Math.floor(payload.hours_since))
+        : 0;
+    return `${tAdmin("admin.opsAlerts.retentionStale", { hours })}\n${base}/admin/health`;
   }
   return `⚠️ Pilot ogohlantirishi (${shopSlug})\n${base}/admin/pilot`;
 }
