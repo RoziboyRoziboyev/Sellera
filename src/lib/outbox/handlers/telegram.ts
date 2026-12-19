@@ -10,6 +10,7 @@ import {
   DRILL_MAX_HOURS,
 } from "@/lib/ops/heartbeat-limits";
 import { DB_WARN_MB } from "@/lib/ops/hygiene-limits";
+import type { CustomerOrderHistory } from "@/lib/orders/history";
 import type {
   FulfillmentStatus,
   OrderStage,
@@ -80,6 +81,7 @@ export interface TelegramOrderBundle {
   productTitle: string;
   offerTitle: string | null;
   auditEvents: TelegramOrderAuditEvent[];
+  customerHistory?: CustomerOrderHistory | null;
   sendOutboxStatus: string | null;
 }
 
@@ -116,7 +118,7 @@ export type OutboxHandlerResult =
 const MAX_DEFER_MS = 24 * 60 * 60 * 1000;
 const DEFER_RETRY_AFTER_SEC = 5;
 
-function toRenderInput(bundle: TelegramOrderBundle) {
+function toRenderInput(bundle: TelegramOrderBundle, nowMs: number) {
   return {
     orderId: bundle.order.id,
     orderNumber: bundle.order.number,
@@ -143,6 +145,8 @@ function toRenderInput(bundle: TelegramOrderBundle) {
     utmTerm: bundle.order.utmTerm,
     createdAt: bundle.order.createdAt,
     auditEvents: bundle.auditEvents,
+    customerHistory: bundle.customerHistory ?? null,
+    now: nowMs,
   };
 }
 
@@ -468,7 +472,7 @@ export async function handleTelegramOutbox(
 
   try {
     if (row.topic === "telegram.send") {
-      const rendered = renderOrderMessage(toRenderInput(bundle));
+      const rendered = renderOrderMessage(toRenderInput(bundle, nowMs));
       if (bundle.order.telegramMessageId != null) {
         // Idempotentlik: agar telegram_message_id allaqachon yozilgan bo'lsa, qayta yubormay tahrirlaymiz.
         await telegram.editMessageText({
@@ -495,7 +499,7 @@ export async function handleTelegramOutbox(
     }
 
     if (row.topic === "telegram.edit") {
-      const rendered = renderOrderMessage(toRenderInput(bundle));
+      const rendered = renderOrderMessage(toRenderInput(bundle, nowMs));
       if (bundle.order.telegramMessageId != null) {
         await telegram.editMessageText({
           chatId,

@@ -61,7 +61,19 @@
       "conversion": "Lid → Buyurtma konversiyasi",
       "recentOrders": "Oxirgi 20 ta buyurtma",
       "viewAllOrders": "Barcha buyurtmalar",
-      "emptyOrders": "Hozircha buyurtmalar yo'q"
+      "emptyOrders": "Hozircha buyurtmalar yo'q",
+      "cancelReasons": {
+        "title": "Bekor qilish sabablari",
+        "subtitle": "Shu davrda kelgan lidlardan",
+        "totalLabel": "Jami bekor qilingan",
+        "unspecified": "Sabab ko'rsatilmagan",
+        "empty": "Bu davrda bekor qilingan buyurtmalar yo'q",
+        "no_answer": "Javob bermadi",
+        "refused": "Fikridan qaytdi",
+        "expensive": "Qimmat",
+        "duplicate": "Takroriy / xato",
+        "other": "Boshqa"
+      }
     },
     "orders": {
       "title": "Buyurtmalar",
@@ -102,6 +114,15 @@
       "district": "Tuman",
       "address": "Manzil",
       "comment": "Izoh",
+      "customerHistoryTitle": "Mijoz tarixi (shu do'konda)",
+      "historySummary": "Avval: {total} ta",
+      "historyDelivered": "Yetkazilgan: {count}",
+      "historyReturned": "Qaytgan: {count}",
+      "historyCancelled": "Bekor qilingan: {count}",
+      "historyOpen": "Ochiq buyurtmasi bor: {count} ta",
+      "historyReturnWarning": "Avval qaytarish bo'lgan",
+      "historyEmpty": "Birinchi buyurtma",
+      "cancelReasonLabel": "Bekor qilish sababi",
       "amountTitle": "Buyurtma tarkibi va summa",
       "product": "Mahsulot",
       "offer": "Paket",

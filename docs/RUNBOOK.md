@@ -518,3 +518,26 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
    - **Secret scanning** → **Enable**.
    - **Push protection** → **Enable**.
    - Branch protection (`main`): **Settings** → **Branches** → **Add rule** → `main` → Require status checks: `migration-gate`, `check`, `migrations`.
+
+## 21. Operator konteksti (`0019_m24_operator_context.sql`)
+
+1. **Production'ga qo'llash va tekshirish:**
+   - **Muhim:** `0019` qo'llangandan PR merge va Vercel deploy tugaguncha **`❌ Bekor` bosilmaydi** (eski kod sababsiz `cancel` yuboradi va webhook 500 qaytaradi).
+   - Supabase Dashboard → **SQL Editor** orqali `supabase/migrations/0019_m24_operator_context.sql` ni ishga tushiring, so'ng tekshiring:
+   ```sql
+   select public.schema_version();
+   -- kutilgan: 19
+
+   select
+     to_regprocedure('public.apply_telegram_action(uuid,uuid,text,text,bigint)') is null as old_removed,
+     has_function_privilege('anon', 'public.apply_telegram_action(uuid,uuid,text,text,bigint,text)', 'EXECUTE') as anon_exec,
+     has_function_privilege('authenticated', 'public.apply_telegram_action(uuid,uuid,text,text,bigint,text)', 'EXECUTE') as auth_exec,
+     has_function_privilege('service_role', 'public.apply_telegram_action(uuid,uuid,text,text,bigint,text)', 'EXECUTE') as sr_exec;
+   -- kutilgan: true, false, false, true
+   ```
+   - `schema_version() = 19` tasdiqlangach PR'ga `db:prod-applied` label qo'ying va **shu zahoti** merge qiling.
+2. **Sotuvchi va operatorlarga tushuntirish:**
+   - Endi Telegram'da `❌ Bekor` tugmasi bosilganda buyurtma darhol bekor qilinmaydi — **5 ta sabab** chiqadi: Javob bermadi, Fikridan qaytdi, Qimmat, Takroriy / xato, Boshqa (hamda `↩️ Orqaga`).
+   - Sabab tugmalari xabar keyingi marta yangilanguncha turadi; 120 soniyadan keyin bosilgan sabab ham qabul qilinadi. Bekor qilmaslik uchun ↩️ Orqaga bosiladi.
+   - Agar xaridor shu do'kondan avval ham buyurtma bergan bo'lsa, Telegram xabarida telefon raqamidan keyin `🔁 Avval: N ta` (qaytarish bo'lsa `⚠️` bilan) va ochiq buyurtmasi bo'lsa `⏳ Ochiq buyurtmasi bor: N ta` qatori chiqadi.
+   - Bekor qilish sabablari statistikasi `/admin/pilot` va `/kabinet` da ("Shu davrda kelgan lidlardan") ko'rinadi; M24 dan oldin bekor qilingan buyurtmalar "Sabab ko'rsatilmagan" qatorida sanaladi.

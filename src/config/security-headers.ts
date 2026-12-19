@@ -9,7 +9,7 @@ export interface SecurityHeadersOptions {
   isPreview: boolean;
   isHttpsDeploy: boolean;
   supabaseHost?: string;
-  sentryEnabled: boolean;
+  sentryHost?: string;
 }
 
 const HOSTNAME_RE = /^[a-z0-9.-]+$/i;
@@ -34,6 +34,14 @@ export function resolveSupabaseHost(rawUrl?: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Sentry DSN'dan xavfsiz hostname ni ajratadi (.ingest.sentry.io, .ingest.de.sentry.io, .ingest.us.sentry.io).
+ * Noto'g'ri yoki bo'sh DSN bo'lsa `undefined` qaytaradi.
+ */
+export function resolveSentryHost(rawDsn?: string): string | undefined {
+  return resolveSupabaseHost(rawDsn);
 }
 
 function normalizeHost(host?: string): string | undefined {
@@ -86,6 +94,7 @@ export function buildContentSecurityPolicy(
 ): string {
   const isPublic = opts.scope === "public";
   const supabaseHost = normalizeHost(opts.supabaseHost);
+  const sentryHost = normalizeHost(opts.sentryHost);
 
   const scriptSrc = ["'self'", "'unsafe-inline'"];
   if (isPublic) {
@@ -120,11 +129,8 @@ export function buildContentSecurityPolicy(
       "https://challenges.cloudflare.com",
     );
   }
-  if (opts.sentryEnabled) {
-    connectSrc.push(
-      "https://*.ingest.sentry.io",
-      "https://*.ingest.de.sentry.io",
-    );
+  if (sentryHost) {
+    connectSrc.push(`https://${sentryHost}`);
   }
   if (opts.isPreview) {
     connectSrc.push("https://vercel.live");

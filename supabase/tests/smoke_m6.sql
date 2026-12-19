@@ -131,19 +131,19 @@ begin
     raise exception 'telegram_action event yozilmadi';
   end if;
 
-  select * into v_act from public.apply_telegram_action(v_ws1, v_o_lead_2m, 'cancel', 'telegram:Tester', 8002);
+  select * into v_act from public.apply_telegram_action(v_ws1, v_o_lead_2m, 'cancel', 'telegram:Tester', 8002, 'other');
   if not v_act.changed or v_act.to_status <> 'cancelled' then
     raise exception 'cancel new -> cancelled ishlamadi';
   end if;
 
-  select * into v_act from public.apply_telegram_action(v_ws1, v_o_lead_2m, 'cancel', 'telegram:Tester', 8003);
+  select * into v_act from public.apply_telegram_action(v_ws1, v_o_lead_2m, 'cancel', 'telegram:Tester', 8003, 'other');
   if v_act.changed or v_act.to_status <> 'cancelled' then
     raise exception 'takror cancel idempotent bo''lishi kerak edi';
   end if;
 
   update public.orders set fulfillment_status = 'shipped' where id = v_o_paid;
   begin
-    perform * from public.apply_telegram_action(v_ws1, v_o_paid, 'cancel', 'telegram:Tester', 8004);
+    perform * from public.apply_telegram_action(v_ws1, v_o_paid, 'cancel', 'telegram:Tester', 8004, 'other');
   exception
     when others then
       if sqlerrm like '%INVALID_TRANSITION%' then

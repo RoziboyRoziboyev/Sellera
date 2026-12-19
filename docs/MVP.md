@@ -273,7 +273,8 @@ export interface PaymentProvider {
 - Bitta platforma boti, token `TELEGRAM_BOT_TOKEN`. Webhook: `POST /api/webhooks/telegram`, sarlavha `X-Telegram-Bot-Api-Secret-Token` = `TELEGRAM_WEBHOOK_SECRET`.
 - **Guruhni ulash**: asoschi workspace uchun `telegram_connect_code` yaratadi → sotuvchiga havola `https://t.me/<bot>?startgroup=<code>` → bot guruhga qo'shilganda `my_chat_member` yoki `/start <code>` dan `chat_id` → `workspaces.telegram_chat_id`. Guruh ulanmagan bo'lsa buyurtma xabarlari tashlab yuborilmaydi — 5 daqiqalik retry bilan 24 soat kutib turadi va guruh ulangach yetkaziladi.
 - **Bitta buyurtma = bitta xabar**: yangi lid `sendMessage`, keyingi holatlar `editMessageText` (`orders.telegram_message_id`), kech to'lov — `reply_to_message_id` bilan alohida xabar.
-- **Tugmalar** (`callback_data`): `call:<orderId>` 📞 Qo'ng'iroq qildim · `confirm:<orderId>` ✅ Tasdiqlash · `cancel:<orderId>` ❌ Bekor · `ship:<orderId>` 🚚 Jo'natildi · `deliver:<orderId>` 📬 Yetkazildi · `return:<orderId>` ↩️ Qaytdi. `deliver` va `return` Telegram'da bir odam tomonidan 30 soniya ichida 2 marta bosishni talab qiladi. Bosgan odamning ismi xabar oxiriga va `order_events` ga yoziladi.
+- **Tugmalar** (`callback_data`): `call:<orderId>` 📞 Qo'ng'iroq qildim · `confirm:<orderId>` ✅ Tasdiqlash · `cancel:<orderId>` ❌ Bekor (2 bosqichli: sabab so'raydi → 5 ta sabab `cxr:<orderId>:<kod>` + `back:<orderId>` ↩️ Orqaga, 120 soniya) · `ship:<orderId>` 🚚 Jo'natildi · `deliver:<orderId>` 📬 Yetkazildi · `return:<orderId>` ↩️ Qaytdi. `deliver` va `return` Telegram'da bir odam tomonidan 30 soniya ichida 2 marta bosishni talab qiladi. Bekor qilish sabablari: `no_answer`, `refused`, `expensive`, `duplicate`, `other` (`src/lib/orders/cancel-reasons.ts`). Bosgan odamning ismi (va bekor qilish sababi) xabar oxiriga va `order_events` ga yoziladi; `cancel_ask` va `cancel_back` audit qatorida ko'rinmaydi.
+- **Mijoz tarixi (M24):** shu do'konda joriy buyurtmadan oldingi (`created_at < joriy`) buyurtmalar bo'lsa `📞` qatoridan keyin `🔁 Avval: N ta (📬 ... · ↩️ ... · ❌ ...)` (`returned ≥ 1` bo'lsa boshida `⚠️`) va ochiq buyurtma bo'lsa `⏳ Ochiq buyurtmasi bor: N ta` ko'rinadi (`src/lib/orders/history.ts`). O'chirilgan mijozda (`isErasedPhone`) tarix chiqmaydi.
 - 429 → `retry_after` qadar kutish, urinish soni oshmaydi.
 - Matnda HTML escaping majburiy (mijoz ismi orqali inyeksiya bo'lmasin).
 
@@ -611,6 +612,16 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Landing, checkout, `/admin/login`, `/kabinet/login` da CSP buzilishi 0 (Playwright); Lighthouse mobil Performance ≥ 95, CLS = 0; 60 s kesh va PPR o'zgarmagan.
 - [ ] `.github/dependabot.yml` (`npm` haftalik, `next`/`react`/`react-dom` major e'tiborsiz; `github-actions` oylik) va CI `check` job'ida `npm audit --omit=dev --audit-level=high`.
 - [ ] `docs/SECURITY.md` (real fayl/funksiya nomlari, sir qiymatlarisiz), M22 `typeof` tuzatishlari + unit test, RUNBOOK (19.3 va 20-bo'limlar).
+
+### M24 — Operator konteksti (mijoz tarixi va bekor qilish sababi)
+**Qabul mezonlari:**
+- [ ] `0019_m24_operator_context.sql` (`orders.cancel_reason`, `orders_cancel_reason_only_when_cancelled`, indekslar, 6-parametrli `apply_telegram_action`, `cancel_ask`/`cancel_back`/`cancel` + sabab, `schema_migrations = 19`) va `smoke_m24.sql` CI'da o'tadi; `EXPECTED_SCHEMA_VERSION = 19`.
+- [ ] Mijoz tarixi (`src/lib/orders/history.ts`): faqat shu do'kon, `created_at < before`, `excludeOrderId`, `open = fulfillment_status in ('confirmed','shipped') OR (stage='placed' AND fulfillment_status='new')`, o'chirilgan mijozda `null`, xatoda xabar baribir ketadi.
+- [ ] Telegram, `/admin/orders/[number]` va `/kabinet/buyurtmalar/[number]` da bir xil tarix; ro'yxat sahifalariga qo'shilmagan.
+- [ ] `❌ Bekor` → 5 sabab (`no_answer`, `refused`, `expensive`, `duplicate`, `other`) + `↩️ Orqaga` (120 s; eng oxirgi hodisa `cancel_ask` bo'lganda); sababsiz `cancel` SQL'da `INVALID_CANCEL_REASON` (`22023`) bilan rad etiladi, webhook 200 `answerCallbackQuery` qaytaradi.
+- [ ] `orders.cancel_reason` va `order_events.data.reason` yoziladi; audit qatorida `— <sabab>`; `cancel_ask`/`cancel_back` panel va kabinet tarixida yashiriladi.
+- [ ] `/admin/pilot` va `/kabinet` da **"Bekor qilish sabablari"** kartasi (`created_at` bo'yicha, "Shu davrda kelgan lidlardan", eski buyurtmalar "Sabab ko'rsatilmagan").
+- [ ] M23 tuzatishi: `src/config/security-headers.ts` da `sentryHost` `NEXT_PUBLIC_SENTRY_DSN` dan (`.de.`, `.us.`, noto'g'ri DSN).
 
 ---
 

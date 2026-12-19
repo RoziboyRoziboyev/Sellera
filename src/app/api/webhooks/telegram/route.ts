@@ -3,6 +3,10 @@ import { z } from "zod";
 import { adminDb } from "@/lib/db/admin";
 import { t } from "@/lib/i18n";
 import {
+  isCancelReasonCode,
+  type CancelReasonCode,
+} from "@/lib/orders/cancel-reasons";
+import {
   assertTransition,
   InvalidTransitionError,
   type FulfillmentStatus,
@@ -68,7 +72,53 @@ const telegramUpdateSchema = z
 const START_CODE_REGEX =
   /^\/start(?:@[A-Za-z0-9_]+)?\s+([A-Za-z0-9_-]{4,64})\s*$/;
 const CALLBACK_DATA_REGEX =
-  /^(call|confirm|cancel|ship|deliver|return):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+  /^(call|confirm|cancel|back|ship|deliver|return):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const CANCEL_REASON_CALLBACK_REGEX =
+  /^cxr:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([a-z_]+)$/i;
+
+export type ParsedTelegramCallback =
+  | {
+      kind: "call" | "confirm" | "cancel" | "back" | "ship" | "deliver" | "return";
+      orderId: string;
+    }
+  | {
+      kind: "cancel_reason";
+      orderId: string;
+      reason: CancelReasonCode;
+    };
+
+export function parseTelegramCallbackData(
+  raw: string | undefined,
+): ParsedTelegramCallback | null {
+  if (!raw) return null;
+  const standard = CALLBACK_DATA_REGEX.exec(raw);
+  if (standard) {
+    return {
+      kind: standard[1].toLowerCase() as
+        | "call"
+        | "confirm"
+        | "cancel"
+        | "back"
+        | "ship"
+        | "deliver"
+        | "return",
+      orderId: standard[2].toLowerCase(),
+    };
+  }
+  const reasonMatch = CANCEL_REASON_CALLBACK_REGEX.exec(raw);
+  if (reasonMatch) {
+    const code = reasonMatch[2].toLowerCase();
+    if (!isCancelReasonCode(code)) {
+      return null;
+    }
+    return {
+      kind: "cancel_reason",
+      orderId: reasonMatch[1].toLowerCase(),
+      reason: code,
+    };
+  }
+  return null;
+}
 
 function verifyTelegramSecret(request: Request): boolean {
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
@@ -310,7 +360,7 @@ export async function POST(request: Request): Promise<Response> {
     if (update.callback_query) {
       const cq = update.callback_query;
       const chatId = cq.message?.chat.id;
-      const parsedData = cq.data ? CALLBACK_DATA_REGEX.exec(cq.data) : null;
+      const parsedData = parseTelegramCallbackData(cq.data);
 
       if (chatId === undefined || !parsedData) {
         const badPayload = {
@@ -322,14 +372,8 @@ export async function POST(request: Request): Promise<Response> {
         return Response.json(badPayload);
       }
 
-      const action = parsedData[1].toLowerCase() as
-        | "call"
-        | "confirm"
-        | "cancel"
-        | "ship"
-        | "deliver"
-        | "return";
-      const orderId = parsedData[2].toLowerCase();
+      const action = parsedData.kind;
+      const orderId = parsedData.orderId;
 
       const { data: ws, error: wsErr } = await db
         .from("workspaces")
@@ -380,6 +424,14 @@ export async function POST(request: Request): Promise<Response> {
         if (action === "confirm" && currentStatus === "new") {
           assertTransition("fulfillment_status", currentStatus, "confirmed");
         } else if (action === "cancel" && currentStatus !== "cancelled") {
+          assertTransition("fulfillment_status", currentStatus, "cancelled");
+        } else if (action === "back" && currentStatus !== "new" && currentStatus !== "confirmed") {
+          throw new InvalidTransitionError(
+            "fulfillment_status",
+            currentStatus,
+            "new",
+          );
+        } else if (action === "cancel_reason" && currentStatus !== "cancelled") {
           assertTransition("fulfillment_status", currentStatus, "cancelled");
         } else if (isFulfillmentAction) {
           if (orderRow.stage !== "placed") {
@@ -553,18 +605,45 @@ export async function POST(request: Request): Promise<Response> {
         return Response.json(noopPayload);
       }
 
+      const rpcAction =
+        action === "cancel"
+          ? "cancel_ask"
+          : action === "back"
+            ? "cancel_back"
+            : action === "cancel_reason"
+              ? "cancel"
+              : action;
+
+      const rpcParams: Record<string, unknown> = {
+        p_workspace_id: ws.id,
+        p_order_id: orderId,
+        p_action: rpcAction,
+        p_actor: actor,
+        p_update_id: update.update_id,
+      };
+      if (parsedData.kind === "cancel_reason") {
+        rpcParams.p_cancel_reason = parsedData.reason;
+      }
+
       const { data: actionRows, error: actionErr } = await db.rpc(
         "apply_telegram_action",
-        {
-          p_workspace_id: ws.id,
-          p_order_id: orderId,
-          p_action: action,
-          p_actor: actor,
-          p_update_id: update.update_id,
-        },
+        rpcParams,
       );
 
       if (actionErr) {
+        if (actionErr.message.includes("INVALID_CANCEL_REASON")) {
+          const invalidReasonPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text: "Bekor qilish sababi noto'g'ri",
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: invalidReasonPayload,
+            error: "INVALID_CANCEL_REASON",
+          });
+          return Response.json(invalidReasonPayload);
+        }
         if (actionErr.message.includes("INVALID_TRANSITION")) {
           const invalidPayload = {
             method: "answerCallbackQuery",
@@ -598,7 +677,9 @@ export async function POST(request: Request): Promise<Response> {
         const textByAction = {
           call: "📞 Qo'ng'iroq qayd etildi",
           confirm: "✅ Buyurtma tasdiqlandi",
-          cancel: "❌ Buyurtma bekor qilindi",
+          cancel: "Sababni tanlang",
+          back: "Orqaga qaytildi",
+          cancel_reason: "❌ Buyurtma bekor qilindi",
         } as const;
         const okPayload = {
           method: "answerCallbackQuery",

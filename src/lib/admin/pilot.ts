@@ -3,6 +3,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminDb } from "@/lib/db/admin";
 import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
 import {
+  buildCancelReasonStats,
+  getCancelReasonStats,
+  type CancelReasonStats,
+} from "@/lib/orders/cancel-reason-stats";
+import {
   evaluatePilotCriteria,
   fulfillmentMetricsSchema,
   getE2EFixtureFulfillmentMetrics,
@@ -28,6 +33,7 @@ export interface AdminPilotReportData {
   atmosActive: boolean;
   metrics: PilotMetrics | null;
   fulfillment: FulfillmentMetrics | null;
+  cancelReasons: CancelReasonStats | null;
   criteria: PilotCriteriaEvaluation | null;
 }
 
@@ -53,6 +59,16 @@ export async function getAdminPilotReport(
       filter.seller === "test" || !filter.seller ? sampleWs : null;
     const metrics = selected ? getE2EFixturePilotMetrics() : null;
     const fulfillment = selected ? getE2EFixtureFulfillmentMetrics() : null;
+    const cancelReasons = selected
+      ? buildCancelReasonStats({
+          no_answer: 2,
+          refused: 0,
+          expensive: 1,
+          duplicate: 0,
+          other: 0,
+          unspecified: 1,
+        })
+      : null;
     return {
       filter: { ...filter, seller: selected?.slug ?? filter.seller },
       workspaces: [sampleWs],
@@ -60,6 +76,7 @@ export async function getAdminPilotReport(
       atmosActive: false,
       metrics,
       fulfillment,
+      cancelReasons,
       criteria: metrics ? evaluatePilotCriteria(metrics, false) : null,
     };
   }
@@ -93,6 +110,7 @@ export async function getAdminPilotReport(
       atmosActive: false,
       metrics: null,
       fulfillment: null,
+      cancelReasons: null,
       criteria: null,
     };
   }
@@ -101,6 +119,7 @@ export async function getAdminPilotReport(
     { data: intRow, error: intErr },
     { data: rpcData, error: rpcErr },
     { data: fmData, error: fmErr },
+    cancelReasons,
   ] = await Promise.all([
     db
       .from("integrations")
@@ -117,6 +136,11 @@ export async function getAdminPilotReport(
       p_workspace_id: selectedWorkspace.id,
       p_from: filter.fromIso,
       p_to: filter.toIso,
+    }),
+    getCancelReasonStats(db, {
+      workspaceId: selectedWorkspace.id,
+      fromIso: filter.fromIso,
+      toIso: filter.toIso,
     }),
   ]);
 
@@ -148,6 +172,7 @@ export async function getAdminPilotReport(
     atmosActive,
     metrics,
     fulfillment,
+    cancelReasons,
     criteria,
   };
 }

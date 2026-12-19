@@ -1,3 +1,9 @@
+import {
+  CANCEL_ASK_TIMEOUT_SEC,
+  CANCEL_REASONS,
+  getCancelReasonLabel,
+} from "@/lib/orders/cancel-reasons";
+import type { CustomerOrderHistory } from "@/lib/orders/history";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import {
   display as displayPhone,
@@ -50,6 +56,8 @@ export interface RenderOrderMessageInput {
   utmTerm?: string | null;
   createdAt: string;
   auditEvents?: TelegramOrderAuditEvent[];
+  customerHistory?: CustomerOrderHistory | null;
+  now?: Date | number;
 }
 
 export interface RenderedTelegramMessage {
@@ -127,6 +135,10 @@ function getHeaderLine(input: RenderOrderMessageInput): string {
 export function buildOrderKeyboard(
   orderId: string,
   fulfillmentStatus: FulfillmentStatus,
+  options?: {
+    auditEvents?: TelegramOrderAuditEvent[];
+    nowMs?: number;
+  },
 ): TelegramInlineKeyboardMarkup {
   if (
     fulfillmentStatus === "cancelled" ||
@@ -145,6 +157,48 @@ export function buildOrderKeyboard(
       ],
     };
   }
+
+  // Sabab klaviaturasi faqat telegram_action va fulfillment hodisalarining ENG OXIRGISI
+  // cancel_ask bo'lsa, 120 soniya ichida va holat new | confirmed bo'lsa ko'rsatiladi.
+  const relevantEvents = (options?.auditEvents ?? []).filter(
+    (evt) => evt.type === "telegram_action" || evt.type === "fulfillment",
+  );
+  const lastEvent =
+    relevantEvents.length > 0
+      ? relevantEvents[relevantEvents.length - 1]
+      : null;
+  const nowMs = options?.nowMs ?? Date.now();
+  const isCancelAskActive = (() => {
+    if (
+      !lastEvent ||
+      lastEvent.type !== "telegram_action" ||
+      lastEvent.data?.action !== "cancel_ask"
+    ) {
+      return false;
+    }
+    const evtMs = Date.parse(lastEvent.createdAt);
+    if (!Number.isFinite(evtMs)) return false;
+    return nowMs - evtMs <= CANCEL_ASK_TIMEOUT_SEC * 1000;
+  })();
+
+  if (isCancelAskActive) {
+    const firstRow = CANCEL_REASONS.slice(0, 3).map((r) => ({
+      text: r.buttonText,
+      callback_data: `cxr:${orderId}:${r.code}`,
+    }));
+    const secondRow = CANCEL_REASONS.slice(3, 5).map((r) => ({
+      text: r.buttonText,
+      callback_data: `cxr:${orderId}:${r.code}`,
+    }));
+    return {
+      inline_keyboard: [
+        firstRow,
+        secondRow,
+        [{ text: "↩️ Orqaga", callback_data: `back:${orderId}` }],
+      ],
+    };
+  }
+
   if (fulfillmentStatus === "confirmed") {
     return {
       inline_keyboard: [
@@ -176,6 +230,20 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
   lines.push(
     `📞 ${escapeHtml(erased ? ERASED_PHONE_DISPLAY : displayPhone(input.customerPhone))}`,
   );
+
+  if (!erased && input.customerHistory && input.customerHistory.total > 0) {
+    const hist = input.customerHistory;
+    const parts: string[] = [];
+    if (hist.delivered > 0) parts.push(`📬 ${hist.delivered}`);
+    if (hist.returned > 0) parts.push(`↩️ ${hist.returned}`);
+    if (hist.cancelled > 0) parts.push(`❌ ${hist.cancelled}`);
+    const prefix = hist.returned >= 1 ? "⚠️ " : "";
+    const breakdown = parts.length > 0 ? ` (${parts.join(" · ")})` : "";
+    lines.push(`${prefix}🔁 Avval: ${hist.total} ta${breakdown}`);
+    if (hist.open >= 1) {
+      lines.push(`⏳ Ochiq buyurtmasi bor: ${hist.open} ta`);
+    }
+  }
 
   const productDesc = input.offerTitle
     ? `${input.productTitle} · ${input.offerTitle}`
@@ -252,14 +320,33 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
     } else if (evt.type === "fulfillment" && evt.toValue === "returned") {
       lines.push(`↩️ Qaytarildi: ${actorName} (${time})`);
     } else if (evt.type === "fulfillment" && evt.toValue === "cancelled") {
-      lines.push(`❌ Bekor qildi: ${actorName} (${time})`);
+      const reasonCode =
+        typeof evt.data?.reason === "string" ? evt.data.reason : null;
+      const reasonLabel = getCancelReasonLabel(reasonCode);
+      if (reasonLabel) {
+        lines.push(
+          `❌ Bekor qildi: ${actorName} — ${escapeHtml(reasonLabel)} (${time})`,
+        );
+      } else {
+        lines.push(`❌ Bekor qildi: ${actorName} (${time})`);
+      }
     }
   }
+
+  const nowMs =
+    input.now instanceof Date
+      ? input.now.getTime()
+      : typeof input.now === "number"
+        ? input.now
+        : Date.now();
 
   return {
     text: lines.join("\n"),
     parseMode: "HTML",
-    replyMarkup: buildOrderKeyboard(input.orderId, input.fulfillmentStatus),
+    replyMarkup: buildOrderKeyboard(input.orderId, input.fulfillmentStatus, {
+      auditEvents: input.auditEvents,
+      nowMs,
+    }),
   };
 }
 

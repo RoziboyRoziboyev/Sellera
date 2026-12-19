@@ -65,7 +65,7 @@ begin
   end if;
 
   -- shipped -> cancel rad etiladi
-  select * into v_tg_res from public.apply_telegram_action(v_ws1, v_o_cod, 'cancel', 'telegram:Op1', 960005);
+  select * into v_tg_res from public.apply_telegram_action(v_ws1, v_o_cod, 'cancel', 'telegram:Op1', 960005, 'other');
   raise exception 'SMOKE_M16_FAIL: shipped -> cancel INVALID_TRANSITION ko''tarishi kerak';
 exception when sqlstate '22023' then
   -- kutilgan INVALID_TRANSITION

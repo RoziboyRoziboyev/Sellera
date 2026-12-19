@@ -3,6 +3,7 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 import {
   buildBaseSecurityHeaders,
   buildSecurityHeaders,
+  resolveSentryHost,
   resolveSupabaseHost,
 } from "./src/config/security-headers";
 
@@ -10,7 +11,7 @@ const supabaseHost = resolveSupabaseHost(process.env.NEXT_PUBLIC_SUPABASE_URL);
 const isDev = process.env.NODE_ENV === "development";
 const isPreview = process.env.VERCEL_ENV === "preview";
 const isHttpsDeploy = Boolean(process.env.VERCEL_ENV?.trim());
-const sentryEnabled = Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN?.trim());
+const sentryHost = resolveSentryHost(process.env.NEXT_PUBLIC_SENTRY_DSN);
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -22,7 +23,7 @@ const nextConfig: NextConfig = {
       isPreview,
       isHttpsDeploy,
       supabaseHost,
-      sentryEnabled,
+      sentryHost,
     });
     const privateHeaders = buildSecurityHeaders({
       scope: "private",
@@ -30,7 +31,7 @@ const nextConfig: NextConfig = {
       isPreview,
       isHttpsDeploy,
       supabaseHost,
-      sentryEnabled,
+      sentryHost,
     });
     const apiHeaders = buildBaseSecurityHeaders({ isHttpsDeploy });
 

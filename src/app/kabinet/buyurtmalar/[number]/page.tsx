@@ -8,6 +8,7 @@ import { SellerShell } from "@/components/seller/SellerShell";
 import { adminOrderNumberSchema } from "@/lib/admin/filters";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
+import { getCancelReasonLabel } from "@/lib/orders/cancel-reasons";
 import { display as displayPhone, isErasedPhone } from "@/lib/phone";
 import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 import { getSellerOrderDetail } from "@/lib/seller/queries";
@@ -177,6 +178,74 @@ async function OrderDetailContent({
                     {tSeller("seller.orderDetail.comment")}
                   </span>
                   <span className="text-right">{order.comment}</span>
+                </div>
+              )}
+              {order.cancelReason && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">
+                    {tSeller("seller.orderDetail.cancelReasonLabel")}
+                  </span>
+                  <span className="font-medium text-right text-rose-700">
+                    {getCancelReasonLabel(order.cancelReason) ?? order.cancelReason}
+                  </span>
+                </div>
+              )}
+              {order.customerHistory && (
+                <div className="border-t border-slate-100 pt-2">
+                  <div className="text-xs font-medium text-slate-500">
+                    {tSeller("seller.orderDetail.customerHistoryTitle")}
+                  </div>
+                  {order.customerHistory.total === 0 ? (
+                    <p className="mt-1 text-xs text-slate-600">
+                      {tSeller("seller.orderDetail.historyEmpty")}
+                    </p>
+                  ) : (
+                    <div className="mt-1.5 space-y-1 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {order.customerHistory.returned >= 1 && (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
+                            ⚠️ {tSeller("seller.orderDetail.historyReturnWarning")}
+                          </span>
+                        )}
+                        <span className="font-semibold text-slate-900">
+                          {tSeller("seller.orderDetail.historySummary", {
+                            total: order.customerHistory.total,
+                          })}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-3 text-slate-600">
+                        {order.customerHistory.delivered > 0 && (
+                          <span>
+                            {tSeller("seller.orderDetail.historyDelivered", {
+                              count: order.customerHistory.delivered,
+                            })}
+                          </span>
+                        )}
+                        {order.customerHistory.returned > 0 && (
+                          <span className="font-medium text-amber-800">
+                            {tSeller("seller.orderDetail.historyReturned", {
+                              count: order.customerHistory.returned,
+                            })}
+                          </span>
+                        )}
+                        {order.customerHistory.cancelled > 0 && (
+                          <span>
+                            {tSeller("seller.orderDetail.historyCancelled", {
+                              count: order.customerHistory.cancelled,
+                            })}
+                          </span>
+                        )}
+                      </div>
+                      {order.customerHistory.open >= 1 && (
+                        <p className="font-medium text-sky-800">
+                          ⏳{" "}
+                          {tSeller("seller.orderDetail.historyOpen", {
+                            count: order.customerHistory.open,
+                          })}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </CardContent>
