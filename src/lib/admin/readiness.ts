@@ -2,6 +2,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminDb } from "@/lib/db/admin";
 import {
+  E2E_FIXTURE_WORKSPACE_ID,
+  getE2EFixtureFunnel,
+  isE2EFixturesEnabled,
+} from "@/lib/funnel/fixtures";
+import {
   computeSellerReadiness,
   STALE_CONFIRMED_HOURS,
   STALE_SHIPPED_DAYS,
@@ -156,7 +161,27 @@ export async function getSellerReadinessSafe(
   const hasDbEnv =
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) &&
     Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-  if (!hasDbEnv) return null;
+  if (!hasDbEnv) {
+    if (isE2EFixturesEnabled() && workspaceId === E2E_FIXTURE_WORKSPACE_ID) {
+      const fixture = getE2EFixtureFunnel("test");
+      const input: ReadinessInput = {
+        activeFunnels: 1,
+        telegramConnected: false,
+        telegramDelivered7d: 0,
+        lostLeads7d: 0,
+        hasPixel: Boolean(fixture?.workspace.metaPixelId),
+        hasCapi: true,
+        currency: "UZS",
+        usdRateUzs: null,
+        usdRateSetAt: null,
+        members: 0,
+        deliveredLeads: 0,
+        staleOrders: 0,
+      };
+      return computeSellerReadiness(input, Date.now());
+    }
+    return null;
+  }
   try {
     return await getSellerReadiness(workspaceId);
   } catch (err) {
