@@ -1,21 +1,66 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import {
+  buildBaseSecurityHeaders,
+  buildSecurityHeaders,
+  resolveSupabaseHost,
+} from "./src/config/security-headers";
 
-function resolveSupabaseHost(): string | undefined {
-  const raw = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  if (!raw) return undefined;
-  try {
-    return new URL(raw).hostname;
-  } catch {
-    return undefined;
-  }
-}
-
-const supabaseHost = resolveSupabaseHost();
+const supabaseHost = resolveSupabaseHost(process.env.NEXT_PUBLIC_SUPABASE_URL);
+const isDev = process.env.NODE_ENV === "development";
+const isPreview = process.env.VERCEL_ENV === "preview";
+const isHttpsDeploy = Boolean(process.env.VERCEL_ENV?.trim());
+const sentryEnabled = Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN?.trim());
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  async headers() {
+    const publicHeaders = buildSecurityHeaders({
+      scope: "public",
+      isDev,
+      isPreview,
+      isHttpsDeploy,
+      supabaseHost,
+      sentryEnabled,
+    });
+    const privateHeaders = buildSecurityHeaders({
+      scope: "private",
+      isDev,
+      isPreview,
+      isHttpsDeploy,
+      supabaseHost,
+      sentryEnabled,
+    });
+    const apiHeaders = buildBaseSecurityHeaders({ isHttpsDeploy });
+
+    return [
+      {
+        source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
+        headers: publicHeaders,
+      },
+      {
+        source: "/admin",
+        headers: privateHeaders,
+      },
+      {
+        source: "/admin/:path*",
+        headers: privateHeaders,
+      },
+      {
+        source: "/kabinet",
+        headers: privateHeaders,
+      },
+      {
+        source: "/kabinet/:path*",
+        headers: privateHeaders,
+      },
+      {
+        source: "/api/:path*",
+        headers: apiHeaders,
+      },
+    ];
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: supabaseHost

@@ -281,6 +281,28 @@ describe("M22 — /admin/privacy core & server actions", () => {
     expect(rpcMock).not.toHaveBeenCalled();
   });
 
+  it("rejects non-string phone or confirmationText immediately without calling RPC", async () => {
+    for (const badPhone of [null, undefined, 998901234567, {}]) {
+      const res = await previewCustomerEraseAction({
+        phone: badPhone as unknown as string,
+      });
+      expect(res.ok).toBe(false);
+    }
+
+    for (const badInput of [
+      null,
+      { phone: 123, confirmationText: ERASE_CONFIRM_WORD },
+      { phone: "+998901234567", confirmationText: null },
+      { phone: "+998901234567", confirmationText: 42 },
+    ]) {
+      const res = await executeCustomerEraseAction(
+        badInput as unknown as { phone: string; confirmationText: string },
+      );
+      expect(res.ok).toBe(false);
+    }
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid phone without echoing phone or calling RPC", async () => {
     const raw = "+998 12 345 67 89";
     const db = { rpc: rpcMock } as unknown as SupabaseClient;
