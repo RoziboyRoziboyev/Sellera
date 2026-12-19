@@ -595,6 +595,14 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `POST /api/ops/heartbeat` alohida `OPS_HEARTBEAT_SECRET` (sha256 + `timingSafeEqual`), Zod `.strict()`, xato matni tashqariga chiqmaydi; workflow'lar faqat `main` da heartbeat yuboradi (logda faqat `heartbeat: <http_code>`, xatoda `exit 0`).
 - [ ] `/admin/health` da "Zaxira nazorati" kartasi 4 holat (`ok`, `stale`, `failed`, `missing`), sir yo'q ogohlantirishi va xatoda yiqilmaslik; Telegram ops matnlari `messages/uz.admin.json` da.
 
+### M22 — Ma'lumot gigiyenasi
+**Qabul mezonlari:**
+- [ ] `0018_m22_data_hygiene.sql` (`m22_hygiene_limits()`, `run_data_retention`, `db_size_report`, `erase_customer_data`, `enqueue_ops_alerts` da `db_size_high`/`retention_stale`) va `smoke_m22.sql` CI da o'tadi; `EXPECTED_SCHEMA_VERSION = 18`; yangi funksiyalarga `anon`/`authenticated` huquqi yo'q.
+- [ ] `run_data_retention`: `orders` texnik maydonlar 45 kun (`fulfillment_status not in ('confirmed','shipped')`, `new` himoyalanmaydi) / 180 kun, `utm_*` va `updated_at` saqlanadi; `webhook_logs` 30/365/90 kun; `visits` 400 kun; `batch_size = 5000`, dry-run, idempotent.
+- [ ] `erase_customer_data`: barcha workspace'larda, `confirmed`/`shipped` bo'lsa `blocked`, `customers.phone = 'erased:' || id`, `orders.customer_phone = '000000000000'`, `crm.*` pending → `dead` (`erased`), `admin_audit_log` da telefon/ism yo'q.
+- [ ] Panel, kabinet (`tel:` havolasiz), Telegram va CAPI (`ph`, `fn`, `ln` yo'q) o'chirilgan xaridorni ko'rsatmaydi/yubormaydi (`isErasedPhone`).
+- [ ] `/admin/health` da "Baza va tozalash" kartasi (`db_size_high` ≥ 400 MB, `retention_stale` > 36 soat), `/admin/privacy` da 2 qadamli anonimlashtirish (`O'CHIRISH`), `supabase/cron.sql` da `sellera-data-retention`, RUNBOOK (8- va 19-bo'limlar) yangilangan.
+
 ---
 
 ## 14. Ish jarayoni: Antigravity yozadi, Claude tekshiradi

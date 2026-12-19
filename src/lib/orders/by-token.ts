@@ -10,6 +10,7 @@ import { parseMetaPixelCurrency } from "@/lib/integrations/meta-capi";
 import type { MetaPixelCurrency } from "@/lib/integrations/meta-currency";
 import { parseDbTiyin, type Tiyin } from "@/lib/money";
 import { parsePaymentSettings, type PaymentMethod } from "@/lib/orders/pricing";
+import { ERASED_CUSTOMER_NAME, isErasedPhone } from "@/lib/phone";
 import type {
   FulfillmentStatus,
   OrderStage,
@@ -200,7 +201,9 @@ export async function getOrderByToken(
       quantity: frozenQuantity,
       deliveryFeeTiyin: frozenDeliveryFeeTiyin,
     },
-    customerName: String(order.customer_name),
+    customerName: isErasedPhone(String(order.customer_phone))
+      ? ERASED_CUSTOMER_NAME
+      : String(order.customer_name),
     customerPhone: String(order.customer_phone),
     region: order.region ? String(order.region) : null,
     district: order.district ? String(order.district) : null,

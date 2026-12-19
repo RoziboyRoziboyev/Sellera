@@ -8,7 +8,7 @@ import { SellerShell } from "@/components/seller/SellerShell";
 import { adminOrderNumberSchema } from "@/lib/admin/filters";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
-import { display as displayPhone } from "@/lib/phone";
+import { display as displayPhone, isErasedPhone } from "@/lib/phone";
 import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 import { getSellerOrderDetail } from "@/lib/seller/queries";
 import { requireSeller } from "@/lib/seller/require-seller";
@@ -134,13 +134,19 @@ async function OrderDetailContent({
                   {tSeller("seller.orderDetail.phone")}
                 </span>
                 {order.customerPhone ? (
-                  <a
-                    href={`tel:+${order.customerPhone}`}
-                    className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline"
-                  >
-                    <Phone className="h-3.5 w-3.5" />
-                    {displayPhone(order.customerPhone)}
-                  </a>
+                  isErasedPhone(order.customerPhone) ? (
+                    <span className="text-slate-500">
+                      {tSeller("seller.orderDetail.erasedPhone")}
+                    </span>
+                  ) : (
+                    <a
+                      href={`tel:+${order.customerPhone}`}
+                      className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      {displayPhone(order.customerPhone)}
+                    </a>
+                  )
                 ) : (
                   <span>—</span>
                 )}

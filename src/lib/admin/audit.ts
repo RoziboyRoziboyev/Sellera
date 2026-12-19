@@ -5,7 +5,7 @@ import type { FunnelContent } from "@/lib/funnel/schema";
 export interface AdminAuditEntryInput {
   actorEmail: string;
   action: string;
-  entityType: "workspace" | "funnel" | "media" | "order";
+  entityType: "workspace" | "funnel" | "media" | "order" | "customer";
   entityId: string;
   workspaceId: string | null;
   before?: Record<string, unknown> | null;

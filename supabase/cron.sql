@@ -31,6 +31,9 @@ where exists (select 1 from cron.job where jobname = 'sellera-ops-alerts');
 select cron.unschedule('sellera-daily-digest')
 where exists (select 1 from cron.job where jobname = 'sellera-daily-digest');
 
+select cron.unschedule('sellera-data-retention')
+where exists (select 1 from cron.job where jobname = 'sellera-data-retention');
+
 -- Har daqiqada outbox worker ni chaqirish (Vercel /api/cron/outbox, 50s ishlaydi)
 select cron.schedule(
   'sellera-outbox',
@@ -128,4 +131,11 @@ select cron.schedule(
     timeout_milliseconds := 10000
   );
   $$
+);
+
+-- M22: har kecha 03:47 Toshkent (22:47 UTC, tungi backup 03:17 dan keyin) ma'lumot tozalash
+select cron.schedule(
+  'sellera-data-retention',
+  '47 22 * * *',
+  $$select public.run_data_retention();$$
 );

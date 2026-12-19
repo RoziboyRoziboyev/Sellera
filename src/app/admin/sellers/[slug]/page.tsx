@@ -33,6 +33,7 @@ const AUDIT_ACTION_KEYS: Record<string, AdminMessageKey> = {
   "telegram.disconnected": "admin.auditActions.telegramDisconnected",
   "telegram.test_enqueued": "admin.auditActions.telegramTestEnqueued",
   "meta.updated": "admin.auditActions.metaUpdated",
+  "customer_erase": "admin.auditActions.customerErase",
 };
 
 function summarizeJsonDiff(

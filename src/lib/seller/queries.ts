@@ -4,6 +4,7 @@ import { adminDb } from "@/lib/db/admin";
 import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
 import { parseDbTiyin } from "@/lib/money";
 import { isVisibleOrderEvent } from "@/lib/orders/events";
+import { ERASED_CUSTOMER_NAME, isErasedPhone } from "@/lib/phone";
 import {
   FULFILLMENT_STATUSES,
   ORDER_STAGES,
@@ -216,12 +217,15 @@ function toOrderSummary(row: {
     ? row.customers[0]
     : row.customers;
   const product = Array.isArray(row.products) ? row.products[0] : row.products;
+  const rawPhone = customer?.phone ?? "";
   return {
     id: row.id,
     number: row.number,
     createdAt: row.created_at,
-    customerName: customer?.name ?? "—",
-    customerPhone: customer?.phone ?? "",
+    customerName: isErasedPhone(rawPhone)
+      ? ERASED_CUSTOMER_NAME
+      : (customer?.name ?? "—"),
+    customerPhone: rawPhone,
     productTitle: product?.title ?? "—",
     totalTiyin: parseDbTiyin(row.total_tiyin).toString(),
     stage: row.stage,
@@ -521,7 +525,9 @@ export async function getSellerOrderDetail(
     paymentStatus: order.payment_status,
     fulfillmentStatus: order.fulfillment_status,
     paymentMethod: order.payment_method,
-    customerName: customerRes.data?.name ?? "—",
+    customerName: isErasedPhone(customerRes.data?.phone)
+      ? ERASED_CUSTOMER_NAME
+      : (customerRes.data?.name ?? "—"),
     customerPhone: customerRes.data?.phone ?? "",
     region: order.region,
     district: order.district,

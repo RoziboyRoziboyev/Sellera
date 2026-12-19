@@ -1,5 +1,10 @@
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
-import { display as displayPhone } from "@/lib/phone";
+import {
+  display as displayPhone,
+  ERASED_CUSTOMER_NAME,
+  ERASED_PHONE_DISPLAY,
+  isErasedPhone,
+} from "@/lib/phone";
 import type { FulfillmentStatus, OrderStage, PaymentStatus } from "@/lib/orders/transitions";
 
 export interface TelegramInlineButton {
@@ -164,8 +169,13 @@ export function buildOrderKeyboard(
 export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTelegramMessage {
   const lines: string[] = [];
   lines.push(`<b>${escapeHtml(getHeaderLine(input))}</b>`);
-  lines.push(`👤 ${escapeHtml(input.customerName)}`);
-  lines.push(`📞 ${escapeHtml(displayPhone(input.customerPhone))}`);
+  const erased = isErasedPhone(input.customerPhone);
+  lines.push(
+    `👤 ${escapeHtml(erased ? ERASED_CUSTOMER_NAME : input.customerName)}`,
+  );
+  lines.push(
+    `📞 ${escapeHtml(erased ? ERASED_PHONE_DISPLAY : displayPhone(input.customerPhone))}`,
+  );
 
   const productDesc = input.offerTitle
     ? `${input.productTitle} · ${input.offerTitle}`
