@@ -1,8 +1,14 @@
+import { getGithubActionRunUrl } from "@/config/site";
+import { tAdmin } from "@/lib/admin/i18n";
 import {
   createTelegramClient,
   TelegramApiError,
   type TelegramClient,
 } from "@/lib/integrations/telegram";
+import {
+  BACKUP_MAX_HOURS,
+  DRILL_MAX_HOURS,
+} from "@/lib/ops/heartbeat-limits";
 import type {
   FulfillmentStatus,
   OrderStage,
@@ -252,6 +258,50 @@ export function renderOpsAlertMessage(
   }
   if (alert === "price_mismatch") {
     return `⚠️ Summa mos kelmadi — #${orderNumber ?? "?"} (${shopSlug}). Yetkazildi bosilganda bazada summa invarianti buzildi, buyurtma o'zgarmadi. RUNBOOK: PRICE_MISMATCH.`;
+  }
+  if (alert === "job_failed") {
+    const jobKey =
+      payload.job === "db_backup" || payload.job === "db_restore_drill"
+        ? payload.job
+        : null;
+    const jobLabel = escapeHtml(
+      jobKey
+        ? tAdmin(`admin.opsAlerts.jobs.${jobKey}`)
+        : typeof payload.job === "string"
+          ? payload.job
+          : "noma'lum",
+    );
+    const rawRunId =
+      typeof payload.run_id === "number" || typeof payload.run_id === "string"
+        ? String(payload.run_id)
+        : "";
+    const validRunId = /^[1-9][0-9]{0,18}$/.test(rawRunId) ? rawRunId : null;
+    const headline = tAdmin("admin.opsAlerts.jobFailed", {
+      job: jobLabel,
+      runId: validRunId ?? "?",
+    });
+    const runLine = validRunId ? `\n${getGithubActionRunUrl(validRunId)}` : "";
+    return `${headline}${runLine}\n${base}/admin/health`;
+  }
+  if (alert === "backup_stale" || alert === "drill_stale") {
+    const isBackup = alert === "backup_stale";
+    const hours =
+      typeof payload.hours_since === "number" &&
+      Number.isFinite(payload.hours_since)
+        ? Math.max(0, Math.floor(payload.hours_since))
+        : 0;
+    const maxHours = isBackup ? BACKUP_MAX_HOURS : DRILL_MAX_HOURS;
+    const hasLastSuccess =
+      typeof payload.last_success_at === "string" &&
+      payload.last_success_at.trim().length > 0;
+    const msgKey = isBackup
+      ? hasLastSuccess
+        ? "admin.opsAlerts.backupStale"
+        : "admin.opsAlerts.backupStaleNever"
+      : hasLastSuccess
+        ? "admin.opsAlerts.drillStale"
+        : "admin.opsAlerts.drillStaleNever";
+    return `${tAdmin(msgKey, { hours, maxHours })}\n${base}/admin/health`;
   }
   return `⚠️ Pilot ogohlantirishi (${shopSlug})\n${base}/admin/pilot`;
 }

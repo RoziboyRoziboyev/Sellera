@@ -447,3 +447,37 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
   3. Ops guruhi ulanganmi — `/admin/health`. Kecha faollik ham, osilgan buyurtma ham bo'lmasa — sotuvchiga xabar yuborilmaydi (bu normal).
 - **Qo'lda ishga tushirish:** `curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://sellera.uz/api/cron/daily-digest` → `{"ok":true,"data":{"job":"daily-digest","enqueued":N}}`. Shu kuni ikkinchi marta `0` qaytaradi (dedupe) — bu normal.
 - **Osilgan buyurtma bilan nima qilish:** operator Telegram'dagi buyurtma xabarida `Jo'natildi` / `Yetkazildi` / `Qaytdi` ni bosadi (yoki panelda `/admin/orders/<raqam>`). Bekor qilingan bo'lsa — bekor qiling. Chegaralar (24 soat, 7 kun) `m18_stale_limits()` da.
+
+---
+
+## 18. Zaxira nazorati (heartbeat) va `0017_m21_ops_heartbeats.sql`
+
+1. **Sir yaratish va joylash (`0017` va merge'dan OLDIN):**
+   - Asoschi o'zi yangi sir yaratadi (alohida sir — `CRON_SECRET` ishlatilmaydi):
+     ```bash
+     openssl rand -hex 32
+     ```
+   - **Vercel:** Project → **Settings → Environment Variables** → `OPS_HEARTBEAT_SECRET` (**Secret** turi, Production), so'ng **Redeploy**.
+   - **GitHub:** Repo → **Settings → Secrets and variables → Actions → New repository secret** → `OPS_HEARTBEAT_SECRET`.
+2. **Ogohlantirish kelsa nima qilish:**
+   - **`job_failed` (`DB Backup yiqildi` / `DB Restore Drill yiqildi`):** xabardagi GitHub Actions run havolasini ochib logni tekshiring. Xatoni tuzatgach **Actions → DB Backup** (yoki **DB Restore Drill**) → **Run workflow** (`main` branch).
+   - **`backup_stale` (> 30 soat) / `drill_stale` (> 192 soat / 8 kun):**
+     - GitHub → **Actions → DB Backup** / **DB Restore Drill** sahifasini oching.
+     - Public repoda 60 kun commit bo'lmasa GitHub schedule'ni o'chiradi: *"This scheduled workflow is disabled..."* chiqsa **Enable workflow** tugmasini bosing.
+     - Workflow'ni qo'lda ishga tushiring (**Run workflow**, `main`). Oxirgi qadamda `heartbeat: 200` chiqishini va `https://sellera.uz/admin/health` dagi **"Zaxira nazorati"** kartasida ✅ bo'lganini tasdiqlang.
+     - Agar `heartbeat: 401` chiqsa — Vercel va GitHub'dagi `OPS_HEARTBEAT_SECRET` qiymatlari bir xil ekanini tekshiring.
+3. **`0017` ni production'ga qo'llash va tekshirish:**
+   - Supabase Dashboard → **SQL Editor** orqali `supabase/migrations/0017_m21_ops_heartbeats.sql` ni ishga tushiring, so'ng tekshiring:
+   ```sql
+   select public.schema_version();
+   -- kutilgan: 17
+
+   select
+     has_table_privilege('anon', 'public.ops_heartbeats', 'SELECT') as anon_tbl,
+     has_table_privilege('authenticated', 'public.ops_heartbeats', 'SELECT') as auth_tbl,
+     has_function_privilege('anon', 'public.m21_heartbeat_limits()', 'EXECUTE') as anon_lim,
+     has_function_privilege('anon', 'public.record_ops_heartbeat(text,text,bigint,timestamptz)', 'EXECUTE') as anon_rec,
+     has_function_privilege('anon', 'public.enqueue_ops_alerts(int)', 'EXECUTE') as anon_enq;
+   -- kutilgan: false, false, false, false, false
+   ```
+   - `0017` qo'llangach `main` dan qo'lda `DB Backup` ishga tushirib, PR'dagi `DB Restore Drill` ni qayta yurgizing va `db:prod-applied` label'idan keyin o'sha kuni merge qiling (aks holda 30 soatdan keyin `backup_stale` ogohlantirishi keladi).

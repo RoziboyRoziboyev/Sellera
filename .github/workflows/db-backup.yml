@@ -102,3 +102,59 @@ jobs:
           path: ${{ steps.dump.outputs.file }}
           retention-days: 14
           if-no-files-found: error
+
+      - name: Report heartbeat (success)
+        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          OPS_HEARTBEAT_SECRET: ${{ secrets.OPS_HEARTBEAT_SECRET }}
+          RUN_ID: ${{ github.run_id }}
+          HEARTBEAT_JOB: db_backup
+          HEARTBEAT_STATUS: success
+          HEARTBEAT_URL: https://sellera.uz/api/ops/heartbeat
+        run: |
+          set -euo pipefail
+          if [ -z "${OPS_HEARTBEAT_SECRET:-}" ]; then
+            echo "::warning::OPS_HEARTBEAT_SECRET topilmadi, heartbeat yuborilmadi."
+            exit 0
+          fi
+          PAYLOAD="$(jq -nc --arg job "$HEARTBEAT_JOB" --arg status "$HEARTBEAT_STATUS" --arg runId "$RUN_ID" '{job: $job, status: $status, runId: $runId}')"
+          HTTP_CODE="000"
+          HTTP_CODE="$(curl --silent --show-error --max-time 20 --retry 3 --retry-all-errors \
+            -o /dev/null -w '%{http_code}' \
+            -X POST "$HEARTBEAT_URL" \
+            -H "Authorization: Bearer ${OPS_HEARTBEAT_SECRET}" \
+            -H "Content-Type: application/json" \
+            --data "$PAYLOAD")" || true
+          echo "heartbeat: ${HTTP_CODE:-000}"
+          if [ "${HTTP_CODE:-000}" != "200" ]; then
+            echo "::warning::Heartbeat HTTP ${HTTP_CODE:-000} qaytardi"
+          fi
+          exit 0
+
+      - name: Report heartbeat (failure)
+        if: failure() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          OPS_HEARTBEAT_SECRET: ${{ secrets.OPS_HEARTBEAT_SECRET }}
+          RUN_ID: ${{ github.run_id }}
+          HEARTBEAT_JOB: db_backup
+          HEARTBEAT_STATUS: failure
+          HEARTBEAT_URL: https://sellera.uz/api/ops/heartbeat
+        run: |
+          set -euo pipefail
+          if [ -z "${OPS_HEARTBEAT_SECRET:-}" ]; then
+            echo "::warning::OPS_HEARTBEAT_SECRET topilmadi, heartbeat yuborilmadi."
+            exit 0
+          fi
+          PAYLOAD="$(jq -nc --arg job "$HEARTBEAT_JOB" --arg status "$HEARTBEAT_STATUS" --arg runId "$RUN_ID" '{job: $job, status: $status, runId: $runId}')"
+          HTTP_CODE="000"
+          HTTP_CODE="$(curl --silent --show-error --max-time 20 --retry 3 --retry-all-errors \
+            -o /dev/null -w '%{http_code}' \
+            -X POST "$HEARTBEAT_URL" \
+            -H "Authorization: Bearer ${OPS_HEARTBEAT_SECRET}" \
+            -H "Content-Type: application/json" \
+            --data "$PAYLOAD")" || true
+          echo "heartbeat: ${HTTP_CODE:-000}"
+          if [ "${HTTP_CODE:-000}" != "200" ]; then
+            echo "::warning::Heartbeat HTTP ${HTTP_CODE:-000} qaytardi"
+          fi
+          exit 0

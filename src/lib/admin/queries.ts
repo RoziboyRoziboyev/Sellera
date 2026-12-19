@@ -3,6 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { EXPECTED_SCHEMA_VERSION } from "@/config/schema";
 import { adminDb } from "@/lib/db/admin";
 import { getHealthStatus, type HealthPayload } from "@/lib/health";
+import {
+  evaluateHeartbeatStatus,
+  HEARTBEAT_MAX_HOURS,
+  OPS_HEARTBEAT_JOBS,
+  type OpsHeartbeatHealthState,
+  type OpsHeartbeatJob,
+  type OpsHeartbeatStatus,
+} from "@/lib/ops/heartbeat-limits";
 import { isVisibleOrderEvent } from "@/lib/orders/events";
 import {
   format as formatMoney,
@@ -877,6 +885,17 @@ export async function getAdminSellers(
   });
 }
 
+export interface OpsHeartbeatItem {
+  job: OpsHeartbeatJob;
+  lastStatus: OpsHeartbeatStatus | null;
+  lastRunId: string | null;
+  lastReportedAt: string | null;
+  lastSuccessAt: string | null;
+  lastFailureAt: string | null;
+  maxHours: number;
+  healthState: OpsHeartbeatHealthState;
+}
+
 export interface AdminHealthData {
   apiHealth: {
     status: 200 | 503;
@@ -917,6 +936,93 @@ export interface AdminHealthData {
   }>;
   opsConnected: boolean;
   telegramBotUsername: string | null;
+  opsHeartbeats: {
+    ok: boolean;
+    secretConfigured: boolean;
+    items: OpsHeartbeatItem[];
+  };
+}
+
+function buildHeartbeatItems(
+  rows: Array<Record<string, unknown>>,
+  nowMs: number,
+): OpsHeartbeatItem[] {
+  const byJob = new Map<string, Record<string, unknown>>();
+  for (const row of rows) {
+    if (typeof row.job === "string") {
+      byJob.set(row.job, row);
+    }
+  }
+
+  return OPS_HEARTBEAT_JOBS.map((job) => {
+    const row = byJob.get(job);
+    const maxHours = HEARTBEAT_MAX_HOURS[job];
+    if (!row) {
+      return {
+        job,
+        lastStatus: null,
+        lastRunId: null,
+        lastReportedAt: null,
+        lastSuccessAt: null,
+        lastFailureAt: null,
+        maxHours,
+        healthState: evaluateHeartbeatStatus(null, maxHours, nowMs),
+      };
+    }
+
+    const lastStatus: OpsHeartbeatStatus | null =
+      row.last_status === "success" || row.last_status === "failure"
+        ? row.last_status
+        : null;
+    const lastSuccessAt =
+      row.last_success_at != null ? String(row.last_success_at) : null;
+    const lastFailureAt =
+      row.last_failure_at != null ? String(row.last_failure_at) : null;
+    const lastReportedAt =
+      row.last_reported_at != null ? String(row.last_reported_at) : null;
+    const lastRunId =
+      row.last_run_id != null ? String(row.last_run_id) : null;
+
+    return {
+      job,
+      lastStatus,
+      lastRunId,
+      lastReportedAt,
+      lastSuccessAt,
+      lastFailureAt,
+      maxHours,
+      healthState: lastStatus
+        ? evaluateHeartbeatStatus({ lastStatus, lastSuccessAt }, maxHours, nowMs)
+        : "missing",
+    };
+  });
+}
+
+async function loadOpsHeartbeatsSafe(
+  db: SupabaseClient,
+  nowMs: number,
+  secretConfigured: boolean,
+): Promise<AdminHealthData["opsHeartbeats"]> {
+  try {
+    const { data, error } = await db
+      .from("ops_heartbeats")
+      .select(
+        "job, last_status, last_run_id, last_reported_at, last_success_at, last_failure_at",
+      );
+    if (error) {
+      return { ok: false, secretConfigured, items: [] };
+    }
+    return {
+      ok: true,
+      secretConfigured,
+      items: buildHeartbeatItems(
+        Array.isArray(data) ? (data as Array<Record<string, unknown>>) : [],
+        nowMs,
+      ),
+    };
+  } catch {
+    return { ok: false, secretConfigured, items: [] };
+  }
 }
 
 export async function getAdminHealth(
@@ -927,6 +1033,9 @@ export async function getAdminHealth(
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) &&
     Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
   const botUsername = process.env.TELEGRAM_BOT_USERNAME?.trim() || null;
+  const heartbeatSecretConfigured = Boolean(
+    process.env.OPS_HEARTBEAT_SECRET?.trim(),
+  );
 
   if (!dbOverride && !hasDbEnv && isE2EFixturesEnabled()) {
     return {
@@ -951,6 +1060,11 @@ export async function getAdminHealth(
       webhookLogs: [],
       opsConnected: false,
       telegramBotUsername: botUsername,
+      opsHeartbeats: {
+        ok: true,
+        secretConfigured: heartbeatSecretConfigured,
+        items: buildHeartbeatItems([], now.getTime()),
+      },
     };
   }
 
@@ -967,6 +1081,7 @@ export async function getAdminHealth(
     capiFailedRes,
     webhooksRes,
     opsRes,
+    opsHeartbeats,
   ] = await Promise.all([
     getHealthStatus(),
     db.rpc("outbox_status_summary"),
@@ -1013,6 +1128,7 @@ export async function getAdminHealth(
       .select("ops_chat_id")
       .eq("id", 1)
       .maybeSingle(),
+    loadOpsHeartbeatsSafe(db, now.getTime(), heartbeatSecretConfigured),
   ]);
 
   if (outboxRpc.error) throw new Error(outboxRpc.error.message);
@@ -1092,6 +1208,7 @@ export async function getAdminHealth(
     })),
     opsConnected: Boolean(opsRes.data?.ops_chat_id),
     telegramBotUsername: botUsername,
+    opsHeartbeats,
   };
 }
 
