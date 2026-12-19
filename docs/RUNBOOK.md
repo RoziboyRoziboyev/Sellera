@@ -496,4 +496,25 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
    select public.run_data_retention(p_dry_run => true);
    select public.db_size_report();
    ```
-   - Merge'dan keyin `supabase/cron.sql` dagi `sellera-data-retention` blokini SQL Editor'da ishga tushiring va bir marta `select public.run_data_retention();` bajarib `/admin/health` ni tekshiring.
+   - **0018 qo'llangan zahoti** `supabase/cron.sql` dagi `sellera-data-retention` blokini SQL Editor'da ishga tushiring (aks holda 36 soatda yolg'on `retention_stale` ogohlantirishi keladi) va bir marta `select public.run_data_retention();` bajarib `/admin/health` ni tekshiring.
+
+## 20. Xavfsizlik sarlavhalari, CSP va Dependabot
+
+1. **Yangi tashqi xizmat (masalan, 5crm vidjeti, Atmos iframe) qo'shish:**
+   - Domenlar yagona manbada: `src/config/security-headers.ts` (`next.config.ts` → `headers()` orqali qo'llanadi). `src/proxy.ts` ga CSP qo'shilmaydi.
+   - Kerakli eng minimal direktivani (`script-src`, `connect-src`, `img-src`, `frame-src`) va faqat kerakli `scope` ni (`public` — xaridor sahifalari; `private` — `/admin` va `/kabinet`) kengaytiring.
+   - `tests/unit/security-headers.test.ts` va `tests/e2e/security-headers.spec.ts` ni yangilang; `'unsafe-eval'` yoki keng wildcard domenlarni production'ga qo'shmang.
+   - Nonce va experimental SRI ishlatilmaydi — ular landing'ning 60 s keshini va PPR'ni buzadi.
+2. **CSP buzilishini brauzer konsolida ko'rish:**
+   - Chrome DevTools → **Console** da `Refused to ... because it violates the following Content Security Policy directive` xabarlarini qidiring.
+   - **Network** panelida bloklangan so'rov `(blocked:csp)` holatida ko'rinadi; asosiy hujjat javob sarlavhasida `Content-Security-Policy` qiymati bitta ekanini tasdiqlang.
+   - Muammo chiqsa Vercel'da oldingi deploy'ga **Promote** qilib 1 daqiqada qaytaring, keyin domen qo'shib tuzating.
+3. **Dependabot PR'larini qabul qilish tartibi:**
+   - `.github/dependabot.yml`: `npm` haftalik (dushanba, `Asia/Tashkent`, minor/patch guruhda, `next`/`react`/`react-dom` major e'tiborsiz), `github-actions` oylik.
+   - Tartib: GitHub CI (`check` — shu jumladan `npm audit --omit=dev --audit-level=high`, `migrations`, `migration-gate`) yashil → Claude diffni tekshiradi → asoschi merge qiladi.
+   - `next`, `react`, `react-dom` major yangilanishlari alohida modul sifatida bajariladi.
+4. **GitHub'da secret scanning va push protection yoqish (asoschi, bir marta):**
+   - Repo → **Settings** → **Code security and analysis** (yoki **Advanced Security**).
+   - **Secret scanning** → **Enable**.
+   - **Push protection** → **Enable**.
+   - Branch protection (`main`): **Settings** → **Branches** → **Add rule** → `main` → Require status checks: `migration-gate`, `check`, `migrations`.

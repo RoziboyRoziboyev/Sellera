@@ -1,0 +1,79 @@
+# Sellera — Xavfsizlik xaritasi (inson tekshiruvchisi uchun)
+
+Bu hujjat pilotdan oldingi xavfsizlik tekshiruvida qayerga birinchi qarash kerakligini ko'rsatadi. Sirlarning **qiymatlari** bu yerda yo'q — faqat fayl, funksiya va muhit o'zgaruvchisi nomlari.
+
+## 1. Arxitektura bir qarashda
+
+- **Baza kirishi faqat serverda `service_role` orqali:** `src/lib/db/admin.ts` (`adminDb()`). Brauzerga `service_role` hech qachon chiqmaydi; `createBrowserClient` ishlatilmaydi.
+- **RLS va huquqlar:** `0010_m12_seller_members.sql` da 0001 dan qolgan SELECT siyosatlari, `anon`/`authenticated` jadval/sequence huquqlari va `public.is_member` olib tashlangan. Barcha jadvallarda RLS yoqiq; yangi RPC funksiyalarda `revoke all ... from public, anon, authenticated; grant execute ... to service_role;`.
+- **Xavfsizlik sarlavhalari va CSP:** yagona manba `src/config/security-headers.ts` (`buildBaseSecurityHeaders`, `buildContentSecurityPolicy`, `buildSecurityHeaders`), `next.config.ts` → `headers()` orqali qo'llanadi (`public`, `private` = `/admin` va `/kabinet`, `/api/*` = faqat bazaviy sarlavhalar). `src/proxy.ts` CSP qo'shmaydi (faqat `X-Robots-Tag` va `Cache-Control`).
+- **Xaridor tomonida izolyatsiya:** `/shop/*` va `/api/v1/*` server so'rovlarida `workspace_id` filtri majburiy.
+
+## 2. Eng xavfli joylar (birinchi ko'rilsin)
+
+### 2.1 Pul, narx va buyurtma holati
+- `src/lib/money.ts` — barcha pul hisobi `bigint` tiyinda.
+- `src/lib/orders/pricing.ts` — server tomonida chegirma, yetkazish va predoplata hisobi.
+- `src/lib/orders/transitions.ts` — holat mashinasi (`stage`, `payment_status`, `fulfillment_status`).
+- `src/lib/orders/by-token.ts` va `src/app/api/v1/orders/[token]/pay/route.ts` — M13 lid paytida qotirilgan narx (`lead_delivery_fee_tiyin`, `409 PRICE_CHANGED`).
+- SQL RPC'lar (`supabase/migrations/`):
+  - `create_lead_order` (`0003_m2_lead.sql`) — idempotency, narxni qotirish;
+  - `place_cod_order` (`0004`, `0011_m13_price_freeze.sql`) — summa invarianti (`PRICE_MISMATCH`);
+  - `start_payment` (`0006`, `0011_m13_price_freeze.sql`) — `PAYMENT_IN_PROGRESS`, summa invarianti;
+  - `apply_payment_callback` (`0006`) — `provider_txn_id` unikalligi, `paid_tiyin` yangilash;
+  - `apply_fulfillment_action` (`0014_m16_cod_fulfillment.sql`) — `shipped → delivered / returned`, 30 soniya `arm` himoyasi, `cash` to'lov va `cod_tiyin = 0` invarianti.
+
+### 2.2 Atmos webhook imzosi
+- `src/app/api/webhooks/atmos/[workspaceId]/route.ts` — avval `webhook_logs` ga xom yozuv (sir sarlavhalarisiz), keyin tekshiruv.
+- `src/lib/payments/atmos.ts`:
+  - `verifyAtmosSignature` (MD5/SHA256 + `timingSafeEqual`);
+  - `isAtmosIpAllowed` (`ATMOS_ALLOWED_CIDR`, `test_mode` da o'tkazib yuboradi);
+  - `buildAtmosOfdItems` (`sum(ofd_items.amount) === dueNow`).
+- Eslatma: haqiqiy onlayn to'lov hali yoqilmagan (Atmos mock/test rejimida).
+
+### 2.3 Autentifikatsiya, avtorizatsiya va tenant izolyatsiyasi
+- `src/proxy.ts` — birinchi qatlam (`/admin/*`, `/kabinet/*`).
+- `src/lib/admin/require-admin.ts` — `requireAdmin()`, `requireAdminRoute()` (`supabase.auth.getUser()` — `getSession` emas — va `ADMIN_EMAILS` tekshiruvi).
+- `src/lib/seller/require-seller.ts` — `requireSeller()`, `loadSellerMembershipByUserId()`: `workspace_id` **faqat** `workspace_members` jadvalidan olinadi (URL, query, cookie'ga ishonilmaydi); boshqa do'kon buyurtmasi → 404.
+- `src/lib/admin/handlers.ts` va `src/lib/seller/handlers.ts` — login rate limit (IP `5/daq` + email `10/15 daq`, SHA-256 xesh kalitlar) va `isSameOriginRequest` CSRF tekshiruvi (`src/lib/admin/csrf.ts`).
+- `src/lib/funnel/fixtures.ts` — `isE2EFixturesEnabled()`: `NODE_ENV=production` yoki `VERCEL_ENV=production` da doim `false`; E2E cookie Server Action, upload va login route'larida hech qachon chetlab o'tish bermaydi (`src/lib/admin/require-admin.ts`, `src/proxy.ts`).
+
+### 2.4 Telegram webhook
+- `src/app/api/webhooks/telegram/route.ts` — `verifyTelegramSecret` (`TELEGRAM_WEBHOOK_SECRET`, SHA-256 + `timingSafeEqual`), `telegram_updates` `update_id` dedupe, `telegram_connect` / `ops_alert_connect` chat tekshiruvi, `apply_telegram_action` va `apply_fulfillment_action` (M17 `PRICE_MISMATCH` → HTTP 200 + `show_alert` + `enqueue_ops_alert`).
+
+### 2.5 Cron va ops heartbeat
+- `src/lib/ops/bearer.ts` — `verifyBearerSecret` (SHA-256 + `timingSafeEqual`).
+- `src/app/api/cron/[job]/route.ts` — `CRON_SECRET`.
+- `src/app/api/ops/heartbeat/route.ts` — alohida `OPS_HEARTBEAT_SECRET`, Zod `.strict()`, xato tafsilotlari tashqariga chiqmaydi.
+
+### 2.6 Xaridor ma'lumotini o'chirish va PII himoyasi
+- `erase_customer_data` (`0018_m22_data_hygiene.sql`) — `orders → customers` qulflash tartibi, `confirmed`/`shipped` bo'lsa `blocked`, `erased:<uuid>` unikalligi, `crm.*` pending → `dead`, `admin_audit_log` da faqat sonlar.
+- `src/lib/admin/privacy.ts` va `src/lib/admin/actions.ts` (`previewCustomerEraseAction`, `executeCustomerEraseAction` — `requireAdmin()` + `typeof` tekshiruvi + `O'CHIRISH` tasdiq so'zi).
+- `src/lib/phone.ts` (`isErasedPhone`), `src/lib/sentry/options.ts` (`SENTRY_DATA_COLLECTION` — PII yig'ish o'chirilgan), `src/lib/sentry/sanitize.ts`.
+
+## 3. Sirlar qayerda (qiymatlar yozilmaydi)
+
+| Joy | Nima saqlanadi |
+| --- | --- |
+| Supabase Vault (`public.integrations.secret_id`, `src/lib/secrets/vault.ts`) | Meta CAPI token, Atmos (`consumer_key`, `consumer_secret`, `api_key`); pg_cron uchun `sellera_site_url`, `sellera_cron_secret` |
+| Vercel Production env (**Secret**) | `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `OPS_HEARTBEAT_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TURNSTILE_SECRET_KEY`, `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `ADMIN_EMAILS` |
+| Vercel Public env (`NEXT_PUBLIC_*`) | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_LEGAL_DRAFT` |
+| GitHub Actions Secrets | `SUPABASE_DB_URL`, `BACKUP_GPG_PASSPHRASE`, `OPS_HEARTBEAT_SECRET` (repo public — logga sir yoki PII chiqarish taqiqlangan) |
+
+## 4. Ma'lum cheklovlar
+
+- **CSP'da `'unsafe-inline'` (`script-src`, `style-src`):** ongli qaror — Meta Pixel inline init (`src/components/shop/PixelScript.tsx`) va Next.js inline skriptlari. Nonce asosidagi CSP dinamik render talab qiladi va landing PPR + 60 s keshiga mos emas.
+- **Supabase Free** (500 MB baza kvotasi, pilotdan oldin Pro'ga o'tish rejalashtirilgan).
+- **Vercel Hobby** (pilotdan oldin Pro'ga o'tish rejalashtirilgan).
+- **Atmos** hozircha mock/test rejimida — haqiqiy pul bilan ishlashdan oldin inson tekshiruvi majburiy.
+- **CSP hisobot endpointi** (`report-uri`) hali yo'q.
+
+## 5. Tekshiruvchiga savollar
+
+1. `create_lead_order`, `place_cod_order`, `start_payment`, `apply_payment_callback` va `apply_fulfillment_action` RPC'larida parallel so'rov (race condition) yoki summa invarianti chetlab o'tish yo'li bormi?
+2. `verifyAtmosSignature` va `src/app/api/webhooks/atmos/[workspaceId]/route.ts` da replay, noto'g'ri `store_id`/`amount` yoki IP tekshiruvini chetlab o'tish mumkinmi (masalan `x-forwarded-for` soxtalashtirish)?
+3. `/kabinet` da (`requireSeller()` + `src/lib/seller/queries.ts`) bir sotuvchi boshqa do'kon buyurtmasi, qidiruv yoki statistikasini ko'ra oladigan yo'l bormi?
+4. `isE2EFixturesEnabled()` va `allowE2EFixtureReadOnly` flaglari production'da yoki Server Action / API route'larda chetlab o'tish bermaydimi?
+5. `src/app/api/webhooks/telegram/route.ts`, `src/app/api/cron/[job]/route.ts` va `src/app/api/ops/heartbeat/route.ts` da timing, replay yoki auth zaifligi bormi?
+6. `PixelScript.tsx` (`serializeJsonForScript`), `FunnelContentForm.tsx` va `src/lib/telegram/render.ts` da `'unsafe-inline'` CSP ostida XSS/HTML inyeksiya xavfi bormi?
+7. `erase_customer_data` va `/admin/privacy` orqali telefon, ism yoki boshqa shaxsiy ma'lumot log/audit/Sentry/javobga sizib chiqish ehtimoli bormi?

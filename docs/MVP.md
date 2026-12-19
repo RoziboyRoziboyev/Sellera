@@ -603,6 +603,15 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Panel, kabinet (`tel:` havolasiz), Telegram va CAPI (`ph`, `fn`, `ln` yo'q) o'chirilgan xaridorni ko'rsatmaydi/yubormaydi (`isErasedPhone`).
 - [ ] `/admin/health` da "Baza va tozalash" kartasi (`db_size_high` ≥ 400 MB, `retention_stale` > 36 soat), `/admin/privacy` da 2 qadamli anonimlashtirish (`O'CHIRISH`), `supabase/cron.sql` da `sellera-data-retention`, RUNBOOK (8- va 19-bo'limlar) yangilangan.
 
+### M23 — Xavfsizlik sarlavhalari
+**Qabul mezonlari:**
+- [ ] `src/config/security-headers.ts` yagona manba; `next.config.ts` `headers()` orqali qo'llanadi; `src/proxy.ts` CSP qo'shmaydi; migratsiya va yangi npm paket yo'q (`EXPECTED_SCHEMA_VERSION = 18`).
+- [ ] Barcha sahifalarda HSTS (`isHttpsDeploy` = `Boolean(process.env.VERCEL_ENV)` bo'lganda, `preload`'siz), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options: DENY`, `frame-ancestors 'none'`.
+- [ ] `public` CSP (Meta Pixel + Cloudflare Turnstile + ixtiyoriy Supabase/Sentry); `private` CSP (`/admin`, `/kabinet`: Facebook va Turnstile yo'q, `frame-src 'none'`); production'da `vercel.live` va `'unsafe-eval'` yo'q; `/api/*` da CSP yo'q.
+- [ ] Landing, checkout, `/admin/login`, `/kabinet/login` da CSP buzilishi 0 (Playwright); Lighthouse mobil Performance ≥ 95, CLS = 0; 60 s kesh va PPR o'zgarmagan.
+- [ ] `.github/dependabot.yml` (`npm` haftalik, `next`/`react`/`react-dom` major e'tiborsiz; `github-actions` oylik) va CI `check` job'ida `npm audit --omit=dev --audit-level=high`.
+- [ ] `docs/SECURITY.md` (real fayl/funksiya nomlari, sir qiymatlarisiz), M22 `typeof` tuzatishlari + unit test, RUNBOOK (19.3 va 20-bo'limlar).
+
 ---
 
 ## 14. Ish jarayoni: Antigravity yozadi, Claude tekshiradi

@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { adminDb } from "@/lib/db/admin";
 import { funnelCacheTag } from "@/lib/funnel/queries";
+import { tAdmin } from "@/lib/admin/i18n";
 import {
   executeCustomerErase,
   previewCustomerErase,
@@ -536,6 +537,9 @@ export async function previewCustomerEraseAction(input: {
   phone: string;
 }): Promise<EraseCustomerResult> {
   const admin = await requireAdmin();
+  if (!input || typeof input.phone !== "string") {
+    return { ok: false, error: tAdmin("admin.privacy.invalidPhone") };
+  }
   return previewCustomerErase(adminDb(), admin.email, input.phone);
 }
 
@@ -544,6 +548,13 @@ export async function executeCustomerEraseAction(input: {
   confirmationText: string;
 }): Promise<EraseCustomerResult> {
   const admin = await requireAdmin();
+  if (
+    !input ||
+    typeof input.phone !== "string" ||
+    typeof input.confirmationText !== "string"
+  ) {
+    return { ok: false, error: tAdmin("admin.privacy.invalidPhone") };
+  }
   const result = await executeCustomerErase(
     adminDb(),
     admin.email,
