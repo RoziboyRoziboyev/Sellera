@@ -249,8 +249,9 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 - Qo'lda zaxira olish uchun: GitHub → **Actions → DB Backup → Run workflow**.
 - **60 kunlik to'xtash:** GitHub public repoda 60 kun davomida yangi commit bo'lmasa, rejalashtirilgan (`schedule`) workflow'larni avtomatik o'chirib qo'yadi. Agar **Actions → DB Backup** sahifasida *"This scheduled workflow is disabled..."* yozuvi chiqsa, **Enable workflow** tugmasini bosing.
 
-### 3. Oylik tiklash mashqi va tiklash tartibi
-Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tiklashni sinab ko'ring:
+### 3. Haftalik avtomatik tiklash mashqi va tiklash tartibi
+- **Avtomatik mashq:** `.github/workflows/db-restore-drill.yml` har hafta yakshanba `23:17 UTC` (**dushanba 04:17 Toshkent**) da oxirgi shifrlangan artifactni (`≤ 48 soat`) yuklab, vaqtinchalik Postgres 17 ga tiklaydi va `schema_version()`, `schema_migrations`, qatorlar soni hamda `anon` huquqlarini tekshiradi (qo'lda ishga tushirish: GitHub → **Actions → DB Restore Drill → Run workflow**).
+- Qo'lda lokal Postgres 17 da tiklab sinash tartibi:
 1. GitHub → **Actions → DB Backup** → oxirgi run → **Artifacts** dan `sellera-db-YYYY-MM-DD` ni yuklab oling (arxiv bo'lsa ochib, `sellera-db-YYYY-MM-DD.dump.gpg` ni oling).
 2. Deshifrlash (parol iborasini parol menejeridan kiritasiz):
    ```bash

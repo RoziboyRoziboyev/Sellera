@@ -1,0 +1,263 @@
+name: DB Restore Drill
+
+on:
+  schedule:
+    # Har hafta yakshanba 23:17 UTC (dushanba 04:17 Toshkent)
+    - cron: "17 23 * * 0"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/db-restore-drill.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  restore-drill:
+    name: Decrypt and restore latest backup to PostgreSQL 17
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate required secret
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BACKUP_PASSPHRASE:-}" ]; then
+            echo "Error: GitHub Secret BACKUP_PASSPHRASE is missing." >&2
+            exit 1
+          fi
+          echo "BACKUP_PASSPHRASE is present."
+
+      - name: Find latest successful DB Backup artifact and verify freshness
+        id: latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          RUN_ID="$(gh api "/repos/${REPO}/actions/workflows/db-backup.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id // empty')"
+          if [ -z "$RUN_ID" ]; then
+            echo "Error: hech qanday muvaffaqiyatli DB Backup run topilmadi." >&2
+            exit 1
+          fi
+
+          ARTIFACT_JSON="$(gh api "/repos/${REPO}/actions/runs/${RUN_ID}/artifacts" --jq '[.artifacts[] | select(.expired == false and (.name | startswith("sellera-db-")))] | sort_by(.created_at) | last')"
+          ARTIFACT_NAME="$(printf '%s' "$ARTIFACT_JSON" | jq -r '.name // empty')"
+          CREATED_AT="$(printf '%s' "$ARTIFACT_JSON" | jq -r '.created_at // empty')"
+
+          if [ -z "$ARTIFACT_NAME" ] || [ -z "$CREATED_AT" ]; then
+            echo "Error: run ${RUN_ID} da faol sellera-db-* artifact topilmadi." >&2
+            exit 1
+          fi
+
+          CREATED_EPOCH="$(date -u -d "$CREATED_AT" +%s)"
+          NOW_EPOCH="$(date -u +%s)"
+          AGE_HOURS="$(( (NOW_EPOCH - CREATED_EPOCH) / 3600 ))"
+
+          echo "Found backup artifact=${ARTIFACT_NAME}, run_id=${RUN_ID}, created_at=${CREATED_AT}, age_hours=${AGE_HOURS}"
+          if [ "$AGE_HOURS" -gt 48 ]; then
+            echo "Error: backup eskirgan: ${AGE_HOURS} soat (> 48 soat)" >&2
+            exit 1
+          fi
+
+          {
+            echo "run_id=${RUN_ID}"
+            echo "artifact_name=${ARTIFACT_NAME}"
+            echo "created_at=${CREATED_AT}"
+            echo "age_hours=${AGE_HOURS}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download encrypted backup artifact
+        uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ steps.latest.outputs.run_id }}
+          name: ${{ steps.latest.outputs.artifact_name }}
+          path: /tmp/restore-drill
+
+      - name: Install PostgreSQL 17 client and GnuPG
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl ca-certificates gnupg postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-17
+          PG_RESTORE_VER="$(/usr/lib/postgresql/17/bin/pg_restore --version)"
+          echo "$PG_RESTORE_VER"
+          if ! echo "$PG_RESTORE_VER" | grep -Eq '\(PostgreSQL\) 17(\.|$)'; then
+            echo "Error: expected PostgreSQL 17 pg_restore, got: ${PG_RESTORE_VER}" >&2
+            exit 1
+          fi
+
+      - name: Decrypt, restore, verify counts & privileges, and write summary
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          PGPASSWORD: postgres
+          ARTIFACT_NAME: ${{ steps.latest.outputs.artifact_name }}
+          BACKUP_RUN_ID: ${{ steps.latest.outputs.run_id }}
+          BACKUP_CREATED_AT: ${{ steps.latest.outputs.created_at }}
+          BACKUP_AGE_HOURS: ${{ steps.latest.outputs.age_hours }}
+        run: |
+          set -euo pipefail
+          RAW_DUMP="/tmp/sellera-restore.dump"
+          RESTORE_ERR="/tmp/pg_restore.err"
+
+          cleanup() {
+            rm -rf "$RAW_DUMP" "$RESTORE_ERR" /tmp/restore-drill
+          }
+          trap cleanup EXIT
+
+          GPG_FILE="$(find /tmp/restore-drill -maxdepth 2 -type f -name '*.dump.gpg' | head -n 1)"
+          if [ -z "$GPG_FILE" ] || [ ! -f "$GPG_FILE" ]; then
+            echo "Error: .dump.gpg fayl topilmadi" >&2
+            exit 1
+          fi
+
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg \
+            --batch \
+            --yes \
+            --decrypt \
+            --pinentry-mode loopback \
+            --passphrase-fd 0 \
+            --output "$RAW_DUMP" \
+            "$GPG_FILE"
+
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/ci-prelude.sql
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -q -c "
+            do \$\$ begin
+              if not exists (select 1 from pg_roles where rolname = 'supabase_admin') then create role supabase_admin nologin; end if;
+            end \$\$;
+          "
+          /usr/lib/postgresql/17/bin/pg_restore --data-only --table=workspace_members -f - "$RAW_DUMP" \
+            | awk '
+              /^COPY public\.workspace_members \(/ {
+                sub(/^COPY public\.workspace_members \(/, "");
+                sub(/\) FROM stdin;.*/, "");
+                n = split($0, cols, ", ");
+                for (i = 1; i <= n; i++) if (cols[i] == "user_id") idx = i;
+                in_copy = 1; next;
+              }
+              /^\\\.$/ { in_copy = 0; next; }
+              in_copy && idx > 0 {
+                split($0, f, "\t");
+                if (f[idx] ~ /^[0-9a-f-]+$/) print "insert into auth.users (id) values (\x27" f[idx] "\x27) on conflict do nothing;";
+              }
+            ' \
+            | psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -q 2>/dev/null || { echo "auth.users stub: insert xato (tafsilot yashirilgan)" >&2; exit 1; }
+
+          RESTORE_RC=0
+          /usr/lib/postgresql/17/bin/pg_restore \
+            --no-owner \
+            --clean \
+            --if-exists \
+            --schema=public \
+            -h localhost \
+            -U postgres \
+            -d postgres \
+            "$RAW_DUMP" 2>"$RESTORE_ERR" || RESTORE_RC=$?
+
+          rm -f "$RAW_DUMP"
+
+          if [ "$RESTORE_RC" -ne 0 ]; then
+            UNEXPECTED_ERRORS="$(grep -E '^pg_restore: error:' "$RESTORE_ERR" | grep -vF 'schema "public" already exists' || true)"
+            IGNORED_LINE="$(grep -E '^pg_restore: warning: errors ignored on restore:' "$RESTORE_ERR" || true)"
+            if [ -n "$UNEXPECTED_ERRORS" ]; then
+              SAFE="$(printf '%s\n' "$UNEXPECTED_ERRORS" \
+                | sed -E "s/\"[^\"]*\"/\"…\"/g; s/'[^']*'/'…'/g; s/\([^)]*\)=\([^)]*\)/(…)=(…)/g" \
+                | cut -c1-200 | head -n 10)"
+              echo "pg_restore: $(printf '%s\n' "$UNEXPECTED_ERRORS" | wc -l) ta kutilmagan xato:" >&2
+              printf '%s\n' "$SAFE" >&2
+              exit 1
+            fi
+            if [ -z "$IGNORED_LINE" ]; then
+              echo "pg_restore RC=${RESTORE_RC}, sababi aniqlanmadi" >&2
+              exit 1
+            fi
+            if [ "$IGNORED_LINE" != "pg_restore: warning: errors ignored on restore: 1" ]; then
+              echo "pg_restore ignored more than 1 error: ${IGNORED_LINE}" >&2
+              exit 1
+            fi
+            echo "pg_restore completed with expected 'schema \"public\" already exists' notice only."
+          fi
+
+          EXPECTED_VER="$(grep -Eo 'EXPECTED_SCHEMA_VERSION\s*=\s*[0-9]+' src/config/schema.ts | grep -Eo '[0-9]+')"
+          if [ -z "$EXPECTED_VER" ]; then
+            echo "Error: EXPECTED_SCHEMA_VERSION topilmadi" >&2
+            exit 1
+          fi
+
+          DB_SCHEMA_VER="$(psql -h localhost -U postgres -d postgres -tAc "select public.schema_version();")"
+          SCHEMA_MIG_CNT="$(psql -h localhost -U postgres -d postgres -tAc "select count(*) from public.schema_migrations;")"
+          TABLES_CNT="$(psql -h localhost -U postgres -d postgres -tAc "select count(*) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE';")"
+          WS_CNT="$(psql -h localhost -U postgres -d postgres -tAc "select count(*) from public.workspaces;")"
+          FUNNELS_CNT="$(psql -h localhost -U postgres -d postgres -tAc "select count(*) from public.funnels;")"
+          ORDERS_CNT="$(psql -h localhost -U postgres -d postgres -tAc "select count(*) from public.orders;")"
+          OUTBOX_CNT="$(psql -h localhost -U postgres -d postgres -tAc "select count(*) from public.outbox;")"
+
+          ANON_PRIV_BAD="$(psql -h localhost -U postgres -d postgres -tAc "
+            select
+              case when
+                has_table_privilege('anon', 'public.workspaces', 'SELECT')
+                or has_table_privilege('anon', 'public.orders', 'SELECT')
+                or has_table_privilege('anon', 'public.platform_settings', 'SELECT')
+                or has_table_privilege('anon', 'public.schema_migrations', 'SELECT')
+                or has_function_privilege('anon', 'public.schema_version()', 'EXECUTE')
+              then 1 else 0 end;
+          ")"
+
+          echo "schema_version=${DB_SCHEMA_VER} (expected=${EXPECTED_VER}), schema_migrations=${SCHEMA_MIG_CNT}, tables=${TABLES_CNT}"
+          echo "counts: workspaces=${WS_CNT}, funnels=${FUNNELS_CNT}, orders=${ORDERS_CNT}, outbox=${OUTBOX_CNT}, anon_priv_bad=${ANON_PRIV_BAD}"
+
+          if [ "$DB_SCHEMA_VER" != "$EXPECTED_VER" ]; then
+            echo "Error: schema_version()=${DB_SCHEMA_VER}, kutilgan=${EXPECTED_VER}" >&2
+            exit 1
+          fi
+          if [ "$SCHEMA_MIG_CNT" != "$EXPECTED_VER" ]; then
+            echo "Error: schema_migrations soni=${SCHEMA_MIG_CNT}, kutilgan=${EXPECTED_VER}" >&2
+            exit 1
+          fi
+          if [ "$WS_CNT" -lt 1 ]; then
+            echo "Error: workspaces bo'sh (count=${WS_CNT} < 1)" >&2
+            exit 1
+          fi
+          if [ "$ANON_PRIV_BAD" != "0" ]; then
+            echo "Error: anon roli taqiqlangan jadval/funksiyaga huquqqa ega!" >&2
+            exit 1
+          fi
+
+          {
+            echo "### DB Restore Drill Natijasi"
+            echo ""
+            echo "| Ko'rsatkich | Qiymat |"
+            echo "| --- | --- |"
+            echo "| Artifact | \`${ARTIFACT_NAME}\` (run #${BACKUP_RUN_ID}) |"
+            echo "| Backup sanasi (UTC) | ${BACKUP_CREATED_AT} |"
+            echo "| Backup yoshi | ${BACKUP_AGE_HOURS} soat (chegara ≤ 48 soat) |"
+            echo "| \`schema_version()\` | ${DB_SCHEMA_VER} / kutilgan ${EXPECTED_VER} |"
+            echo "| \`schema_migrations\` qatorlari | ${SCHEMA_MIG_CNT} |"
+            echo "| \`public\` jadvallar soni | ${TABLES_CNT} |"
+            echo "| \`workspaces\` qatorlari | ${WS_CNT} |"
+            echo "| \`funnels\` qatorlari | ${FUNNELS_CNT} |"
+            echo "| \`orders\` qatorlari | ${ORDERS_CNT} |"
+            echo "| \`outbox\` qatorlari | ${OUTBOX_CNT} |"
+            echo "| \`anon\` huquqlari | Barchasi \`false\` (xavfsiz) |"
+          } >> "$GITHUB_STEP_SUMMARY"

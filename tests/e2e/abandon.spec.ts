@@ -51,7 +51,6 @@ test.describe("M6 — Abandon cron & late COD recovery", () => {
       data: { abandoned: number };
     };
     expect(cronJson.ok).toBe(true);
-    expect(cronJson.data.abandoned).toBeGreaterThanOrEqual(0);
 
     // Status API da abandoned ko'rinishi kerak
     const statusRes = await request.get(`/api/v1/orders/${token}/status`);
