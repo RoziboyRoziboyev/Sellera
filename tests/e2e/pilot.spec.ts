@@ -26,6 +26,10 @@ test.describe("M14 — Pilot o'lchovlari (/admin/pilot)", () => {
     await page.goto("/admin/pilot");
     await expect(page.getByText("Pilot mezonlari")).toBeVisible();
     await expect(page.getByText("Yo'qolgan lid", { exact: true })).toBeVisible();
+    await expect(page.getByText("Operator orqali COD")).toBeVisible();
+    await expect(
+      page.locator("div").filter({ hasText: /^Operator orqali COD2$/ }).first(),
+    ).toBeVisible();
     await expect(page.getByRole("link", { name: "#1042" })).toHaveAttribute(
       "href",
       "/admin/orders/1042",

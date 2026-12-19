@@ -32,6 +32,7 @@ export interface AdminPilotReportData {
   selectedWorkspace: PilotWorkspaceOption | null;
   atmosActive: boolean;
   metrics: PilotMetrics | null;
+  operatorCodCount: number;
   fulfillment: FulfillmentMetrics | null;
   cancelReasons: CancelReasonStats | null;
   criteria: PilotCriteriaEvaluation | null;
@@ -42,6 +43,30 @@ function hasDbEnv(): boolean {
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) &&
     Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
   );
+}
+
+export async function getOperatorCodCount(
+  db: SupabaseClient,
+  params: {
+    workspaceId: string;
+    fromIso: string;
+    toIso: string;
+  },
+): Promise<number> {
+  const { count, error } = await db
+    .from("order_events")
+    .select("id, orders!inner(id)", { count: "exact", head: true })
+    .eq("workspace_id", params.workspaceId)
+    .eq("type", "stage")
+    .eq("to_value", "placed")
+    .contains("data", { via: "operator" })
+    .gte("orders.created_at", params.fromIso)
+    .lt("orders.created_at", params.toIso);
+
+  if (error) {
+    throw new Error(`Operator COD sonini o'qishda xato: ${error.message}`);
+  }
+  return count ?? 0;
 }
 
 export async function getAdminPilotReport(
@@ -75,6 +100,7 @@ export async function getAdminPilotReport(
       selectedWorkspace: selected,
       atmosActive: false,
       metrics,
+      operatorCodCount: selected ? 2 : 0,
       fulfillment,
       cancelReasons,
       criteria: metrics ? evaluatePilotCriteria(metrics, false) : null,
@@ -109,6 +135,7 @@ export async function getAdminPilotReport(
       selectedWorkspace: null,
       atmosActive: false,
       metrics: null,
+      operatorCodCount: 0,
       fulfillment: null,
       cancelReasons: null,
       criteria: null,
@@ -120,6 +147,7 @@ export async function getAdminPilotReport(
     { data: rpcData, error: rpcErr },
     { data: fmData, error: fmErr },
     cancelReasons,
+    operatorCodCount,
   ] = await Promise.all([
     db
       .from("integrations")
@@ -138,6 +166,11 @@ export async function getAdminPilotReport(
       p_to: filter.toIso,
     }),
     getCancelReasonStats(db, {
+      workspaceId: selectedWorkspace.id,
+      fromIso: filter.fromIso,
+      toIso: filter.toIso,
+    }),
+    getOperatorCodCount(db, {
       workspaceId: selectedWorkspace.id,
       fromIso: filter.fromIso,
       toIso: filter.toIso,
@@ -171,6 +204,7 @@ export async function getAdminPilotReport(
     selectedWorkspace,
     atmosActive,
     metrics,
+    operatorCodCount,
     fulfillment,
     cancelReasons,
     criteria,

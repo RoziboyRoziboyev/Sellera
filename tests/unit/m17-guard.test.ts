@@ -138,6 +138,7 @@ describe("M17 — PRICE_MISMATCH alert, renderOpsAlertMessage va _arm filtri", (
       p_workspace_id: "22222222-2222-4222-8222-222222222222",
       p_order_id: "11111111-1111-4111-8111-111111111111",
       p_alert: "price_mismatch",
+      p_action: "deliver",
     });
     expect(fastPathCalls).toEqual(["11111111-1111-4111-8111-111111111111"]);
     expect(updatedLogs[0]?.patch.error).toBe("PRICE_MISMATCH");
@@ -171,7 +172,7 @@ describe("M17 — PRICE_MISMATCH alert, renderOpsAlertMessage va _arm filtri", (
   });
 
   it("renderOpsAlertMessage price_mismatch shablonini shaxsiy ma'lumotsiz chiqaradi", () => {
-    const msg = renderOpsAlertMessage(
+    const defaultMsg = renderOpsAlertMessage(
       {
         kind: "ops_alert",
         alert: "price_mismatch",
@@ -180,10 +181,37 @@ describe("M17 — PRICE_MISMATCH alert, renderOpsAlertMessage va _arm filtri", (
       },
       "https://sellera.uz",
     );
-    expect(msg).toContain("#1042");
-    expect(msg).toContain("(namuna)");
-    expect(msg).toContain("RUNBOOK: PRICE_MISMATCH");
-    expect(msg).not.toContain("998");
+    expect(defaultMsg).toContain("#1042");
+    expect(defaultMsg).toContain("(namuna)");
+    expect(defaultMsg).toContain("Yetkazildi bosilganda");
+    expect(defaultMsg).toContain("RUNBOOK: PRICE_MISMATCH");
+    expect(defaultMsg).not.toContain("998");
+
+    const deliverMsg = renderOpsAlertMessage(
+      {
+        kind: "ops_alert",
+        alert: "price_mismatch",
+        action: "deliver",
+        order_number: 1042,
+        shop_slug: "namuna",
+      },
+      "https://sellera.uz",
+    );
+    expect(deliverMsg).toContain("Yetkazildi bosilganda");
+
+    const confirmMsg = renderOpsAlertMessage(
+      {
+        kind: "ops_alert",
+        alert: "price_mismatch",
+        action: "confirm",
+        order_number: 1042,
+        shop_slug: "namuna",
+      },
+      "https://sellera.uz",
+    );
+    expect(confirmMsg).toContain("Tasdiqlash bosilganda");
+    expect(confirmMsg).not.toContain("Yetkazildi bosilganda");
+    expect(confirmMsg).toContain("RUNBOOK: PRICE_MISMATCH");
   });
 
   it("isVisibleOrderEvent _arm hodisalarini yashiradi, null data va oddiy telegram_action ni qoldiradi", () => {
