@@ -304,9 +304,10 @@ begin
   update public.orders set fulfillment_status = 'delivered' where id = v_o_c2_w1;
   select customer_id into v_c2_w1 from public.orders where id = v_o_c2_w1;
 
-  insert into public.outbox (workspace_id, topic, order_id, payload, dedupe_key, status)
-  values (v_ws1, 'crm.upsert', v_o_c1_w1, jsonb_build_object('order_id', v_o_c1_w1), 'crm:up:' || v_o_c1_w1::text, 'pending')
-  returning id into v_crm_outbox_id;
+  select id into v_crm_outbox_id from public.outbox where dedupe_key = 'crm:up:' || v_o_c1_w1::text;
+  if v_crm_outbox_id is null then
+    raise exception 'SMOKE_M22_FAIL: create_lead_order crm.upsert outbox yaratmadi';
+  end if;
 
   select id into v_tg_outbox_id from public.outbox where dedupe_key = 'tg:new:' || v_o_c1_w1::text;
 
