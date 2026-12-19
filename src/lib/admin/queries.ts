@@ -17,6 +17,10 @@ import {
   isRetentionStale,
   type DbSizeHealthState,
 } from "@/lib/ops/hygiene-limits";
+import {
+  getCustomerHistorySafe,
+  type CustomerOrderHistory,
+} from "@/lib/orders/history";
 import { isVisibleOrderEvent } from "@/lib/orders/events";
 import {
   format as formatMoney,
@@ -381,6 +385,7 @@ export interface AdminOrderDetailData {
     shippedAt: string | null;
     deliveredAt: string | null;
     returnedAt: string | null;
+    cancelReason: string | null;
     customerName: string;
     customerPhoneDisplay: string;
     location: string;
@@ -397,6 +402,7 @@ export interface AdminOrderDetailData {
     paidFormatted: string;
     codFormatted: string;
   };
+  customerHistory: CustomerOrderHistory | null;
   events: Array<{
     id: number;
     type: string;
@@ -467,6 +473,7 @@ export async function getAdminOrderDetail(
         shippedAt: match.fulfillment === "shipped" || match.fulfillment === "delivered" ? "2026-12-14T11:00:00.000Z" : null,
         deliveredAt: match.fulfillment === "delivered" ? "2026-12-14T12:00:00.000Z" : null,
         returnedAt: null,
+        cancelReason: null,
         customerName: "Ali Valiyev",
         customerPhoneDisplay: "+998 90 123 45 67",
         location: "Toshkent, Chilonzor",
@@ -483,6 +490,10 @@ export async function getAdminOrderDetail(
         paidFormatted: match.payment === "paid" ? "229 000 so'm" : "0 so'm",
         codFormatted: match.payment === "paid" ? "0 so'm" : "229 000 so'm",
       },
+      customerHistory:
+        orderNumber === 1001
+          ? { total: 3, delivered: 1, returned: 1, cancelled: 1, open: 1 }
+          : { total: 0, delivered: 0, returned: 0, cancelled: 0, open: 0 },
       events: [],
       payments: [],
       outbox: [],
@@ -494,7 +505,7 @@ export async function getAdminOrderDetail(
   const { data: orderRow, error: orderErr } = await db
     .from("orders")
     .select(
-      "id, number, workspace_id, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, cod_tiyin, stage, payment_status, fulfillment_status, payment_method, created_at, shipped_at, delivered_at, returned_at, customer_name, customer_phone, region, district, utm_source, utm_medium, utm_campaign, utm_content, utm_term, workspaces(name, slug), products(name), funnels(slug), funnel_offers(title)",
+      "id, number, workspace_id, customer_id, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, cod_tiyin, stage, payment_status, fulfillment_status, payment_method, created_at, shipped_at, delivered_at, returned_at, cancel_reason, customer_name, customer_phone, region, district, utm_source, utm_medium, utm_campaign, utm_content, utm_term, workspaces(name, slug), products(name), funnels(slug), funnel_offers(title)",
     )
     .eq("number", orderNumber)
     .maybeSingle();
@@ -507,32 +518,40 @@ export async function getAdminOrderDetail(
   const orderId = String(orderRow.id);
   const workspaceId = String(orderRow.workspace_id);
 
-  const [eventsRes, paymentsRes, outboxRes, capiRes] = await Promise.all([
-    db
-      .from("order_events")
-      .select("id, type, from_value, to_value, actor, created_at, data")
-      .eq("workspace_id", workspaceId)
-      .eq("order_id", orderId)
-      .order("id", { ascending: true }),
-    db
-      .from("payments")
-      .select("id, provider, kind, amount_tiyin, state, created_at, paid_at, expires_at")
-      .eq("workspace_id", workspaceId)
-      .eq("order_id", orderId)
-      .order("created_at", { ascending: false }),
-    db
-      .from("outbox")
-      .select("id, topic, status, attempts, last_error, created_at")
-      .eq("workspace_id", workspaceId)
-      .eq("order_id", orderId)
-      .order("created_at", { ascending: false }),
-    db
-      .from("capi_events")
-      .select("id, event_name, status, sent_at, fbtrace_id, event_time")
-      .eq("workspace_id", workspaceId)
-      .eq("order_id", orderId)
-      .order("event_time", { ascending: false }),
-  ]);
+  const [eventsRes, paymentsRes, outboxRes, capiRes, customerHistory] =
+    await Promise.all([
+      db
+        .from("order_events")
+        .select("id, type, from_value, to_value, actor, created_at, data")
+        .eq("workspace_id", workspaceId)
+        .eq("order_id", orderId)
+        .order("id", { ascending: true }),
+      db
+        .from("payments")
+        .select("id, provider, kind, amount_tiyin, state, created_at, paid_at, expires_at")
+        .eq("workspace_id", workspaceId)
+        .eq("order_id", orderId)
+        .order("created_at", { ascending: false }),
+      db
+        .from("outbox")
+        .select("id, topic, status, attempts, last_error, created_at")
+        .eq("workspace_id", workspaceId)
+        .eq("order_id", orderId)
+        .order("created_at", { ascending: false }),
+      db
+        .from("capi_events")
+        .select("id, event_name, status, sent_at, fbtrace_id, event_time")
+        .eq("workspace_id", workspaceId)
+        .eq("order_id", orderId)
+        .order("event_time", { ascending: false }),
+      getCustomerHistorySafe(db, {
+        workspaceId,
+        customerId: String(orderRow.customer_id),
+        customerPhone: String(orderRow.customer_phone),
+        before: String(orderRow.created_at),
+        excludeOrderId: orderId,
+      }),
+    ]);
 
   if (eventsRes.error) throw new Error(eventsRes.error.message);
   if (paymentsRes.error) throw new Error(paymentsRes.error.message);
@@ -579,6 +598,9 @@ export async function getAdminOrderDetail(
       shippedAt: orderRow.shipped_at ? String(orderRow.shipped_at) : null,
       deliveredAt: orderRow.delivered_at ? String(orderRow.delivered_at) : null,
       returnedAt: orderRow.returned_at ? String(orderRow.returned_at) : null,
+      cancelReason: orderRow.cancel_reason
+        ? String(orderRow.cancel_reason)
+        : null,
       customerName: isErasedPhone(String(orderRow.customer_phone))
         ? ERASED_CUSTOMER_NAME
         : String(orderRow.customer_name),
@@ -613,6 +635,7 @@ export async function getAdminOrderDetail(
         parseDbTiyin(orderRow.cod_tiyin as string | number | null),
       ),
     },
+    customerHistory,
     events: (eventsRes.data ?? [])
       .filter((ev) =>
         isVisibleOrderEvent({

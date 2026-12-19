@@ -62,7 +62,14 @@ vi.mock("@/lib/db/admin", () => ({
     },
     rpc: async (fn: string, params: Record<string, unknown>) => {
       rpcCalls.push({ fn, params });
-      return { data: rpcResponseByFn[fn] ?? [], error: null };
+      const entry = rpcResponseByFn[fn];
+      if (entry && typeof entry === "object" && "__error" in entry) {
+        return {
+          data: null,
+          error: { message: String((entry as { __error: string }).__error) },
+        };
+      }
+      return { data: entry ?? [], error: null };
     },
   }),
 }));
@@ -332,5 +339,166 @@ describe("POST /api/webhooks/telegram", () => {
       text: "Buyurtmaning joriy holatida bu amalni bajarib bo'lmaydi.",
     });
     expect(rpcCalls).toHaveLength(0);
+  });
+
+  it("handles cancel -> cancel_ask, cxr -> cancel with reason, back -> cancel_back, invalid cxr, and INVALID_CANCEL_REASON as 200", async () => {
+    const orderId = "11111111-1111-4111-8111-111111111111";
+    rpcResponseByFn.apply_telegram_action = [
+      { changed: true, duplicate: false, from_status: "new", to_status: "new" },
+    ];
+
+    const askRes = await webhookPost(
+      new Request("http://localhost/api/webhooks/telegram", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-telegram-bot-api-secret-token": "wh-secret-test-123456",
+        },
+        body: JSON.stringify({
+          update_id: 5001,
+          callback_query: {
+            id: "cq-ask",
+            from: { id: 42, first_name: "Dilshod" },
+            message: { message_id: 77, chat: { id: -100999888 } },
+            data: `cancel:${orderId}`,
+          },
+        }),
+      }),
+    );
+    expect(askRes.status).toBe(200);
+    expect(await askRes.json()).toEqual({
+      method: "answerCallbackQuery",
+      callback_query_id: "cq-ask",
+      text: "Sababni tanlang",
+    });
+    expect(rpcCalls.at(-1)).toEqual({
+      fn: "apply_telegram_action",
+      params: {
+        p_workspace_id: "22222222-2222-4222-8222-222222222222",
+        p_order_id: orderId,
+        p_action: "cancel_ask",
+        p_actor: "telegram:Dilshod",
+        p_update_id: 5001,
+      },
+    });
+
+    const backRes = await webhookPost(
+      new Request("http://localhost/api/webhooks/telegram", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-telegram-bot-api-secret-token": "wh-secret-test-123456",
+        },
+        body: JSON.stringify({
+          update_id: 5002,
+          callback_query: {
+            id: "cq-back",
+            from: { id: 42, first_name: "Dilshod" },
+            message: { message_id: 77, chat: { id: -100999888 } },
+            data: `back:${orderId}`,
+          },
+        }),
+      }),
+    );
+    expect(backRes.status).toBe(200);
+    expect(await backRes.json()).toEqual({
+      method: "answerCallbackQuery",
+      callback_query_id: "cq-back",
+      text: "Orqaga qaytildi",
+    });
+    expect(rpcCalls.at(-1)?.params.p_action).toBe("cancel_back");
+
+    const badReasonRes = await webhookPost(
+      new Request("http://localhost/api/webhooks/telegram", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-telegram-bot-api-secret-token": "wh-secret-test-123456",
+        },
+        body: JSON.stringify({
+          update_id: 5003,
+          callback_query: {
+            id: "cq-bad",
+            from: { id: 42, first_name: "Dilshod" },
+            message: { message_id: 77, chat: { id: -100999888 } },
+            data: `cxr:${orderId}:bogus_reason`,
+          },
+        }),
+      }),
+    );
+    expect(badReasonRes.status).toBe(200);
+    expect(await badReasonRes.json()).toEqual({
+      method: "answerCallbackQuery",
+      callback_query_id: "cq-bad",
+      text: "Noto'g'ri tugma ma'lumoti",
+    });
+    expect(rpcCalls).toHaveLength(2);
+
+    rpcResponseByFn.apply_telegram_action = [
+      { changed: true, duplicate: false, from_status: "new", to_status: "cancelled" },
+    ];
+    const reasonRes = await webhookPost(
+      new Request("http://localhost/api/webhooks/telegram", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-telegram-bot-api-secret-token": "wh-secret-test-123456",
+        },
+        body: JSON.stringify({
+          update_id: 5004,
+          callback_query: {
+            id: "cq-cxr",
+            from: { id: 42, first_name: "Dilshod" },
+            message: { message_id: 77, chat: { id: -100999888 } },
+            data: `cxr:${orderId}:no_answer`,
+          },
+        }),
+      }),
+    );
+    expect(reasonRes.status).toBe(200);
+    expect(await reasonRes.json()).toEqual({
+      method: "answerCallbackQuery",
+      callback_query_id: "cq-cxr",
+      text: "❌ Buyurtma bekor qilindi",
+    });
+    expect(rpcCalls.at(-1)).toEqual({
+      fn: "apply_telegram_action",
+      params: {
+        p_workspace_id: "22222222-2222-4222-8222-222222222222",
+        p_order_id: orderId,
+        p_action: "cancel",
+        p_actor: "telegram:Dilshod",
+        p_update_id: 5004,
+        p_cancel_reason: "no_answer",
+      },
+    });
+
+    rpcResponseByFn.apply_telegram_action = {
+      __error: "INVALID_CANCEL_REASON",
+    };
+    const errRes = await webhookPost(
+      new Request("http://localhost/api/webhooks/telegram", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-telegram-bot-api-secret-token": "wh-secret-test-123456",
+        },
+        body: JSON.stringify({
+          update_id: 5005,
+          callback_query: {
+            id: "cq-err",
+            from: { id: 42, first_name: "Dilshod" },
+            message: { message_id: 77, chat: { id: -100999888 } },
+            data: `cxr:${orderId}:other`,
+          },
+        }),
+      }),
+    );
+    expect(errRes.status).toBe(200);
+    expect(await errRes.json()).toEqual({
+      method: "answerCallbackQuery",
+      callback_query_id: "cq-err",
+      text: "Bekor qilish sababi noto'g'ri",
+    });
   });
 });

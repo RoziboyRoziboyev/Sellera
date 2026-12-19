@@ -6,6 +6,7 @@ import {
   processE2EFixtureTelegramFastPath,
 } from "@/lib/funnel/fixtures";
 import type { TelegramClient } from "@/lib/integrations/telegram";
+import { getCustomerHistorySafe } from "@/lib/orders/history";
 import type {
   FulfillmentStatus,
   OrderStage,
@@ -156,7 +157,7 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
       const { data: order, error: orderErr } = await db
         .from("orders")
         .select(
-          "id, workspace_id, product_id, offer_id, number, stage, payment_status, fulfillment_status, payment_method, total_tiyin, paid_tiyin, prepay_tiyin, discount_tiyin, customer_name, customer_phone, region, district, address, customer_comment, utm_source, utm_medium, utm_campaign, utm_content, utm_term, telegram_message_id, created_at",
+          "id, workspace_id, product_id, offer_id, customer_id, number, stage, payment_status, fulfillment_status, payment_method, total_tiyin, paid_tiyin, prepay_tiyin, discount_tiyin, customer_name, customer_phone, region, district, address, customer_comment, utm_source, utm_medium, utm_campaign, utm_content, utm_term, telegram_message_id, created_at",
         )
         .eq("id", orderId)
         .eq("workspace_id", workspaceId)
@@ -196,6 +197,14 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
         .eq("workspace_id", workspaceId)
         .eq("dedupe_key", `tg:new:${orderId}`)
         .maybeSingle();
+
+      const customerHistory = await getCustomerHistorySafe(db, {
+        workspaceId,
+        customerId: String(order.customer_id),
+        customerPhone: String(order.customer_phone),
+        before: String(order.created_at),
+        excludeOrderId: String(order.id),
+      });
 
       return {
         workspace: {
@@ -247,6 +256,7 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
               : null,
         })),
         sendOutboxStatus: sendRow?.status ? String(sendRow.status) : null,
+        customerHistory,
       };
     },
 

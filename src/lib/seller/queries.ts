@@ -3,7 +3,16 @@ import { z } from "zod";
 import { adminDb } from "@/lib/db/admin";
 import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
 import { parseDbTiyin } from "@/lib/money";
+import {
+  buildCancelReasonStats,
+  getCancelReasonStats,
+  type CancelReasonStats,
+} from "@/lib/orders/cancel-reason-stats";
 import { isVisibleOrderEvent } from "@/lib/orders/events";
+import {
+  getCustomerHistorySafe,
+  type CustomerOrderHistory,
+} from "@/lib/orders/history";
 import { ERASED_CUSTOMER_NAME, isErasedPhone } from "@/lib/phone";
 import {
   FULFILLMENT_STATUSES,
@@ -41,6 +50,7 @@ export interface SellerOverviewData {
   paid: number;
   abandoned: number;
   conversionPct: number | null;
+  cancelReasons: CancelReasonStats;
   recentOrders: SellerOrderSummary[];
 }
 
@@ -67,6 +77,8 @@ export interface SellerOrderDetail {
   shippedAt: string | null;
   deliveredAt: string | null;
   returnedAt: string | null;
+  cancelReason: string | null;
+  customerHistory: CustomerOrderHistory | null;
   stage: string;
   paymentStatus: string;
   fulfillmentStatus: string;
@@ -163,6 +175,14 @@ function getE2ESellerFixtureOrders(): SellerOrderDetail[] {
       shippedAt: null,
       deliveredAt: null,
       returnedAt: null,
+      cancelReason: null,
+      customerHistory: {
+        total: 2,
+        delivered: 1,
+        returned: 0,
+        cancelled: 1,
+        open: 0,
+      },
       stage: "placed",
       paymentStatus: "unpaid",
       fulfillmentStatus: "new",
@@ -264,6 +284,14 @@ export async function getSellerOverview(
       paid: 0,
       abandoned: 1,
       conversionPct: 33,
+      cancelReasons: buildCancelReasonStats({
+        no_answer: 1,
+        refused: 0,
+        expensive: 0,
+        duplicate: 0,
+        other: 0,
+        unspecified: 0,
+      }),
       recentOrders: orders,
     };
   }
@@ -277,6 +305,7 @@ export async function getSellerOverview(
     placedRes,
     paidRes,
     abandonedRes,
+    cancelReasons,
     recentRes,
   ] = await Promise.all([
     db
@@ -307,6 +336,7 @@ export async function getSellerOverview(
       .eq("workspace_id", workspaceId)
       .eq("stage", "abandoned")
       .gte("created_at", sinceIso),
+    getCancelReasonStats(db, { workspaceId, fromIso: sinceIso }),
     db
       .from("orders")
       .select(
@@ -331,6 +361,7 @@ export async function getSellerOverview(
     paid,
     abandoned,
     conversionPct: computeConversionPct(placed, leads),
+    cancelReasons,
     recentOrders: (recentRes.data ?? []).map(toOrderSummary),
   };
 }
@@ -470,7 +501,7 @@ export async function getSellerOrderDetail(
   const { data: order, error } = await db
     .from("orders")
     .select(
-      "id, number, created_at, shipped_at, delivered_at, returned_at, stage, payment_status, fulfillment_status, payment_method, quantity, unit_price_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, comment, customer_id, product_id, offer_id",
+      "id, number, created_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, unit_price_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, comment, customer_id, product_id, offer_id",
     )
     .eq("workspace_id", workspaceId)
     .eq("number", orderNumber)
@@ -514,6 +545,14 @@ export async function getSellerOrderDetail(
         .order("created_at", { ascending: true }),
     ]);
 
+  const customerHistory = await getCustomerHistorySafe(db, {
+    workspaceId,
+    customerId: String(order.customer_id),
+    customerPhone: customerRes.data?.phone ?? "",
+    before: order.created_at,
+    excludeOrderId: order.id,
+  });
+
   return {
     id: order.id,
     number: order.number,
@@ -521,6 +560,8 @@ export async function getSellerOrderDetail(
     shippedAt: order.shipped_at ?? null,
     deliveredAt: order.delivered_at ?? null,
     returnedAt: order.returned_at ?? null,
+    cancelReason: order.cancel_reason ? String(order.cancel_reason) : null,
+    customerHistory,
     stage: order.stage,
     paymentStatus: order.payment_status,
     fulfillmentStatus: order.fulfillment_status,

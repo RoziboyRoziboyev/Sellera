@@ -17,6 +17,7 @@ import { getAdminOrderDetail } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
 import { tAdmin } from "@/lib/admin/i18n";
+import { getCancelReasonLabel } from "@/lib/orders/cancel-reasons";
 
 interface AdminOrderDetailPageProps {
   params: Promise<{ number: string }>;
@@ -175,6 +176,74 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
               <span className="text-slate-500">{tAdmin("admin.orderDetail.location")}</span>
               <span className="text-right">{order.location}</span>
             </div>
+            {order.cancelReason && (
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">
+                  {tAdmin("admin.orderDetail.cancelReasonLabel")}
+                </span>
+                <span className="font-medium text-right text-rose-700">
+                  {getCancelReasonLabel(order.cancelReason) ?? order.cancelReason}
+                </span>
+              </div>
+            )}
+            {detail.customerHistory && (
+              <div className="border-t border-slate-100 pt-2">
+                <div className="text-xs font-medium text-slate-500">
+                  {tAdmin("admin.orderDetail.customerHistoryTitle")}
+                </div>
+                {detail.customerHistory.total === 0 ? (
+                  <p className="mt-1 text-xs text-slate-600">
+                    {tAdmin("admin.orderDetail.historyEmpty")}
+                  </p>
+                ) : (
+                  <div className="mt-1.5 space-y-1 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {detail.customerHistory.returned >= 1 && (
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
+                          ⚠️ {tAdmin("admin.orderDetail.historyReturnWarning")}
+                        </span>
+                      )}
+                      <span className="font-semibold text-slate-900">
+                        {tAdmin("admin.orderDetail.historySummary", {
+                          total: detail.customerHistory.total,
+                        })}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-3 text-slate-600">
+                      {detail.customerHistory.delivered > 0 && (
+                        <span>
+                          {tAdmin("admin.orderDetail.historyDelivered", {
+                            count: detail.customerHistory.delivered,
+                          })}
+                        </span>
+                      )}
+                      {detail.customerHistory.returned > 0 && (
+                        <span className="font-medium text-amber-800">
+                          {tAdmin("admin.orderDetail.historyReturned", {
+                            count: detail.customerHistory.returned,
+                          })}
+                        </span>
+                      )}
+                      {detail.customerHistory.cancelled > 0 && (
+                        <span>
+                          {tAdmin("admin.orderDetail.historyCancelled", {
+                            count: detail.customerHistory.cancelled,
+                          })}
+                        </span>
+                      )}
+                    </div>
+                    {detail.customerHistory.open >= 1 && (
+                      <p className="font-medium text-sky-800">
+                        ⏳{" "}
+                        {tAdmin("admin.orderDetail.historyOpen", {
+                          count: detail.customerHistory.open,
+                        })}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="border-t border-slate-100 pt-2">
               <div className="text-xs font-medium text-slate-500">
                 {tAdmin("admin.orderDetail.utm")}

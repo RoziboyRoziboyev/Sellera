@@ -95,6 +95,63 @@ async function OverviewContent({
         </div>
 
         <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              {tSeller("seller.overview.cancelReasons.title")}
+            </CardTitle>
+            <p className="text-xs text-slate-500">
+              {tSeller("seller.overview.cancelReasons.subtitle")}
+            </p>
+          </CardHeader>
+          <CardContent>
+            {data.cancelReasons.totalCancelled === 0 ? (
+              <p className="text-sm text-slate-500">
+                {tSeller("seller.overview.cancelReasons.empty")}
+              </p>
+            ) : (
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between border-b border-slate-100 pb-2 text-xs font-medium text-slate-600">
+                  <span>{tSeller("seller.overview.cancelReasons.totalLabel")}</span>
+                  <span className="tabular-nums text-slate-900">
+                    {data.cancelReasons.totalCancelled}
+                  </span>
+                </div>
+                {data.cancelReasons.items.map((item) => {
+                  const label =
+                    item.code === "no_answer"
+                      ? tSeller("seller.overview.cancelReasons.no_answer")
+                      : item.code === "refused"
+                        ? tSeller("seller.overview.cancelReasons.refused")
+                        : item.code === "expensive"
+                          ? tSeller("seller.overview.cancelReasons.expensive")
+                          : item.code === "duplicate"
+                            ? tSeller("seller.overview.cancelReasons.duplicate")
+                            : item.code === "other"
+                              ? tSeller("seller.overview.cancelReasons.other")
+                              : tSeller("seller.overview.cancelReasons.unspecified");
+                  return (
+                    <div
+                      key={item.code}
+                      className="flex items-center justify-between gap-3"
+                    >
+                      <span className="text-slate-700">{label}</span>
+                      <span className="tabular-nums text-slate-900">
+                        <span className="font-semibold">{item.count}</span>
+                        {item.pct !== null && (
+                          <span className="ml-2 text-xs text-slate-500">
+                            ({item.pct}%)
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">
               {tSeller("seller.overview.recentOrders")}

@@ -480,6 +480,65 @@ async function PilotContent({ searchParams }: AdminPilotPageProps) {
                 </CardContent>
               </Card>
             ) : null}
+
+            {report.cancelReasons ? (
+              <Card className="bg-white">
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    {tAdmin("admin.pilot.cancelReasons.title")}
+                  </CardTitle>
+                  <p className="text-xs text-slate-500">
+                    {tAdmin("admin.pilot.cancelReasons.subtitle")}
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  {report.cancelReasons.totalCancelled === 0 ? (
+                    <p className="text-sm text-slate-500">
+                      {tAdmin("admin.pilot.cancelReasons.empty")}
+                    </p>
+                  ) : (
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between border-b border-slate-100 pb-2 text-xs font-medium text-slate-600">
+                        <span>{tAdmin("admin.pilot.cancelReasons.totalLabel")}</span>
+                        <span className="tabular-nums text-slate-900">
+                          {report.cancelReasons.totalCancelled}
+                        </span>
+                      </div>
+                      {report.cancelReasons.items.map((item) => {
+                        const label =
+                          item.code === "no_answer"
+                            ? tAdmin("admin.pilot.cancelReasons.no_answer")
+                            : item.code === "refused"
+                              ? tAdmin("admin.pilot.cancelReasons.refused")
+                              : item.code === "expensive"
+                                ? tAdmin("admin.pilot.cancelReasons.expensive")
+                                : item.code === "duplicate"
+                                  ? tAdmin("admin.pilot.cancelReasons.duplicate")
+                                  : item.code === "other"
+                                    ? tAdmin("admin.pilot.cancelReasons.other")
+                                    : tAdmin("admin.pilot.cancelReasons.unspecified");
+                        return (
+                          <div
+                            key={item.code}
+                            className="flex items-center justify-between gap-3"
+                          >
+                            <span className="text-slate-700">{label}</span>
+                            <span className="tabular-nums text-slate-900">
+                              <span className="font-semibold">{item.count}</span>
+                              {item.pct !== null && (
+                                <span className="ml-2 text-xs text-slate-500">
+                                  ({item.pct}%)
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            ) : null}
           </>
         )}
       </div>

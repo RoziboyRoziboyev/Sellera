@@ -3,6 +3,7 @@ import {
   buildBaseSecurityHeaders,
   buildContentSecurityPolicy,
   buildSecurityHeaders,
+  resolveSentryHost,
   resolveSupabaseHost,
   type SecurityHeader,
 } from "@/config/security-headers";
@@ -30,12 +31,24 @@ function parseDirectives(csp: string): Record<string, string> {
   return out;
 }
 
-describe("M23 — resolveSupabaseHost", () => {
+describe("M23 — resolveSupabaseHost & resolveSentryHost", () => {
   it("extracts lowercase hostname from valid http/https URLs", () => {
     expect(resolveSupabaseHost("https://ABC.supabase.co/rest/v1")).toBe(
       "abc.supabase.co",
     );
     expect(resolveSupabaseHost("http://localhost:54321")).toBe("localhost");
+  });
+
+  it("extracts .de. and .us. Sentry ingest hosts and rejects invalid DSNs", () => {
+    expect(
+      resolveSentryHost("https://key123@o12345.ingest.de.sentry.io/456"),
+    ).toBe("o12345.ingest.de.sentry.io");
+    expect(
+      resolveSentryHost("https://key123@o98765.ingest.us.sentry.io/789"),
+    ).toBe("o98765.ingest.us.sentry.io");
+    expect(resolveSentryHost("not-a-dsn")).toBeUndefined();
+    expect(resolveSentryHost("")).toBeUndefined();
+    expect(resolveSentryHost(undefined)).toBeUndefined();
   });
 
   it("returns undefined for empty, invalid, or non-http URLs", () => {
@@ -77,7 +90,6 @@ describe("M23 — buildSecurityHeaders & CSP", () => {
       isPreview: false,
       isHttpsDeploy: true,
       supabaseHost: "fmqcewjnokhdnaxwvsmp.supabase.co",
-      sentryEnabled: false,
     });
     const map = toMap(headers);
     const csp = map["Content-Security-Policy"]!;
@@ -107,7 +119,7 @@ describe("M23 — buildSecurityHeaders & CSP", () => {
 
     expect(csp).not.toContain("unsafe-eval");
     expect(csp).not.toContain("vercel.live");
-    expect(csp).not.toContain("ingest.sentry.io");
+    expect(csp).not.toContain("ingest.");
   });
 
   it("private CSP omits facebook and cloudflare and sets frame-src 'none'", () => {
@@ -117,7 +129,6 @@ describe("M23 — buildSecurityHeaders & CSP", () => {
       isPreview: false,
       isHttpsDeploy: true,
       supabaseHost: "fmqcewjnokhdnaxwvsmp.supabase.co",
-      sentryEnabled: false,
     });
     const csp = toMap(headers)["Content-Security-Policy"]!;
     const d = parseDirectives(csp);
@@ -140,7 +151,7 @@ describe("M23 — buildSecurityHeaders & CSP", () => {
       isDev: false,
       isPreview: false,
       supabaseHost: "abc.supabase.co",
-      sentryEnabled: true,
+      sentryHost: "o123.ingest.us.sentry.io",
     };
 
     const httpHeaders = toMap(
@@ -165,36 +176,57 @@ describe("M23 — buildSecurityHeaders & CSP", () => {
     expect(httpsD).toEqual(httpD);
   });
 
-  it("handles isDev, isPreview, and sentryEnabled flags accurately", () => {
+  it("handles isDev, isPreview, and exact sentryHost (.de. / .us. / invalid)", () => {
     const devCsp = buildContentSecurityPolicy({
       scope: "public",
       isDev: true,
       isPreview: false,
       isHttpsDeploy: false,
-      sentryEnabled: false,
     });
     const devD = parseDirectives(devCsp);
     expect(devD["script-src"]).toContain("'unsafe-eval'");
     expect(devCsp).not.toContain("vercel.live");
     expect("upgrade-insecure-requests" in devD).toBe(false);
 
-    const previewPrivateCsp = buildContentSecurityPolicy({
+    const previewDeCsp = buildContentSecurityPolicy({
       scope: "private",
       isDev: false,
       isPreview: true,
       isHttpsDeploy: true,
-      sentryEnabled: true,
+      sentryHost: resolveSentryHost("https://k@o123.ingest.de.sentry.io/1"),
     });
-    const pD = parseDirectives(previewPrivateCsp);
+    const pD = parseDirectives(previewDeCsp);
     expect(pD["script-src"]).toContain("https://vercel.live");
     expect(pD["connect-src"]).toContain("https://vercel.live");
-    expect(pD["connect-src"]).toContain("https://*.ingest.sentry.io");
-    expect(pD["connect-src"]).toContain("https://*.ingest.de.sentry.io");
+    expect(pD["connect-src"]).toContain("https://o123.ingest.de.sentry.io");
+    expect(pD["connect-src"]).not.toContain("*.ingest");
     expect(pD["frame-src"]).toBe("https://vercel.live");
     expect(pD["img-src"]).toContain("https://vercel.live");
-    expect(previewPrivateCsp).not.toContain("facebook");
-    expect(previewPrivateCsp).not.toContain("cloudflare");
-    expect(previewPrivateCsp).not.toContain("unsafe-eval");
+    expect(previewDeCsp).not.toContain("facebook");
+    expect(previewDeCsp).not.toContain("cloudflare");
+    expect(previewDeCsp).not.toContain("unsafe-eval");
+
+    const usCsp = buildContentSecurityPolicy({
+      scope: "public",
+      isDev: false,
+      isPreview: false,
+      isHttpsDeploy: true,
+      sentryHost: resolveSentryHost("https://k@o456.ingest.us.sentry.io/2"),
+    });
+    expect(parseDirectives(usCsp)["connect-src"]).toContain(
+      "https://o456.ingest.us.sentry.io",
+    );
+
+    const invalidCsp = buildContentSecurityPolicy({
+      scope: "public",
+      isDev: false,
+      isPreview: false,
+      isHttpsDeploy: false,
+      sentryHost: resolveSentryHost("not-a-valid-dsn"),
+    });
+    expect(invalidCsp).not.toContain("undefined");
+    expect(invalidCsp).not.toContain("ingest.");
+    expect(invalidCsp).not.toContain("  ");
   });
 
   it("omits undefined or empty tokens when supabaseHost is missing or invalid", () => {
@@ -205,7 +237,6 @@ describe("M23 — buildSecurityHeaders & CSP", () => {
         isPreview: false,
         isHttpsDeploy: false,
         supabaseHost: host,
-        sentryEnabled: false,
       });
       const d = parseDirectives(csp);
       expect(d["img-src"]).toBe("'self' data: blob: https://www.facebook.com");
