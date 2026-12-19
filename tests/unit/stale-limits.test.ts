@@ -36,6 +36,7 @@ describe("M18 stale limits consistency (SQL <-> TS)", () => {
 
     expect(sqlConfirmedHours).toBe(STALE_CONFIRMED_HOURS);
     expect(sqlShippedDays).toBe(STALE_SHIPPED_DAYS);
+    // 0016_m18_daily_digest.sql (m18_stale_limits().list_limit) — TS da alohida konstanta yo'q, faqat SQL'da 20 ta raqam chiqariladi
     expect(sqlListLimit).toBe(20);
 
     // docs/RUNBOOK.md 6-bo'lim: USD kursining yangilanish chegarasi 7 kun
