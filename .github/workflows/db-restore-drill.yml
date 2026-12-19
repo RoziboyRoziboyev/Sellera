@@ -142,6 +142,27 @@ jobs:
             "$GPG_FILE"
 
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/ci-prelude.sql
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -q -c "
+            do \$\$ begin
+              if not exists (select 1 from pg_roles where rolname = 'supabase_admin') then create role supabase_admin nologin; end if;
+            end \$\$;
+          "
+          /usr/lib/postgresql/17/bin/pg_restore --data-only --table=workspace_members "$RAW_DUMP" \
+            | awk '
+              /^COPY public\.workspace_members \(/ {
+                sub(/^COPY public\.workspace_members \(/, "");
+                sub(/\) FROM stdin;.*/, "");
+                n = split($0, cols, ", ");
+                for (i = 1; i <= n; i++) if (cols[i] == "user_id") idx = i;
+                in_copy = 1; next;
+              }
+              /^\\\.$/ { in_copy = 0; next; }
+              in_copy && idx > 0 {
+                split($0, f, "\t");
+                if (f[idx] ~ /^[0-9a-f-]+$/) print "insert into auth.users (id) values (\x27" f[idx] "\x27) on conflict do nothing;";
+              }
+            ' \
+            | psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -q
 
           RESTORE_RC=0
           /usr/lib/postgresql/17/bin/pg_restore \
