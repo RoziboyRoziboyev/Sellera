@@ -21,7 +21,8 @@ Bu hujjat pilotdan oldingi xavfsizlik tekshiruvida qayerga birinchi qarash kerak
   - `place_cod_order` (`0004`, `0011_m13_price_freeze.sql`) — summa invarianti (`PRICE_MISMATCH`);
   - `start_payment` (`0006`, `0011_m13_price_freeze.sql`) — `PAYMENT_IN_PROGRESS`, summa invarianti;
   - `apply_payment_callback` (`0006`) — `provider_txn_id` unikalligi, `paid_tiyin` yangilash;
-  - `apply_fulfillment_action` (`0014_m16_cod_fulfillment.sql`) — `shipped → delivered / returned`, 30 soniya `arm` himoyasi, `cash` to'lov va `cod_tiyin = 0` invarianti.
+  - `apply_fulfillment_action` (`0014_m16_cod_fulfillment.sql`) — `shipped → delivered / returned`, 30 soniya `arm` himoyasi, `cash` to'lov va `cod_tiyin = 0` invarianti;
+  - `apply_telegram_action('confirm')` (`0020_m25_operator_cod.sql`) — operator tasdiqlaganda `lead_captured`/`checkout_opened`/`abandoned` → `placed + cod` (qotirilgan narx, chegirma `0`), `PAYMENT_IN_PROGRESS` (`55P03`), `ALREADY_PAID_PARTIAL` (`22023`) va `PRICE_MISMATCH` (`22023`) tekshiruvlari.
 
 ### 2.2 Atmos webhook imzosi
 - `src/app/api/webhooks/atmos/[workspaceId]/route.ts` — avval `webhook_logs` ga xom yozuv (sir sarlavhalarisiz), keyin tekshiruv.
@@ -70,7 +71,7 @@ Bu hujjat pilotdan oldingi xavfsizlik tekshiruvida qayerga birinchi qarash kerak
 
 ## 5. Tekshiruvchiga savollar
 
-1. `create_lead_order`, `place_cod_order`, `start_payment`, `apply_payment_callback` va `apply_fulfillment_action` RPC'larida parallel so'rov (race condition) yoki summa invarianti chetlab o'tish yo'li bormi?
+1. `create_lead_order`, `place_cod_order`, `start_payment`, `apply_payment_callback`, `apply_fulfillment_action` va `apply_telegram_action('confirm')` (`0020`) RPC'larida parallel so'rov (race condition) yoki summa invarianti chetlab o'tish yo'li bormi?
 2. `verifyAtmosSignature` va `src/app/api/webhooks/atmos/[workspaceId]/route.ts` da replay, noto'g'ri `store_id`/`amount` yoki IP tekshiruvini chetlab o'tish mumkinmi (masalan `x-forwarded-for` soxtalashtirish)?
 3. `/kabinet` da (`requireSeller()` + `src/lib/seller/queries.ts`) bir sotuvchi boshqa do'kon buyurtmasi, qidiruv yoki statistikasini ko'ra oladigan yo'l bormi?
 4. `isE2EFixturesEnabled()` va `allowE2EFixtureReadOnly` flaglari production'da yoki Server Action / API route'larda chetlab o'tish bermaydimi?

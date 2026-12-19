@@ -1,1 +1,1 @@
-export const EXPECTED_SCHEMA_VERSION = 19;
+export const EXPECTED_SCHEMA_VERSION = 20;

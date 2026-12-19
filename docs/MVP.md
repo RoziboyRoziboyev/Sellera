@@ -156,10 +156,10 @@ Yaxlitlash: so'mga (100 tiyin) qadar, `Math.round`. Barcha hisob `bigint`.
 | --- | --- | --- | --- |
 | stage | lead_captured | checkout_opened | xaridor |
 | stage | lead_captured, checkout_opened | payment_started | xaridor (Atmos tanladi) |
-| stage | lead_captured, checkout_opened, payment_started | placed | COD tanlandi yoki to'lov `paid` |
+| stage | lead_captured, checkout_opened, payment_started | placed | COD tanlandi, operator Telegram'da "✅ Tasdiqlash" bosdi (`lead_captured`/`checkout_opened`, `payment_method='cod'`, qotirilgan narx) yoki to'lov `paid` |
 | stage | lead_captured, checkout_opened | abandoned | cron (abandon_after_sec) |
 | stage | payment_started | abandoned | cron (payment_wait_sec) |
-| stage | abandoned | placed | kech to'lov yoki operator COD'ni tasdiqladi |
+| stage | abandoned | placed | kech to'lov yoki operator COD'ni tasdiqladi (Telegram "✅ Tasdiqlash", qotirilgan narx, chegirmasiz; `payment_started` da rad) |
 | stage | abandoned, payment_started | checkout_opened | xaridor qaytib keldi |
 | payment_status | unpaid | paid | to'liq to'lov keldi |
 | payment_status | unpaid | partially_paid | predoplata keldi |
@@ -182,6 +182,7 @@ Boshqa barcha o'tishlar `InvalidTransitionError` beradi.
 | placed + paid | `telegram.edit` ✅, `capi.send` Purchase, `crm.update` |
 | placed + partially_paid | `telegram.edit` 💳, `capi.send` Prepaid, `crm.update` |
 | placed (COD) | `telegram.edit` 📦, `crm.update` |
+| placed (operator COD) | `telegram.edit` 📦/✅ (`tg:edit:confirmed:<id>`), `crm.update` (`crm:upd:confirmed:<id>`) — 🚨 `telegram.reply` va CAPI yuborilmaydi |
 | abandoned → placed (to'lov) | yuqoridagilar + `telegram.reply` 🚨 |
 | confirmed / cancelled | `telegram.edit`, `crm.update` |
 | shipped | `telegram.edit` 🚚, `crm.update` |
@@ -622,6 +623,14 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `orders.cancel_reason` va `order_events.data.reason` yoziladi; audit qatorida `— <sabab>`; `cancel_ask`/`cancel_back` panel va kabinet tarixida yashiriladi.
 - [ ] `/admin/pilot` va `/kabinet` da **"Bekor qilish sabablari"** kartasi (`created_at` bo'yicha, "Shu davrda kelgan lidlardan", eski buyurtmalar "Sabab ko'rsatilmagan").
 - [ ] M23 tuzatishi: `src/config/security-headers.ts` da `sentryHost` `NEXT_PUBLIC_SENTRY_DSN` dan (`.de.`, `.us.`, noto'g'ri DSN).
+
+### M25 — Operator tasdiqlagan lid COD buyurtmaga aylanadi
+**Qabul mezonlari:**
+- [ ] `0020_m25_operator_cod.sql` (`apply_telegram_action` 6-parametrli imzosi o'zgarmasdan faqat `confirm` bo'limi kengayadi; `enqueue_ops_alert` ga `p_action default 'deliver'`; `schema_migrations = 20`) va `smoke_m25.sql` CI'da o'tadi; `EXPECTED_SCHEMA_VERSION = 20`.
+- [ ] `lead_captured`, `checkout_opened`, `abandoned` → Telegram `✅ Tasdiqlash` → `stage='placed'`, `payment_method='cod'`, `placed_at`, `fulfillment_status='confirmed'`, qotirilgan narxdan (`subtotal_tiyin + lead_delivery_fee_tiyin`, `discount_tiyin = 0`, `prepay_tiyin = 0`), keyin `ship` → `deliver` → `cash` to'lov va CAPI `Purchase` to'liq ishlaydi.
+- [ ] `payment_started` da rad (`PAYMENT_IN_PROGRESS`, HTTP 200 + `show_alert`, 500 emas); `paid_tiyin > 0` da `ALREADY_PAID_PARTIAL` (HTTP 200, ops alert yo'q); `PRICE_MISMATCH` da mavjud `enqueue_ops_alert(..., p_action: 'confirm')` (HTTP 200 + `show_alert`).
+- [ ] Operator yo'lida 🚨 "qo'ng'iroq qilmang" `telegram.reply` va CAPI event yuborilmaydi; `stage` hodisasida `data.via = 'operator'`; `/admin/pilot` da "Operator orqali COD" qatori ko'rinadi.
+- [ ] `apply_telegram_action` ning `confirm` dan boshqa bo'limlari `0019` bilan aynan bir xil.
 
 ---
 

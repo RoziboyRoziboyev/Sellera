@@ -262,7 +262,11 @@ export function renderOpsAlertMessage(
     return `⚠️ Yana ${remaining} ta muammo — ${base}/admin/pilot`;
   }
   if (alert === "price_mismatch") {
-    return `⚠️ Summa mos kelmadi — #${orderNumber ?? "?"} (${shopSlug}). Yetkazildi bosilganda bazada summa invarianti buzildi, buyurtma o'zgarmadi. RUNBOOK: PRICE_MISMATCH.`;
+    const actionLabel =
+      payload.action === "confirm"
+        ? "Tasdiqlash bosilganda"
+        : "Yetkazildi bosilganda";
+    return `⚠️ Summa mos kelmadi — #${orderNumber ?? "?"} (${shopSlug}). ${actionLabel} bazada summa invarianti buzildi, buyurtma o'zgarmadi. RUNBOOK: PRICE_MISMATCH.`;
   }
   if (alert === "job_failed") {
     const jobKey =

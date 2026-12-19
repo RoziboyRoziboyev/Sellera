@@ -8,8 +8,13 @@ let workspaceSelectResult: { id: string; telegram_chat_id: number } | null = {
   id: "22222222-2222-4222-8222-222222222222",
   telegram_chat_id: -100999888,
 };
-let orderSelectResult: { id: string; fulfillment_status: string } | null = {
+let orderSelectResult: {
+  id: string;
+  stage?: string;
+  fulfillment_status: string;
+} | null = {
   id: "11111111-1111-4111-8111-111111111111",
+  stage: "lead_captured",
   fulfillment_status: "new",
 };
 let rpcResponseByFn: Record<string, unknown> = {};
@@ -87,6 +92,7 @@ describe("POST /api/webhooks/telegram", () => {
     };
     orderSelectResult = {
       id: "11111111-1111-4111-8111-111111111111",
+      stage: "lead_captured",
       fulfillment_status: "new",
     };
     rpcResponseByFn = {};

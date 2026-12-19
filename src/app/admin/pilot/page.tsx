@@ -241,6 +241,12 @@ async function PilotContent({ searchParams }: AdminPilotPageProps) {
                       {report.metrics.by_method.cod}
                     </span>
                   </div>
+                  <div className="flex justify-between pl-3 text-xs text-slate-500">
+                    <span>{tAdmin("admin.pilot.methodOperatorCod")}</span>
+                    <span className="tabular-nums">
+                      {report.operatorCodCount}
+                    </span>
+                  </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">
                       {tAdmin("admin.pilot.methodFull")}
