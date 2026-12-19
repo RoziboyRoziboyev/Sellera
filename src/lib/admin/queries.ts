@@ -679,9 +679,59 @@ export interface AdminSellerItem {
  * 7 kunlik lidlar soni har bir voronka uchun select("id", { count: "exact", head: true }) bilan olinadi.
  */
 export async function getAdminSellers(
-  db: SupabaseClient = adminDb(),
+  dbOverride?: SupabaseClient,
   now = new Date(),
 ): Promise<AdminSellerItem[]> {
+  const hasDbEnv =
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) &&
+    Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+
+  if (!dbOverride && !hasDbEnv) {
+    if (isE2EFixturesEnabled()) {
+      const fixture = getE2EFixtureFunnel("test");
+      if (fixture) {
+        return [
+          {
+            id: fixture.workspace.id,
+            name: fixture.workspace.name,
+            slug: fixture.workspace.slug,
+            createdAt: "2026-12-13T00:00:00.000Z",
+            telegramConnected: false,
+            hasConnectCode: true,
+            meta: {
+              pixelId: fixture.workspace.metaPixelId,
+              status: "connected",
+              currency: "UZS",
+              usdRateUzs: null,
+              hasToken: true,
+            },
+            atmos: {
+              status: null,
+              testMode: null,
+            },
+            funnels: [
+              {
+                id: fixture.id,
+                slug: fixture.slug,
+                status: "active",
+                priceFormatted: formatMoney(parseDbTiyin(fixture.priceTiyin)),
+                leads7d: 0,
+                offers: fixture.offers.map((o) => ({
+                  id: o.id,
+                  title: o.title,
+                  quantity: o.quantity,
+                  priceFormatted: formatMoney(parseDbTiyin(o.priceTiyin)),
+                  isDefault: o.isDefault,
+                })),
+              },
+            ],
+          },
+        ];
+      }
+    }
+  }
+
+  const db = dbOverride ?? adminDb();
   const sevenDaysFromIso = getTashkentPeriodStartIso("7d", now);
 
   const [wsRes, intRes, funnelsRes, offersRes] = await Promise.all([

@@ -13,7 +13,7 @@ import { tAdmin } from "@/lib/admin/i18n";
 
 async function SellersContent() {
   await connection();
-  const admin = await requireAdmin();
+  const admin = await requireAdmin({ allowE2EFixtureReadOnly: true });
   const sellers = await getAdminSellers();
   const readinessList = await Promise.all(
     sellers.map((s) => getSellerReadinessSafe(s.id)),
