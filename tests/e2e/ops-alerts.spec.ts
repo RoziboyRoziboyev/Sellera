@@ -30,5 +30,10 @@ test.describe("M15 — Ops ogohlantirish guruhi (/admin/health)", () => {
     await expect(
       page.getByRole("button", { name: "Ulash kodi yaratish" }),
     ).toBeVisible();
+    await expect(page.getByText("Zaxira nazorati")).toBeVisible();
+    await expect(page.getByText("Tungi zaxira (DB Backup)")).toBeVisible();
+    await expect(
+      page.getByText("Haftalik tiklash mashqi (DB Restore Drill)"),
+    ).toBeVisible();
   });
 });

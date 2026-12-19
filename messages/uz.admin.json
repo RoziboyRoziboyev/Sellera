@@ -479,6 +479,28 @@
         "copyCommand": "Nusxalash",
         "copied": "Nusxalandi",
         "startgroupButton": "Guruhga botni qo'shish (Telegram)"
+      },
+      "heartbeats": {
+        "title": "Zaxira nazorati",
+        "subtitle": "Tungi zaxira (≤ 30 soat) va haftalik tiklash mashqi (≤ 192 soat) holati",
+        "secretMissingWarning": "Heartbeat siri sozlanmagan (OPS_HEARTBEAT_SECRET)",
+        "loadError": "Zaxira nazorati ma'lumotlarini o'qib bo'lmadi",
+        "colJob": "Ish",
+        "colState": "Holat",
+        "colLastSuccess": "Oxirgi muvaffaqiyat",
+        "colLastStatus": "Oxirgi natija",
+        "colRun": "Run",
+        "states": {
+          "ok": "✅ Joyida",
+          "stale": "⚠️ Eskirgan",
+          "failed": "❌ Oxirgi run xato",
+          "missing": "— Hali ma'lumot yo'q"
+        },
+        "statuses": {
+          "success": "Muvaffaqiyatli",
+          "failure": "Xato"
+        },
+        "runLink": "Run #{runId}"
       }
     },
     "pilot": {
@@ -626,6 +648,22 @@
         "staleOrdersOk": "0",
         "staleOrdersNo": "{n} ta — 24 soat jo'natilmagan yoki 7 kun yakunlanmagan"
       }
+    },
+    "opsHeartbeatApi": {
+      "unauthorized": "Heartbeat avtorizatsiyasi noto'g'ri",
+      "invalidBody": "Heartbeat ma'lumotlari noto'g'ri",
+      "internalError": "Heartbeat saqlashda ichki xatolik"
+    },
+    "opsAlerts": {
+      "jobs": {
+        "db_backup": "Tungi zaxira (DB Backup)",
+        "db_restore_drill": "Haftalik tiklash mashqi (DB Restore Drill)"
+      },
+      "jobFailed": "🔴 {job} yiqildi — run #{runId}",
+      "backupStale": "⚠️ Oxirgi muvaffaqiyatli tungi zaxira (DB Backup) {hours} soat oldin (chegara {maxHours} soat)",
+      "backupStaleNever": "⚠️ Tungi zaxira (DB Backup) {hours} soatdan beri muvaffaqiyatli kelmadi (chegara {maxHours} soat)",
+      "drillStale": "⚠️ Oxirgi muvaffaqiyatli tiklash mashqi (DB Restore Drill) {hours} soat oldin (chegara {maxHours} soat)",
+      "drillStaleNever": "⚠️ Tiklash mashqi (DB Restore Drill) {hours} soatdan beri muvaffaqiyatli kelmadi (chegara {maxHours} soat)"
     }
   }
 }

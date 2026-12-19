@@ -1,6 +1,6 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { adminDb } from "@/lib/db/admin";
 import { AppError, jsonError, jsonOk } from "@/lib/errors";
+import { verifyBearerSecret } from "@/lib/ops/bearer";
 import { runAbandon } from "@/lib/orders/abandon";
 import {
   runOrderOutboxFastPath,
@@ -12,19 +12,7 @@ import { runPaymentPoll } from "@/lib/payments/poll";
 export const maxDuration = 60;
 
 function verifyCronSecret(request: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-
-  const auth = request.headers.get("authorization");
-  if (!auth || !auth.startsWith("Bearer ")) {
-    return false;
-  }
-  const provided = auth.slice("Bearer ".length);
-  if (!provided) return false;
-
-  const a = createHash("sha256").update(provided).digest();
-  const b = createHash("sha256").update(secret).digest();
-  return timingSafeEqual(a, b) && provided.length === secret.length;
+  return verifyBearerSecret(request, process.env.CRON_SECRET);
 }
 
 /**

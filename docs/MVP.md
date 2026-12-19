@@ -587,6 +587,14 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `/api/cron/daily-digest` + `sellera-daily-digest` cron; sotuvchi va ops xulosalari, shaxsiy ma'lumotsiz, dedupe.
 - [ ] `/admin/sellers/[slug]` da "Pilotga tayyorlik" kartasi, ro'yxatda belgi; `usd_rate_set_at` faqat kurs o'zgarganda.
 
+### M21 — Zaxira nazorati
+**Qabul mezonlari:**
+- [ ] `0017_m21_ops_heartbeats.sql` (`ops_heartbeats`, `m21_heartbeat_limits()`, `record_ops_heartbeat`, `enqueue_ops_alerts` da `backup_stale` / `drill_stale`) va `smoke_m21.sql` CI da o'tadi; `EXPECTED_SCHEMA_VERSION = 17`.
+- [ ] `ops_heartbeats` jadvali va yangi funksiyalarga `anon`/`authenticated` huquqi yo'q; `record_ops_heartbeat` idempotent, `failure` → bitta `job_failed` outbox (`ops_chat_id` va haqiqiy workspace bo'lsa).
+- [ ] `backup_stale` (30 soat) va `drill_stale` (192 soat) kuniga ko'pi bilan bittadan (Asia/Tashkent sanasi); qator bo'lmasa boshlang'ich nuqta `schema_migrations.applied_at` (`version = 17`).
+- [ ] `POST /api/ops/heartbeat` alohida `OPS_HEARTBEAT_SECRET` (sha256 + `timingSafeEqual`), Zod `.strict()`, xato matni tashqariga chiqmaydi; workflow'lar faqat `main` da heartbeat yuboradi (logda faqat `heartbeat: <http_code>`, xatoda `exit 0`).
+- [ ] `/admin/health` da "Zaxira nazorati" kartasi 4 holat (`ok`, `stale`, `failed`, `missing`), sir yo'q ogohlantirishi va xatoda yiqilmaslik; Telegram ops matnlari `messages/uz.admin.json` da.
+
 ---
 
 ## 14. Ish jarayoni: Antigravity yozadi, Claude tekshiradi

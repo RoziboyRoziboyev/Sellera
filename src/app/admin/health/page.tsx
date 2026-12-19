@@ -5,6 +5,7 @@ import { GenericStatusBadge } from "@/components/admin/AdminBadges";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
 import { OpsAlertCard } from "@/components/admin/OpsAlertCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getGithubActionRunUrl } from "@/config/site";
 import { getAdminHealth } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
@@ -48,6 +49,109 @@ async function HealthContent() {
           }}
         />
       </div>
+
+      <Card className="mt-4 bg-white">
+        <CardHeader>
+          <CardTitle className="text-base">
+            {tAdmin("admin.health.heartbeats.title")}
+          </CardTitle>
+          <p className="text-xs text-slate-500">
+            {tAdmin("admin.health.heartbeats.subtitle")}
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {!data.opsHeartbeats.secretConfigured ? (
+            <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+              ⚠️ {tAdmin("admin.health.heartbeats.secretMissingWarning")}
+            </p>
+          ) : null}
+
+          {!data.opsHeartbeats.ok ? (
+            <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              {tAdmin("admin.health.heartbeats.loadError")}
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="py-2 pr-2">
+                      {tAdmin("admin.health.heartbeats.colJob")}
+                    </th>
+                    <th className="px-2 py-2">
+                      {tAdmin("admin.health.heartbeats.colState")}
+                    </th>
+                    <th className="px-2 py-2">
+                      {tAdmin("admin.health.heartbeats.colLastSuccess")}
+                    </th>
+                    <th className="px-2 py-2">
+                      {tAdmin("admin.health.heartbeats.colLastStatus")}
+                    </th>
+                    <th className="py-2 pl-2">
+                      {tAdmin("admin.health.heartbeats.colRun")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {data.opsHeartbeats.items.map((item) => {
+                    const stateClass =
+                      item.healthState === "ok"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : item.healthState === "stale"
+                          ? "bg-amber-100 text-amber-800"
+                          : item.healthState === "failed"
+                            ? "bg-red-100 text-red-800"
+                            : "bg-slate-100 text-slate-600";
+
+                    return (
+                      <tr key={item.job}>
+                        <td className="py-2 pr-2 font-medium text-slate-900">
+                          {tAdmin(`admin.opsAlerts.jobs.${item.job}`)}
+                        </td>
+                        <td className="px-2 py-2">
+                          <span
+                            className={`inline-flex rounded-full px-2 py-0.5 font-medium ${stateClass}`}
+                          >
+                            {tAdmin(
+                              `admin.health.heartbeats.states.${item.healthState}`,
+                            )}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-2 text-slate-600">
+                          {formatTashkentDateTime(item.lastSuccessAt)}
+                        </td>
+                        <td className="px-2 py-2 text-slate-600">
+                          {item.lastStatus
+                            ? tAdmin(
+                                `admin.health.heartbeats.statuses.${item.lastStatus}`,
+                              )
+                            : "—"}
+                        </td>
+                        <td className="py-2 pl-2 font-mono">
+                          {item.lastRunId ? (
+                            <a
+                              href={getGithubActionRunUrl(item.lastRunId)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-emerald-700 hover:underline"
+                            >
+                              {tAdmin("admin.health.heartbeats.runLink", {
+                                runId: item.lastRunId,
+                              })}
+                            </a>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="bg-white">
