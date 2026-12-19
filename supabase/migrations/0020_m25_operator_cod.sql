@@ -387,7 +387,7 @@ declare
   v_order_number bigint;
   v_shop_slug text;
 begin
-  if p_alert <> 'price_mismatch' then
+  if p_alert is distinct from 'price_mismatch' then
     raise exception 'INVALID_OPS_ALERT' using errcode = '22023';
   end if;
 
