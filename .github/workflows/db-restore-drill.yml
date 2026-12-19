@@ -147,7 +147,7 @@ jobs:
               if not exists (select 1 from pg_roles where rolname = 'supabase_admin') then create role supabase_admin nologin; end if;
             end \$\$;
           "
-          /usr/lib/postgresql/17/bin/pg_restore --data-only --table=workspace_members "$RAW_DUMP" \
+          /usr/lib/postgresql/17/bin/pg_restore --data-only --table=workspace_members -f - "$RAW_DUMP" \
             | awk '
               /^COPY public\.workspace_members \(/ {
                 sub(/^COPY public\.workspace_members \(/, "");
