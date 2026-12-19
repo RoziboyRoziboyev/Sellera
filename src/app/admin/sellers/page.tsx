@@ -5,6 +5,8 @@ import { GenericStatusBadge } from "@/components/admin/AdminBadges";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAdminSellers } from "@/lib/admin/queries";
+import { getSellerReadinessSafe } from "@/lib/admin/readiness";
+import { ReadinessBadge } from "@/components/admin/SellerReadinessCard";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
 import { tAdmin } from "@/lib/admin/i18n";
@@ -13,6 +15,10 @@ async function SellersContent() {
   await connection();
   const admin = await requireAdmin();
   const sellers = await getAdminSellers();
+  const readinessList = await Promise.all(
+    sellers.map((s) => getSellerReadinessSafe(s.id)),
+  );
+  const readinessById = new Map(sellers.map((s, i) => [s.id, readinessList[i]]));
 
   return (
     <AdminShell activeNav="sellers" adminEmail={admin.email}>
@@ -52,6 +58,9 @@ async function SellersContent() {
                     </span>
                   </CardTitle>
                   <div className="flex flex-wrap items-center gap-3 text-xs">
+                    {readinessById.get(seller.id) ? (
+                      <ReadinessBadge readiness={readinessById.get(seller.id)!} />
+                    ) : null}
                     <Link
                       href={`/admin/sellers/${encodeURIComponent(seller.slug)}`}
                       className="font-medium text-emerald-700 hover:underline"

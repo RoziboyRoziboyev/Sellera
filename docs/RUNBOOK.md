@@ -69,6 +69,9 @@ npm run funnel:content:prod -- --dir pilots/namuna --dry-run
 npm run funnel:content:prod -- --dir pilots/namuna --prod
 ```
 
+
+**Tayyorlik kartasi (M18):** `/admin/sellers/<slug>` tepasidagi "Pilotga tayyorlik" kartasi hammasi ✅ bo'lguncha real reklamani yoqmang.
+
 ---
 
 ## 2. Telegram xabari kelmadi — nimani tekshirish
@@ -179,12 +182,13 @@ Meta reklama kabinetida event qiymatlari USD da yuboriladi (bazadagi narxlar esa
     '{usd_rate_uzs}',
     to_jsonb(<KURS>::numeric),
     true
-  )
+  ) || jsonb_build_object('usd_rate_set_at', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
   where workspace_id = '<WORKSPACE_ID>'
     and provider = 'meta_capi'
     and config->>'currency' = 'USD';
   ```
   *(Natija `UPDATE 1` bo'lishi kerak; `UPDATE 0` chiqsa `<WORKSPACE_ID>` yoki valyutani (`config->>'currency' = 'USD'`) tekshiring.)*
+- **Kurs sanasi (M18):** panel, `meta:connect` va `onboard:seller` kurs o'zgarganda `usd_rate_set_at` ni yozadi (kurs o'sha bo'lsa sana o'zgarmaydi). Kurs 7 kundan eski yoki sanasi noma'lum bo'lsa — tayyorlik kartasi va ops xulosasida ⚠️. Kurs eskirgani uchun Meta event'lari to'xtamaydi; Markaziy bank kursini kamida haftada bir yangilang.
 - **Kesh:** Landing sahifasi `60` soniya keshlanadi (`FUNNEL_REVALIDATE_SECONDS`), yangilangan kurs 1 daqiqagacha ko'rinadi.
 
 ---
@@ -430,3 +434,15 @@ Oyda bir marta oxirgi artifactni yuklab olib, **avval lokal Postgres 17 da** tik
      from public.payments where order_id = '<ORDER_UUID>';
      ```
    - Holat o'zgarmagan bo'ladi — qo'lda to'g'rilashdan oldin Claude'ga murojaat qiling.
+
+---
+
+## 17. Kunlik xulosa (`0016_m18_daily_digest.sql`)
+
+- **Qachon:** har kuni 10:03 Toshkent (`sellera-daily-digest`, `3 5 * * *` UTC). Sotuvchi guruhiga — kechagi raqamlar va osilib qolgan buyurtmalar; "Sellera ops" ga — har sotuvchi bo'yicha bitta qator.
+- **Kelmasa nimani tekshirish:**
+  1. Cron: `select jobname, schedule, active from cron.job where jobname = 'sellera-daily-digest';` va `select status, return_message, start_time from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'sellera-daily-digest') order by start_time desc limit 3;`
+  2. Navbat: `select id, workspace_id, status, attempts, last_error, created_at from public.outbox where payload->>'kind' in ('daily_digest','ops_digest') order by id desc limit 10;` — `done` + `last_error` bo'sh bo'lsa xabar ketgan; guruh ulanmagan bo'lsa `skipped` (xabar yo'q).
+  3. Ops guruhi ulanganmi — `/admin/health`. Kecha faollik ham, osilgan buyurtma ham bo'lmasa — sotuvchiga xabar yuborilmaydi (bu normal).
+- **Qo'lda ishga tushirish:** `curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://sellera.uz/api/cron/daily-digest` → `{"ok":true,"data":{"job":"daily-digest","enqueued":N}}`. Shu kuni ikkinchi marta `0` qaytaradi (dedupe) — bu normal.
+- **Osilgan buyurtma bilan nima qilish:** operator Telegram'dagi buyurtma xabarida `Jo'natildi` / `Yetkazildi` / `Qaytdi` ni bosadi (yoki panelda `/admin/orders/<raqam>`). Bekor qilingan bo'lsa — bekor qiling. Chegaralar (24 soat, 7 kun) `m18_stale_limits()` da.

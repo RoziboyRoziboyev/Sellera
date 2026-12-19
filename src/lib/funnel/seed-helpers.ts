@@ -134,7 +134,30 @@ export function buildFunnelWritePlan(input: {
 
 export type MetaCurrencySeedConfig =
   | { currency: "UZS" }
-  | { currency: "USD"; usd_rate_uzs: number };
+  | { currency: "USD"; usd_rate_uzs: number; usd_rate_set_at?: string };
+
+/**
+ * M18: USD kursi qachon o'rnatilganini yozadi. Sana faqat kurs (yoki valyuta) o'zgarganda yangilanadi;
+ * kurs o'sha bo'lsa — eski sana saqlanadi (eski yozuvda sana yo'q bo'lsa, yo'qligicha qoladi).
+ * Meta'ga yuboriladigan qiymatga ta'sir qilmaydi.
+ */
+export function stampUsdRateSetAt(
+  next: MetaCurrencySeedConfig,
+  existingRaw: Record<string, unknown> | null | undefined,
+  nowIso: string,
+): MetaCurrencySeedConfig {
+  if (next.currency !== "USD") {
+    return { currency: "UZS" };
+  }
+  const prev = extractExistingMetaCurrencyConfig(existingRaw);
+  if (prev?.currency === "USD" && prev.usd_rate_uzs === next.usd_rate_uzs) {
+    const prevSetAt = existingRaw?.usd_rate_set_at;
+    return typeof prevSetAt === "string" && prevSetAt
+      ? { currency: "USD", usd_rate_uzs: next.usd_rate_uzs, usd_rate_set_at: prevSetAt }
+      : { currency: "USD", usd_rate_uzs: next.usd_rate_uzs };
+  }
+  return { currency: "USD", usd_rate_uzs: next.usd_rate_uzs, usd_rate_set_at: nowIso };
+}
 
 export interface ParsedMetaCurrencyEnv {
   config: MetaCurrencySeedConfig;
@@ -288,8 +311,10 @@ export async function syncMetaCapiIntegration(
   input: {
     workspaceId: string;
     env: Record<string, string | undefined>;
+    nowIso?: string;
   },
 ): Promise<SyncMetaCapiResult> {
+  const nowIso = input.nowIso ?? new Date().toISOString();
   const token = input.env.META_CAPI_TOKEN?.trim() || "";
   const rawCurrency = input.env.META_CURRENCY?.trim();
   const rawRate = input.env.META_USD_RATE_UZS?.trim();
@@ -308,7 +333,11 @@ export async function syncMetaCapiIntegration(
     const preservedConfig = !hasExplicitConfig
       ? extractExistingMetaCurrencyConfig(existing?.config)
       : null;
-    const effectiveConfig = preservedConfig ?? config;
+    const effectiveConfig = stampUsdRateSetAt(
+      preservedConfig ?? config,
+      existing?.config,
+      nowIso,
+    );
     await store.upsertWithSecret(input.workspaceId, effectiveConfig, secretId);
     return {
       mode: "connected_with_token",
@@ -319,12 +348,14 @@ export async function syncMetaCapiIntegration(
 
   const existing = await store.getExisting(input.workspaceId);
   if (existing) {
-    await store.updateConfigOnly(input.workspaceId, config);
-    return { mode: "config_updated", config };
+    const stamped = stampUsdRateSetAt(config, existing.config, nowIso);
+    await store.updateConfigOnly(input.workspaceId, stamped);
+    return { mode: "config_updated", config: stamped };
   }
 
-  await store.insertConfigOnly(input.workspaceId, config);
-  return { mode: "config_inserted", config };
+  const stamped = stampUsdRateSetAt(config, null, nowIso);
+  await store.insertConfigOnly(input.workspaceId, stamped);
+  return { mode: "config_inserted", config: stamped };
 }
 
 export interface AtmosSecretPayload {

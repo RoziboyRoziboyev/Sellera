@@ -28,6 +28,9 @@ where exists (select 1 from cron.job where jobname = 'sellera-payment-poll');
 select cron.unschedule('sellera-ops-alerts')
 where exists (select 1 from cron.job where jobname = 'sellera-ops-alerts');
 
+select cron.unschedule('sellera-daily-digest')
+where exists (select 1 from cron.job where jobname = 'sellera-daily-digest');
+
 -- Har daqiqada outbox worker ni chaqirish (Vercel /api/cron/outbox, 50s ishlaydi)
 select cron.schedule(
   'sellera-outbox',
@@ -100,6 +103,23 @@ select cron.schedule(
   $$
   select net.http_post(
     url := (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_site_url') || '/api/cron/payment-poll',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_cron_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 10000
+  );
+  $$
+);
+
+-- M18: har kuni 10:03 Toshkent (05:03 UTC) kunlik xulosa (/api/cron/daily-digest)
+select cron.schedule(
+  'sellera-daily-digest',
+  '3 5 * * *',
+  $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_site_url') || '/api/cron/daily-digest',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'sellera_cron_secret')

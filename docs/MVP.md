@@ -289,6 +289,11 @@ Xabar shabloni:
 ```
 Holat emojilari: 🟡 lid · 🧾 to'lov sahifasida · 🔴 tashlab ketilgan · ✅ to'langan · 💳 predoplata · 📦 COD · 🚨 kech to'lov.
 
+**Kunlik xulosa (M18).** Har kuni 10:03 Toshkent `enqueue_daily_digests()` (`0016`) navbatga qo'yadi:
+- sotuvchi guruhiga (faol voronka + ulangan guruh): kechagi lid / COD / onlayn, jo'natildi / yetkazildi / qaytdi, 30 kunlik vykup va "osilib qolgan" buyurtmalar — tasdiqlangan, lekin 24 soatdan beri jo'natilmagan; jo'natilgan, 7 kundan beri yakunlanmagan (har ro'yxatda ≤20 raqam, "va yana N ta"). Faqat buyurtma raqamlari, ism/telefon/manzil yo'q, tugmasiz. Kechagi faollik ham, osilgan buyurtma ham bo'lmasa — yuborilmaydi. Guruh ulanmagan bo'lsa — darhol `skipped`.
+- "Sellera ops" ga (ulangan bo'lsa) bitta xabar: har faol sotuvchiga qator (lid, yo'qolgan, osilgan, qizil ogohlantirishlar — Telegram ulanmagan, USD kursi yo'q/eski/sanasi noma'lum).
+- Dedupe: `digest:<workspace_id>:<sana>` va `ops_digest:<sana>` — bir kunda bitta xabar.
+
 ---
 
 ## 9. Meta Pixel + Conversions API
@@ -326,7 +331,7 @@ COD buyurtma uchun Purchase — operator Telegram'da `delivered` belgilaganda (k
 - Yozish: `enqueue(tx, { workspaceId, topic, orderId, payload, dedupeKey })` — biznes o'zgarishi bilan bitta tranzaksiyada. `dedupe_key` takrorlansa e'tiborsiz.
 - Tez yo'l: so'rov tugagach `after()` ichida shu yozuvni bir marta sinash.
 - Worker (`/api/cron/outbox`, har daqiqa, 50 soniya ishlaydi): `select ... where status='pending' and next_attempt_at<=now() order by id limit 50 for update skip locked` → `processing` → handler → `done` | xato: `attempts+1`, `next_attempt_at = now() + min(2^attempts, 60) daqiqa`; 8 urinishdan keyin `dead`.
-- `pg_cron` (`supabase/cron.sql`): har daqiqa `outbox` va `abandon`, har 5 daqiqa `payment-poll` va `ops-alerts` — `net.http_post` bilan Vercel URL'ga.
+- `pg_cron` (`supabase/cron.sql`): har daqiqa `outbox` va `abandon`, har 5 daqiqa `payment-poll` va `ops-alerts`, har kuni 10:03 Toshkent (`3 5 * * *` UTC) `daily-digest` — `net.http_post` bilan Vercel URL'ga.
 
 **Abandon cron**: `stage in (lead_captured, checkout_opened)` va `created_at < now() - abandon_after_sec` yoki `stage = payment_started` va `payment_started_at < now() - payment_wait_sec` → `abandoned` (transitions orqali, `for update skip locked`).
 
@@ -372,6 +377,7 @@ ADMIN_EMAILS=
   - **M15 (Pilot nazorati):** ulanmagan guruhda lid xabarini kutish (`retryAfterSec: 300`), Telegram'siz voronkani faollashtirish taqiqi, "Sellera ops" ogohlantirish guruhi (`/admin/health`, `/start ops_<kod>`, `enqueue_ops_alerts` cron).
   - **M16 (COD yakuni):** `/admin/orders/[number]` da tasdiq oynali `Jo'natildi` / `Yetkazildi, pul olindi` / `Qaytdi` tugmalari (`admin_audit_log`), `/admin/pilot` da `fulfillment_metrics` ("COD yakuni" va vykup %).
   - **M17 (Xavfsiz chiqarish):** `GET /api/health` javobiga `schema: { expected, db, ok }` qo'shiladi (`db < expected` yoki `null` bo'lsa HTTP `503`), `/admin/health` da "Baza versiyasi" kartochkasi va qizil ogohlantirish; `_arm` hodisalari panel va kabinet tarixida yashiriladi.
+  - **M18 (Pilotga tayyorlik):** `/admin/sellers/[slug]` tepasida 10 qatorli "Pilotga tayyorlik" kartasi (faqat ko'rish: voronka, Telegram ulanishi va 7 kunlik yetkazish, yo'qolgan lid, Pixel, CAPI, USD kursi ≤7 kun, kabinet a'zosi, test lid, osilgan buyurtmalar), `/admin/sellers` ro'yxatida "Tayyor / N muammo" belgisi. Meta config'da `usd_rate_set_at` — faqat kurs o'zgarganda yoziladi.
 
 ---
 
@@ -574,6 +580,12 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `.github/workflows/migration-gate.yml`: migratsiyasiz PR yashil, migratsiyali PR `db:prod-applied` label'siz qizil, label bilan yashil.
 - [ ] `0015_m17_schema_guard.sql` (`schema_migrations`, `schema_version()`, `enqueue_ops_alert`), `EXPECTED_SCHEMA_VERSION = 15`, `/api/health` baza orqada bo'lsa 503.
 - [ ] Webhook `PRICE_MISMATCH` → HTTP 200 + `show_alert` + `enqueue_ops_alert`; `_arm` hodisalari panel va kabinet tarixida ko'rinmaydi.
+
+### M18 — Pilotga tayyorlik (kunlik xulosa, osilgan buyurtmalar, tayyorlik kartasi)
+**Qabul mezonlari:**
+- [ ] `0016_m18_daily_digest.sql` (`enqueue_daily_digests`, `m18_stale_limits`, `enqueue_ops_alert` da `is distinct from`), `smoke_m18.sql`, `EXPECTED_SCHEMA_VERSION = 16`.
+- [ ] `/api/cron/daily-digest` + `sellera-daily-digest` cron; sotuvchi va ops xulosalari, shaxsiy ma'lumotsiz, dedupe.
+- [ ] `/admin/sellers/[slug]` da "Pilotga tayyorlik" kartasi, ro'yxatda belgi; `usd_rate_set_at` faqat kurs o'zgarganda.
 
 ---
 
