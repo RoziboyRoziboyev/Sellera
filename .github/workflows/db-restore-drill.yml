@@ -162,7 +162,7 @@ jobs:
                 if (f[idx] ~ /^[0-9a-f-]+$/) print "insert into auth.users (id) values (\x27" f[idx] "\x27) on conflict do nothing;";
               }
             ' \
-            | psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -q
+            | psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -q 2>/dev/null || { echo "auth.users stub: insert xato (tafsilot yashirilgan)" >&2; exit 1; }
 
           RESTORE_RC=0
           /usr/lib/postgresql/17/bin/pg_restore \
@@ -181,11 +181,18 @@ jobs:
             UNEXPECTED_ERRORS="$(grep -E '^pg_restore: error:' "$RESTORE_ERR" | grep -vF 'schema "public" already exists' || true)"
             IGNORED_LINE="$(grep -E '^pg_restore: warning: errors ignored on restore:' "$RESTORE_ERR" || true)"
             if [ -n "$UNEXPECTED_ERRORS" ]; then
-              echo "pg_restore unexpected error:" >&2
-              printf '%s\n' "$UNEXPECTED_ERRORS" >&2
+              SAFE="$(printf '%s\n' "$UNEXPECTED_ERRORS" \
+                | sed -E "s/\"[^\"]*\"/\"…\"/g; s/'[^']*'/'…'/g; s/\([^)]*\)=\([^)]*\)/(…)=(…)/g" \
+                | cut -c1-200 | head -n 10)"
+              echo "pg_restore: $(printf '%s\n' "$UNEXPECTED_ERRORS" | wc -l) ta kutilmagan xato:" >&2
+              printf '%s\n' "$SAFE" >&2
               exit 1
             fi
-            if [ -n "$IGNORED_LINE" ] && [ "$IGNORED_LINE" != "pg_restore: warning: errors ignored on restore: 1" ]; then
+            if [ -z "$IGNORED_LINE" ]; then
+              echo "pg_restore RC=${RESTORE_RC}, sababi aniqlanmadi" >&2
+              exit 1
+            fi
+            if [ "$IGNORED_LINE" != "pg_restore: warning: errors ignored on restore: 1" ]; then
               echo "pg_restore ignored more than 1 error: ${IGNORED_LINE}" >&2
               exit 1
             fi
