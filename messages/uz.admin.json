@@ -578,6 +578,7 @@
       "methodsTitle": "To'lov usullari (placed)",
       "placedTotal": "Jami placed",
       "methodCod": "Yetkazganda to'lash (COD)",
+      "methodOperatorCod": "Operator orqali COD",
       "methodFull": "Atmos to'liq",
       "methodPrepay": "Atmos predoplata",
       "onlineShare": "Onlayn/predoplata ulushi",

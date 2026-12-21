@@ -38,8 +38,8 @@ begin
     raise exception 'SMOKE_M17_FAIL: anon/authenticated schema_version() ni chaqira oladi';
   end if;
 
-  if has_function_privilege('anon', 'public.enqueue_ops_alert(uuid,uuid,text)', 'EXECUTE')
-     or has_function_privilege('authenticated', 'public.enqueue_ops_alert(uuid,uuid,text)', 'EXECUTE') then
+  if has_function_privilege('anon', 'public.enqueue_ops_alert(uuid,uuid,text,text)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.enqueue_ops_alert(uuid,uuid,text,text)', 'EXECUTE') then
     raise exception 'SMOKE_M17_FAIL: anon/authenticated enqueue_ops_alert ni chaqira oladi';
   end if;
 

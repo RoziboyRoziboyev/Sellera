@@ -16,8 +16,8 @@ declare
   v_caught boolean;
 begin
   -- 1) Schema version va schema_migrations
-  if public.schema_version() <> 19 then
-    raise exception 'SMOKE_M24_FAIL: schema_version() = %, kutilgan 19', public.schema_version();
+  if public.schema_version() < 19 then
+    raise exception 'SMOKE_M24_FAIL: schema_version() = %, kutilgan >= 19', public.schema_version();
   end if;
   select count(*) into v_cnt from public.schema_migrations where version = 19;
   if v_cnt <> 1 then

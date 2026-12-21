@@ -541,3 +541,29 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
    - Sabab tugmalari xabar keyingi marta yangilanguncha turadi; 120 soniyadan keyin bosilgan sabab ham qabul qilinadi. Bekor qilmaslik uchun ↩️ Orqaga bosiladi.
    - Agar xaridor shu do'kondan avval ham buyurtma bergan bo'lsa, Telegram xabarida telefon raqamidan keyin `🔁 Avval: N ta` (qaytarish bo'lsa `⚠️` bilan) va ochiq buyurtmasi bo'lsa `⏳ Ochiq buyurtmasi bor: N ta` qatori chiqadi.
    - Bekor qilish sabablari statistikasi `/admin/pilot` va `/kabinet` da ("Shu davrda kelgan lidlardan") ko'rinadi; M24 dan oldin bekor qilingan buyurtmalar "Sabab ko'rsatilmagan" qatorida sanaladi.
+
+## 22. Operator COD tasdig'i (`0020_m25_operator_cod.sql`)
+
+1. **Production'ga qo'llash va tekshirish:**
+   - Tartib: Claude tekshiradi → asoschi tasdig'i → Supabase Dashboard → **SQL Editor** da `supabase/migrations/0020_m25_operator_cod.sql` → `db:prod-applied` label → **darhol** merge.
+   - `apply_telegram_action` 6-parametrli imzosi o'zgarmaydi; `enqueue_ops_alert` ga `p_action default 'deliver'` qo'shilgani uchun eski 3-parametrli chaqiruvlar ham oraliq davrda uzluksiz ishlaydi.
+   ```sql
+   select public.schema_version();
+   -- kutilgan: 20
+
+   select
+     has_function_privilege('anon', 'public.apply_telegram_action(uuid,uuid,text,text,bigint,text)', 'EXECUTE') as tg_anon,
+     has_function_privilege('authenticated', 'public.apply_telegram_action(uuid,uuid,text,text,bigint,text)', 'EXECUTE') as tg_auth,
+     has_function_privilege('service_role', 'public.apply_telegram_action(uuid,uuid,text,text,bigint,text)', 'EXECUTE') as tg_sr,
+     to_regprocedure('public.enqueue_ops_alert(uuid,uuid,text)') is null as old_alert_removed,
+     has_function_privilege('anon', 'public.enqueue_ops_alert(uuid,uuid,text,text)', 'EXECUTE') as alert_anon,
+     has_function_privilege('authenticated', 'public.enqueue_ops_alert(uuid,uuid,text,text)', 'EXECUTE') as alert_auth,
+     has_function_privilege('service_role', 'public.enqueue_ops_alert(uuid,uuid,text,text)', 'EXECUTE') as alert_sr;
+   -- kutilgan: false, false, true, true, false, false, true
+   ```
+2. **Ishlash qoidasi:**
+   - Operator Telegram guruhda `✅ Tasdiqlash` bossa, `lead_captured`, `checkout_opened` yoki `abandoned` holatidagi lid avtomatik `stage = 'placed'`, `payment_method = 'cod'`, `fulfillment_status = 'confirmed'` bo'ladi (summa lid paytida qotirilgan `subtotal_tiyin + lead_delivery_fee_tiyin`, chegirma `0`).
+   - `stage = 'payment_started'` (xaridor onlayn to'lov sahifasida) bo'lsa, tasdiq rad etiladi: **"Mijoz hozir onlayn to'layapti — 15 daqiqa kuting."**
+   - `PRICE_MISMATCH` bo'lsa, buyurtma o'zgarmaydi va ops guruhga `"Tasdiqlash bosilganda bazada summa invarianti buzildi"` ogohlantirishi boradi (`RUNBOOK: PRICE_MISMATCH`).
+   - Operator yo'lida 🚨 "qo'ng'iroq qilmang" `telegram.reply` yuborilmaydi.
+   - `/admin/pilot` → "To'lov usullari (placed)" kartasida `Yetkazganda to'lash (COD)` ostida `Operator orqali COD` soni (`order_events.data->>'via' = 'operator'`) ko'rinadi.

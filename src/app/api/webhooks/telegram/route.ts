@@ -10,6 +10,7 @@ import {
   assertTransition,
   InvalidTransitionError,
   type FulfillmentStatus,
+  type OrderStage,
 } from "@/lib/orders/transitions";
 import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
 
@@ -179,6 +180,47 @@ async function finalizeWebhookLog(
       err instanceof Error ? err.message : "Noma'lum xato",
     );
   }
+}
+
+async function handlePriceMismatch(params: {
+  db: ReturnType<typeof adminDb>;
+  workspaceId: string;
+  orderId: string;
+  action: "deliver" | "confirm";
+  callbackQueryId: string;
+  logId: number | null;
+}): Promise<Response> {
+  let alertErrMsg: string | null = null;
+  try {
+    const { error: alertErr } = await params.db.rpc("enqueue_ops_alert", {
+      p_workspace_id: params.workspaceId,
+      p_order_id: params.orderId,
+      p_alert: "price_mismatch",
+      p_action: params.action,
+    });
+    if (alertErr) {
+      alertErrMsg = alertErr.message;
+    } else {
+      scheduleAfter(() => runOrderOutboxFastPath(params.orderId));
+    }
+  } catch (err) {
+    alertErrMsg = err instanceof Error ? err.message : "Noma'lum xato";
+  }
+
+  const mismatchPayload = {
+    method: "answerCallbackQuery",
+    callback_query_id: params.callbackQueryId,
+    text: "Buyurtma summasida nomuvofiqlik — holat o'zgarmadi. Asoschiga xabar yuborildi, tugmani qayta bosmang.",
+    show_alert: true,
+  };
+  await finalizeWebhookLog(params.logId, {
+    workspace_id: params.workspaceId,
+    response: mismatchPayload,
+    error: alertErrMsg
+      ? `PRICE_MISMATCH; alert: ${alertErrMsg.slice(0, 120)}`
+      : "PRICE_MISMATCH",
+  });
+  return Response.json(mismatchPayload);
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -422,6 +464,23 @@ export async function POST(request: Request): Promise<Response> {
         action === "ship" || action === "deliver" || action === "return";
       try {
         if (action === "confirm" && currentStatus === "new") {
+          const currentStage = orderRow.stage as OrderStage;
+          if (currentStage === "payment_started") {
+            const busyPayload = {
+              method: "answerCallbackQuery",
+              callback_query_id: cq.id,
+              text: "Mijoz hozir onlayn to'layapti — 15 daqiqa kuting.",
+              show_alert: true,
+            };
+            await finalizeWebhookLog(logId, {
+              workspace_id: workspaceIdForLog,
+              response: busyPayload,
+            });
+            return Response.json(busyPayload);
+          }
+          if (currentStage !== "placed") {
+            assertTransition("stage", currentStage, "placed");
+          }
           assertTransition("fulfillment_status", currentStatus, "confirmed");
         } else if (action === "cancel" && currentStatus !== "cancelled") {
           assertTransition("fulfillment_status", currentStatus, "cancelled");
@@ -497,37 +556,14 @@ export async function POST(request: Request): Promise<Response> {
             return Response.json(busyPayload);
           }
           if (fulfillErr.message.includes("PRICE_MISMATCH")) {
-            let alertErrMsg: string | null = null;
-            try {
-              const { error: alertErr } = await db.rpc("enqueue_ops_alert", {
-                p_workspace_id: ws.id,
-                p_order_id: orderId,
-                p_alert: "price_mismatch",
-              });
-              if (alertErr) {
-                alertErrMsg = alertErr.message;
-              } else {
-                scheduleAfter(() => runOrderOutboxFastPath(orderId));
-              }
-            } catch (err) {
-              alertErrMsg =
-                err instanceof Error ? err.message : "Noma'lum xato";
-            }
-
-            const mismatchPayload = {
-              method: "answerCallbackQuery",
-              callback_query_id: cq.id,
-              text: "Buyurtma summasida nomuvofiqlik — holat o'zgarmadi. Asoschiga xabar yuborildi, tugmani qayta bosmang.",
-              show_alert: true,
-            };
-            await finalizeWebhookLog(logId, {
-              workspace_id: workspaceIdForLog,
-              response: mismatchPayload,
-              error: alertErrMsg
-                ? `PRICE_MISMATCH; alert: ${alertErrMsg.slice(0, 120)}`
-                : "PRICE_MISMATCH",
+            return handlePriceMismatch({
+              db,
+              workspaceId: String(ws.id),
+              orderId,
+              action: "deliver",
+              callbackQueryId: cq.id,
+              logId,
             });
-            return Response.json(mismatchPayload);
           }
           if (fulfillErr.message.includes("INVALID_TRANSITION")) {
             const invalidPayload = {
@@ -631,6 +667,43 @@ export async function POST(request: Request): Promise<Response> {
       );
 
       if (actionErr) {
+        if (actionErr.message.includes("PAYMENT_IN_PROGRESS")) {
+          const busyPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text: "Mijoz hozir onlayn to'layapti — 15 daqiqa kuting.",
+            show_alert: true,
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: busyPayload,
+          });
+          return Response.json(busyPayload);
+        }
+        if (actionErr.message.includes("ALREADY_PAID_PARTIAL")) {
+          const partialPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text: "Buyurtmani tasdiqlab bo'lmadi — to'lov holatini tekshiring.",
+            show_alert: true,
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: partialPayload,
+            error: "ALREADY_PAID_PARTIAL",
+          });
+          return Response.json(partialPayload);
+        }
+        if (actionErr.message.includes("PRICE_MISMATCH")) {
+          return handlePriceMismatch({
+            db,
+            workspaceId: String(ws.id),
+            orderId,
+            action: "confirm",
+            callbackQueryId: cq.id,
+            logId,
+          });
+        }
         if (actionErr.message.includes("INVALID_CANCEL_REASON")) {
           const invalidReasonPayload = {
             method: "answerCallbackQuery",
