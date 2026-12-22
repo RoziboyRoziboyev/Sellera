@@ -166,6 +166,7 @@ Yaxlitlash: so'mga (100 tiyin) qadar, `Math.round`. Barcha hisob `bigint`.
 | payment_status | unpaid, partially_paid | paid | COD `delivered` bilan birga (naqd pul olindi) |
 | fulfillment_status | new | confirmed | Telegram "Tasdiqlash" |
 | fulfillment_status | new, confirmed | cancelled | Telegram "Bekor" |
+| fulfillment_status | cancelled | new | xaridor o'zi COD rasmiylashtirdi yoki to'lovi keldi (`0022` trigger; operator qila olmaydi) |
 | fulfillment_status | confirmed | shipped | Telegram "🚚 Jo'natildi" yoki panel (`placed` buyurtmada) |
 | fulfillment_status | shipped | delivered | Telegram "📬 Yetkazildi" (2 marta bosish) yoki panel |
 | fulfillment_status | shipped | returned | Telegram "↩️ Qaytdi" (2 marta bosish) yoki panel |
@@ -188,6 +189,7 @@ Boshqa barcha o'tishlar `InvalidTransitionError` beradi.
 | shipped | `telegram.edit` 🚚, `crm.update` |
 | delivered | `telegram.edit` 📬, `capi.send` Purchase (`capi:Purchase:<id>`, `payment_method: 'cod'` agar naqd to'lov yaratilsa), `crm.update` |
 | returned | `telegram.edit` ↩️, `crm.update` (CAPI yo'q) |
+| cancelled → new (xaridor qaytdi) | yuqoridagilar + `telegram.edit`, `telegram.reply` 🔄, `crm.update` |
 
 Har bir o'tish `order_events` ga yoziladi.
 
@@ -670,3 +672,9 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Telegram bot nomi (`@SelleraUzBot` band emasmi) — M4 dan oldin.
 - [ ] 3 ta pilot sotuvchi va ularning mahsulot rasmlari/matnlari — M9 dan oldin.
 - [ ] Sellera "elektron tijorat operatori" toifasiga kiradimi (885-son qaror, NAPP reyestri) — yurist, pilotdan oldin.
+
+### M28.1 — Audit tuzatishlari
+
+- [ ] Operator bekor qilgan buyurtmani xaridor COD bilan rasmiylashtirsa yoki to'lasa, `fulfillment_status` shu tranzaksiyada `cancelled → new` bo'ladi, `cancel_reason` tozalanadi, guruhga 🔄 javob boradi. Allaqachon `placed` bo'lib bekor qilingan buyurtmani takroriy COD so'rovi ochmaydi.
+- [ ] Telegram va Atmos webhook'lari tanasi hajm bilan cheklanadi (`src/lib/webhooks/body.ts`): imzosiz Telegram so'rovi 4 KB, Atmos 16 KB, imzoli Telegram 256 KB. Oshsa `webhook_logs` ga faqat boshlanishi va hajmi yoziladi.
+- [ ] `0022_m28_1_revive_cancelled.sql` va `smoke_m28_1.sql` CI'da o'tadi; `EXPECTED_SCHEMA_VERSION = 22`.

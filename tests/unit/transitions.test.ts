@@ -45,6 +45,7 @@ describe("order state machine (docs/MVP.md 5.1)", () => {
       ["new", "confirmed"],
       ["new", "cancelled"],
       ["confirmed", "cancelled"],
+      ["cancelled", "new"],
     ];
     for (const [from, to] of allowedFulfillment) {
       expect(canTransition("fulfillment_status", from, to)).toBe(true);
@@ -93,7 +94,6 @@ describe("order state machine (docs/MVP.md 5.1)", () => {
     const forbiddenFulfillment: Array<[FulfillmentStatus, FulfillmentStatus]> =
       [
         ["cancelled", "confirmed"],
-        ["cancelled", "new"],
         ["confirmed", "new"],
         ["new", "delivered"],
       ];

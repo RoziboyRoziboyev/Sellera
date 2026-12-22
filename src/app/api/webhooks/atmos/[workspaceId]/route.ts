@@ -12,6 +12,12 @@ import {
   isAtmosIpAllowed,
   loadAtmosProviderContext,
 } from "@/lib/payments/atmos";
+import {
+  ATMOS_MAX_BODY_BYTES,
+  limitLogHeaders,
+  readWebhookBody,
+  webhookLogBody,
+} from "@/lib/webhooks/body";
 
 const SECRET_HEADER_KEYS = new Set(["authorization", "cookie"]);
 const uuidSchema = z.string().uuid();
@@ -73,14 +79,7 @@ export async function POST(
   const validWorkspaceId = uuidSchema.safeParse(workspaceId).success;
   const safeHeaders = sanitizeHeaders(request.headers);
 
-  let rawBody: unknown = { raw_invalid: true };
-  let validJson = true;
-  try {
-    const rawText = await request.text();
-    rawBody = rawText ? (JSON.parse(rawText) as unknown) : {};
-  } catch {
-    validJson = false;
-  }
+  const body = await readWebhookBody(request, ATMOS_MAX_BODY_BYTES);
 
   const db = adminDb();
   let logId: number | null = null;
@@ -90,8 +89,8 @@ export async function POST(
       .insert({
         provider: "atmos",
         workspace_id: validWorkspaceId ? workspaceId : null,
-        headers: safeHeaders,
-        body: rawBody,
+        headers: limitLogHeaders(safeHeaders),
+        body: webhookLogBody(body, ATMOS_MAX_BODY_BYTES),
         signature_ok: false,
       })
       .select("id")
@@ -112,8 +111,12 @@ export async function POST(
     return Response.json(res);
   }
 
-  if (!validJson) {
-    const res = { status: 0, message: "JSON yaroqsiz" };
+  if (body.kind !== "json") {
+    const res = {
+      status: 0,
+      message:
+        body.kind === "too_large" ? "So'rov hajmi juda katta" : "JSON yaroqsiz",
+    };
     await finalizeWebhookLog(logId, { response: res, error: res.message });
     return Response.json(res);
   }
@@ -138,7 +141,7 @@ export async function POST(
     }
 
     const provider = createAtmosProvider();
-    const cb = await provider.handleCallback(ctx, rawBody);
+    const cb = await provider.handleCallback(ctx, body.value);
     if (!cb.ok) {
       const res = { status: 0, message: cb.reason ?? "Imzo noto'g'ri" };
       await finalizeWebhookLog(logId, {

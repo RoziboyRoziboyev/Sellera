@@ -589,3 +589,9 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
    - Tahrir faqat `stage = 'placed'` va `fulfillment_status in ('new', 'confirmed')` bo'lganda va mijoz o'chirilmagan bo'lsa ishlaydi (`shipped` va keyin qulflanadi).
    - Saqlangach `orders` va `customers` bitta tranzaksiyada yangilanadi, Telegram kartasi qayta yuboriladi (`telegram.edit`). `order_events`, `admin_audit_log` va outbox payload'ida manzil/izoh matni saqlanmaydi — faqat o'zgargan maydon nomlari yoziladi.
    - Parallel tahrirda `STALE_ORDER` chiqsa sahifani yangilab qayta urining.
+
+## 24. Bekor qilingan buyurtma qayta ochilishi (`0022_m28_1_revive_cancelled.sql`)
+
+1. Guruhda 🔄 xabari: operator bekor qilgan lidni xaridor saytda o'zi rasmiylashtirgan (yoki to'lagan). Buyurtma yana `new` — odatdagidek tasdiqlang yoki yana bekor qiling.
+2. Qo'llash tartibi 23-bo'limdagidek: SQL Editor (SHA-256) → `db:prod-applied` → merge → `/api/health` (`expected 22, db 22`). Migratsiya faqat ikkita trigger qo'shadi, eski kod bilan ham ishlaydi.
+3. Eski qotib qolganlarni topish: `select number from orders where stage='placed' and fulfillment_status='cancelled' and placed_at > (select max(created_at) from order_events e where e.order_id=orders.id and e.type='fulfillment' and e.to_value='cancelled');`

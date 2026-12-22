@@ -13,6 +13,13 @@ import {
   type OrderStage,
 } from "@/lib/orders/transitions";
 import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
+import {
+  UNTRUSTED_LOG_BODY_BYTES,
+  limitLogHeaders,
+  readWebhookBody,
+  WEBHOOK_MAX_BODY_BYTES,
+  webhookLogBody,
+} from "@/lib/webhooks/body";
 
 const SECRET_HEADER_KEYS = new Set([
   "x-telegram-bot-api-secret-token",
@@ -227,14 +234,10 @@ export async function POST(request: Request): Promise<Response> {
   const signatureOk = verifyTelegramSecret(request);
   const safeHeaders = sanitizeHeaders(request.headers);
 
-  let rawBody: unknown = { raw_invalid: true };
-  let validJson = true;
-  try {
-    const rawText = await request.text();
-    rawBody = rawText ? (JSON.parse(rawText) as unknown) : {};
-  } catch {
-    validJson = false;
-  }
+  const body = await readWebhookBody(
+    request,
+    signatureOk ? WEBHOOK_MAX_BODY_BYTES : UNTRUSTED_LOG_BODY_BYTES,
+  );
 
   const db = adminDb();
   let logId: number | null = null;
@@ -243,8 +246,11 @@ export async function POST(request: Request): Promise<Response> {
       .from("webhook_logs")
       .insert({
         provider: "telegram",
-        headers: safeHeaders,
-        body: rawBody,
+        headers: limitLogHeaders(safeHeaders),
+        body: webhookLogBody(
+          body,
+          signatureOk ? WEBHOOK_MAX_BODY_BYTES : UNTRUSTED_LOG_BODY_BYTES,
+        ),
         signature_ok: signatureOk,
       })
       .select("id")
@@ -264,12 +270,18 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ ok: false }, { status: 401 });
   }
 
-  if (!validJson) {
+  if (body.kind === "too_large") {
+    // 200: aks holda Telegram shu update'ni qayta-qayta yuboradi.
+    await finalizeWebhookLog(logId, { error: "Update hajmi juda katta" });
+    return Response.json({ ok: true });
+  }
+
+  if (body.kind === "invalid") {
     await finalizeWebhookLog(logId, { error: "JSON yaroqsiz" });
     return Response.json({ ok: false }, { status: 400 });
   }
 
-  const parsed = telegramUpdateSchema.safeParse(rawBody);
+  const parsed = telegramUpdateSchema.safeParse(body.value);
   if (!parsed.success) {
     await finalizeWebhookLog(logId, { error: "Update sxemasi mos emas" });
     return Response.json({ ok: true });
