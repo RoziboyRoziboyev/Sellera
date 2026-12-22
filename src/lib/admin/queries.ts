@@ -199,6 +199,32 @@ export async function getAdminOverview(
   };
 }
 
+export type OrderAddressField = "region" | "district" | "address" | "comment";
+
+const ALLOWED_ADDRESS_FIELDS = new Set<string>([
+  "region",
+  "district",
+  "address",
+  "comment",
+]);
+
+export function extractAllowedAddressFields(
+  data: unknown,
+): OrderAddressField[] | undefined {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return undefined;
+  }
+  const rawFields = (data as Record<string, unknown>).fields;
+  if (!Array.isArray(rawFields)) return undefined;
+  const fields: OrderAddressField[] = [];
+  for (const item of rawFields) {
+    if (typeof item === "string" && ALLOWED_ADDRESS_FIELDS.has(item)) {
+      fields.push(item as OrderAddressField);
+    }
+  }
+  return fields.length > 0 ? fields : undefined;
+}
+
 export interface AdminOrderRow {
   id: string;
   number: number;
@@ -213,6 +239,7 @@ export interface AdminOrderRow {
   customerName: string;
   customerPhoneDisplay: string;
   location: string;
+  addressMissing: boolean;
   stage: string;
   paymentStatus: string;
   fulfillmentStatus: string;
@@ -329,6 +356,11 @@ export async function getAdminOrders(
       row.funnel_offers as { title?: string } | Array<{ title?: string }> | null,
     );
     const locParts = [row.region, row.district].filter(Boolean).map(String);
+    const erased = isErasedPhone(String(row.customer_phone));
+    const hasRegion = Boolean(row.region && String(row.region).trim());
+    const hasDistrict = Boolean(row.district && String(row.district).trim());
+    const stage = String(row.stage);
+    const fulfillmentStatus = String(row.fulfillment_status);
 
     return {
       id: String(row.id),
@@ -343,14 +375,19 @@ export async function getAdminOrders(
       totalFormatted: formatMoney(
         parseDbTiyin(row.total_tiyin as string | number | null),
       ),
-      customerName: isErasedPhone(String(row.customer_phone))
+      customerName: erased
         ? ERASED_CUSTOMER_NAME
         : String(row.customer_name),
       customerPhoneDisplay: displayPhone(String(row.customer_phone)),
       location: locParts.length > 0 ? locParts.join(", ") : "—",
-      stage: String(row.stage),
+      addressMissing:
+        stage === "placed" &&
+        (fulfillmentStatus === "new" || fulfillmentStatus === "confirmed") &&
+        !erased &&
+        (!hasRegion || !hasDistrict),
+      stage,
       paymentStatus: String(row.payment_status),
-      fulfillmentStatus: String(row.fulfillment_status),
+      fulfillmentStatus,
       paymentMethod: row.payment_method ? String(row.payment_method) : null,
       utmCampaign: row.utm_campaign ? String(row.utm_campaign) : null,
     };
@@ -382,12 +419,18 @@ export interface AdminOrderDetailData {
     fulfillmentStatus: string;
     paymentMethod: string | null;
     createdAt: string;
+    updatedAt: string;
     shippedAt: string | null;
     deliveredAt: string | null;
     returnedAt: string | null;
     cancelReason: string | null;
     customerName: string;
     customerPhoneDisplay: string;
+    erased: boolean;
+    region: string | null;
+    district: string | null;
+    address: string | null;
+    customerComment: string | null;
     location: string;
     utmSource: string | null;
     utmMedium: string | null;
@@ -410,6 +453,7 @@ export interface AdminOrderDetailData {
     toValue: string | null;
     actor: string;
     createdAt: string;
+    changedFields?: OrderAddressField[];
   }>;
   payments: Array<{
     id: string;
@@ -470,13 +514,19 @@ export async function getAdminOrderDetail(
         fulfillmentStatus: match.fulfillment,
         paymentMethod: "cod",
         createdAt: "2026-12-14T10:00:00.000Z",
+        updatedAt: "2026-12-14T10:05:00.000000+00:00",
         shippedAt: match.fulfillment === "shipped" || match.fulfillment === "delivered" ? "2026-12-14T11:00:00.000Z" : null,
         deliveredAt: match.fulfillment === "delivered" ? "2026-12-14T12:00:00.000Z" : null,
         returnedAt: null,
         cancelReason: null,
         customerName: "Ali Valiyev",
         customerPhoneDisplay: "+998 90 123 45 67",
-        location: "Toshkent, Chilonzor",
+        erased: false,
+        region: "Toshkent shahri",
+        district: "Chilonzor tumani",
+        address: null,
+        customerComment: null,
+        location: "Toshkent shahri, Chilonzor tumani",
         utmSource: "fb",
         utmMedium: null,
         utmCampaign: null,
@@ -505,7 +555,7 @@ export async function getAdminOrderDetail(
   const { data: orderRow, error: orderErr } = await db
     .from("orders")
     .select(
-      "id, number, workspace_id, customer_id, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, cod_tiyin, stage, payment_status, fulfillment_status, payment_method, created_at, shipped_at, delivered_at, returned_at, cancel_reason, customer_name, customer_phone, region, district, utm_source, utm_medium, utm_campaign, utm_content, utm_term, workspaces(name, slug), products(name), funnels(slug), funnel_offers(title)",
+      "id, number, workspace_id, customer_id, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, cod_tiyin, stage, payment_status, fulfillment_status, payment_method, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, customer_name, customer_phone, region, district, address, customer_comment, utm_source, utm_medium, utm_campaign, utm_content, utm_term, workspaces(name, slug), products(name), funnels(slug), funnel_offers(title)",
     )
     .eq("number", orderNumber)
     .maybeSingle();
@@ -595,6 +645,7 @@ export async function getAdminOrderDetail(
         ? String(orderRow.payment_method)
         : null,
       createdAt: String(orderRow.created_at),
+      updatedAt: String(orderRow.updated_at),
       shippedAt: orderRow.shipped_at ? String(orderRow.shipped_at) : null,
       deliveredAt: orderRow.delivered_at ? String(orderRow.delivered_at) : null,
       returnedAt: orderRow.returned_at ? String(orderRow.returned_at) : null,
@@ -605,6 +656,13 @@ export async function getAdminOrderDetail(
         ? ERASED_CUSTOMER_NAME
         : String(orderRow.customer_name),
       customerPhoneDisplay: displayPhone(String(orderRow.customer_phone)),
+      erased: isErasedPhone(String(orderRow.customer_phone)),
+      region: orderRow.region ? String(orderRow.region) : null,
+      district: orderRow.district ? String(orderRow.district) : null,
+      address: orderRow.address ? String(orderRow.address) : null,
+      customerComment: orderRow.customer_comment
+        ? String(orderRow.customer_comment)
+        : null,
       location: locParts.length > 0 ? locParts.join(", ") : "—",
       utmSource: orderRow.utm_source ? String(orderRow.utm_source) : null,
       utmMedium: orderRow.utm_medium ? String(orderRow.utm_medium) : null,
@@ -643,14 +701,22 @@ export async function getAdminOrderDetail(
           data: (ev as { data?: unknown }).data,
         }),
       )
-      .map((ev) => ({
-        id: Number(ev.id),
-        type: String(ev.type),
-        fromValue: ev.from_value ? String(ev.from_value) : null,
-        toValue: ev.to_value ? String(ev.to_value) : null,
-        actor: String(ev.actor),
-        createdAt: String(ev.created_at),
-      })),
+      .map((ev) => {
+        const type = String(ev.type);
+        const changedFields =
+          type === "address"
+            ? extractAllowedAddressFields((ev as { data?: unknown }).data)
+            : undefined;
+        return {
+          id: Number(ev.id),
+          type,
+          fromValue: ev.from_value ? String(ev.from_value) : null,
+          toValue: ev.to_value ? String(ev.to_value) : null,
+          actor: String(ev.actor),
+          createdAt: String(ev.created_at),
+          ...(changedFields ? { changedFields } : {}),
+        };
+      }),
     payments: (paymentsRes.data ?? []).map((pay) => ({
       id: String(pay.id),
       provider: String(pay.provider),

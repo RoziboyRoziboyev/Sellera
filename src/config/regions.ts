@@ -295,3 +295,15 @@ export const UZ_REGIONS: readonly RegionItem[] = [
 export function getDistrictsForRegion(regionName: string): readonly string[] {
   return UZ_REGIONS.find((r) => r.name === regionName)?.districts ?? [];
 }
+
+export function isValidRegionDistrict(
+  regionName: string,
+  districtName: string,
+): boolean {
+  const region = regionName.trim();
+  const district = districtName.trim();
+  if (!region || !district) return false;
+  const entry = UZ_REGIONS.find((r) => r.name === region);
+  if (!entry) return false;
+  return entry.districts.includes(district);
+}

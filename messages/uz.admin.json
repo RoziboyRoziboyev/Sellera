@@ -91,6 +91,7 @@
         "utm": "UTM"
       },
       "empty": "Filtr bo'yicha buyurtmalar topilmadi.",
+      "addressMissing": "📍 yo'q",
       "pagination": {
         "prev": "Oldingi",
         "next": "Keyingi",
@@ -164,6 +165,35 @@
         "confirmCancel": "Bekor qilish",
         "saving": "Saqlanmoqda…",
         "doneMessage": "Buyurtma holati yangilandi"
+      },
+      "eventTypes": {
+        "address": "Manzil yangilandi"
+      },
+      "addressFields": {
+        "region": "Viloyat",
+        "district": "Tuman",
+        "address": "Ko'cha / uy",
+        "comment": "Izoh"
+      },
+      "addressCard": {
+        "title": "Yetkazish manzili",
+        "missingBadge": "Manzil kiritilmagan",
+        "editButton": "Tahrirlash",
+        "regionLabel": "Viloyat",
+        "regionPlaceholder": "Viloyatni tanlang",
+        "districtLabel": "Tuman / shahar",
+        "districtPlaceholder": "Tumanni tanlang",
+        "addressLabel": "Ko'cha / uy (ixtiyoriy)",
+        "addressPlaceholder": "Mahalla, ko'cha, uy yoki mo'ljal",
+        "commentLabel": "Izoh (ixtiyoriy)",
+        "commentPlaceholder": "Qo'shimcha izoh",
+        "legacyValueHint": "Avvalgi qiymat: {value}",
+        "saveButton": "Saqlash",
+        "savingButton": "Saqlanmoqda…",
+        "cancelButton": "Bekor",
+        "savedMessage": "Yetkazish manzili saqlandi",
+        "unchangedMessage": "O'zgarish kiritilmadi",
+        "networkError": "Tarmoq xatosi, qayta urinib ko'ring"
       }
     },
     "sellers": {
@@ -448,7 +478,8 @@
       "sellerMemberAdded": "Kabinet a'zosi qo'shildi",
       "sellerMemberPasswordReset": "Kabinet paroli tiklandi",
       "sellerMemberRemoved": "Kabinet a'zosi o'chirildi",
-      "customerErase": "Xaridor ma'lumoti o'chirildi"
+      "customerErase": "Xaridor ma'lumoti o'chirildi",
+      "orderAddressUpdated": "Buyurtma manzili yangilandi"
     },
     "health": {
       "title": "Tizim holati",

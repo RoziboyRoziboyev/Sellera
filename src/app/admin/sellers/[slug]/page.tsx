@@ -34,6 +34,7 @@ const AUDIT_ACTION_KEYS: Record<string, AdminMessageKey> = {
   "telegram.test_enqueued": "admin.auditActions.telegramTestEnqueued",
   "meta.updated": "admin.auditActions.metaUpdated",
   "customer_erase": "admin.auditActions.customerErase",
+  "order.address.update": "admin.auditActions.orderAddressUpdated",
 };
 
 function summarizeJsonDiff(

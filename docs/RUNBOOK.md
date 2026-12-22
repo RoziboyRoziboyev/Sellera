@@ -567,3 +567,25 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
    - `PRICE_MISMATCH` bo'lsa, buyurtma o'zgarmaydi va ops guruhga `"Tasdiqlash bosilganda bazada summa invarianti buzildi"` ogohlantirishi boradi (`RUNBOOK: PRICE_MISMATCH`).
    - Operator yo'lida 🚨 "qo'ng'iroq qilmang" `telegram.reply` yuborilmaydi.
    - `/admin/pilot` → "To'lov usullari (placed)" kartasida `Yetkazganda to'lash (COD)` ostida `Operator orqali COD` soni (`order_events.data->>'via' = 'operator'`) ko'rinadi.
+
+## 23. Buyurtma manzilini panelda kiritish (`0021_m27_order_address.sql`)
+
+1. **Production'ga qo'llash va tekshirish:**
+   - `0021` faqat yangi `update_order_address` funksiyasini qo'shadi; eski kod unga tegmaydi.
+   - Tartib: Claude tekshiradi → asoschi tasdig'i → Supabase Dashboard → **SQL Editor** da `supabase/migrations/0021_m27_order_address.sql` (SHA-256 xesh bilan) → `db:prod-applied` label → merge → `/api/health`.
+   ```sql
+   select public.schema_version();
+   -- kutilgan: 21
+
+   select
+     has_function_privilege('anon', 'public.update_order_address(uuid,uuid,text,text,text,text,timestamptz,text)', 'EXECUTE') as anon_exec,
+     has_function_privilege('authenticated', 'public.update_order_address(uuid,uuid,text,text,text,text,timestamptz,text)', 'EXECUTE') as auth_exec,
+     has_function_privilege('service_role', 'public.update_order_address(uuid,uuid,text,text,text,text,timestamptz,text)', 'EXECUTE') as sr_exec;
+   -- kutilgan: false, false, true
+   ```
+2. **Ish tartibi:**
+   - Operator Telegram'da tasdiqlagan (M25) yoki manzilsiz qolgan `placed` buyurtma `/admin/orders` ro'yxatida `📍 yo'q`, Telegram kartasida esa `📍 Manzil kiritilmagan` deb ko'rinadi.
+   - Asoschi `/admin/orders/[number]` sahifasidagi **"Yetkazish manzili"** kartasida **Tahrirlash** ni bosib viloyat, tuman (`UZ_REGIONS` ro'yxatidan) hamda ixtiyoriy ko'cha/uy va izohni (≤ 500 belgi) kiritadi.
+   - Tahrir faqat `stage = 'placed'` va `fulfillment_status in ('new', 'confirmed')` bo'lganda va mijoz o'chirilmagan bo'lsa ishlaydi (`shipped` va keyin qulflanadi).
+   - Saqlangach `orders` va `customers` bitta tranzaksiyada yangilanadi, Telegram kartasi qayta yuboriladi (`telegram.edit`). `order_events`, `admin_audit_log` va outbox payload'ida manzil/izoh matni saqlanmaydi — faqat o'zgargan maydon nomlari yoziladi.
+   - Parallel tahrirda `STALE_ORDER` chiqsa sahifani yangilab qayta urining.
