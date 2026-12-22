@@ -3,6 +3,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { EXPECTED_SCHEMA_VERSION } from "@/config/schema";
 import { adminDb } from "@/lib/db/admin";
 import { maskCrmUrlDomain } from "@/lib/integrations/crm-webhook";
+import { computeOsonPochtaVisibleState } from "@/lib/integrations/oson-pochta-service";
+import {
+  findUnmatchedSelleraDistricts,
+  type PochtaDistrictRow,
+} from "@/lib/integrations/pochta-districts";
 import { getHealthStatus, type HealthPayload } from "@/lib/health";
 import {
   evaluateHeartbeatStatus,
@@ -1079,6 +1084,10 @@ export interface AdminHealthData {
     items: OpsHeartbeatItem[];
   };
   dataHygiene: DataHygieneHealth;
+  pochtaDistricts: {
+    syncedTotal: number;
+    unmatched: Array<{ region: string; district: string }>;
+  };
 }
 
 export interface DataHygieneHealth {
@@ -1325,6 +1334,10 @@ export async function getAdminHealth(
           visitsDeleted: 0,
         },
       },
+      pochtaDistricts: {
+        syncedTotal: 0,
+        unmatched: [],
+      },
     };
   }
 
@@ -1343,6 +1356,7 @@ export async function getAdminHealth(
     opsRes,
     opsHeartbeats,
     dataHygiene,
+    pochtaDistrictsRes,
   ] = await Promise.all([
     getHealthStatus(),
     db.rpc("outbox_status_summary"),
@@ -1391,12 +1405,16 @@ export async function getAdminHealth(
       .maybeSingle(),
     loadOpsHeartbeatsSafe(db, now.getTime(), heartbeatSecretConfigured),
     loadDataHygieneSafe(db, now.getTime()),
+    db
+      .from("pochta_districts")
+      .select("id, region_id, region_name, name_uz, kind, soato, active"),
   ]);
 
   if (outboxRpc.error) throw new Error(outboxRpc.error.message);
   if (deadOutboxRes.error) throw new Error(deadOutboxRes.error.message);
   if (capiFailedRes.error) throw new Error(capiFailedRes.error.message);
   if (webhooksRes.error) throw new Error(webhooksRes.error.message);
+  if (pochtaDistrictsRes.error) throw new Error(pochtaDistrictsRes.error.message);
 
   const orderIds = new Set<string>();
   for (const row of deadOutboxRes.data ?? []) {
@@ -1472,6 +1490,16 @@ export async function getAdminHealth(
     telegramBotUsername: botUsername,
     opsHeartbeats,
     dataHygiene,
+    pochtaDistricts: (() => {
+      const rows = (pochtaDistrictsRes.data ?? []) as PochtaDistrictRow[];
+      if (rows.length === 0) {
+        return { syncedTotal: 0, unmatched: [] };
+      }
+      return {
+        syncedTotal: rows.length,
+        unmatched: findUnmatchedSelleraDistricts(rows),
+      };
+    })(),
   };
 }
 
@@ -1515,6 +1543,18 @@ export interface AdminSellerDetailData {
   crmWebhook: {
     status: string;
     domain: string | null;
+  };
+  osonPochta: {
+    visibleState:
+      | "not_connected"
+      | "verifying_key"
+      | "waiting_webhook_secret"
+      | "connected"
+      | "error"
+      | "disabled";
+    testMode: boolean;
+    unitWeightG: number | null;
+    lastWebhookAt: string | null;
   };
   products: {
     id: string;
@@ -1589,6 +1629,12 @@ export async function getAdminSellerDetail(
           crmWebhook: {
             status: "not_connected",
             domain: null,
+          },
+          osonPochta: {
+            visibleState: "not_connected",
+            testMode: true,
+            unitWeightG: null,
+            lastWebhookAt: null,
           },
           products: [
             {
@@ -1684,7 +1730,7 @@ export async function getAdminSellerDetail(
         .from("integrations")
         .select("provider, status, config, secret_id")
         .eq("workspace_id", workspaceId)
-        .in("provider", ["meta_capi", "atmos"]),
+        .in("provider", ["meta_capi", "atmos", "crm_webhook", "oson_pochta"]),
       db
         .from("workspace_members")
         .select("user_id, email, must_change_password, created_at")
@@ -1719,6 +1765,11 @@ export async function getAdminSellerDetail(
     status: string;
     config: Record<string, unknown>;
   } | null = null;
+  let osonPochtaRow: {
+    status: string;
+    config: Record<string, unknown>;
+    hasSecret: boolean;
+  } | null = null;
 
   for (const row of intRes.data ?? []) {
     const cfg =
@@ -1740,6 +1791,12 @@ export async function getAdminSellerDetail(
       crmWebhookRow = {
         status: String(row.status),
         config: cfg,
+      };
+    } else if (row.provider === "oson_pochta") {
+      osonPochtaRow = {
+        status: String(row.status),
+        config: cfg,
+        hasSecret: row.secret_id !== null && row.secret_id !== undefined,
       };
     }
   }
@@ -1834,6 +1891,50 @@ export async function getAdminSellerDetail(
           : null,
       ),
     },
+    osonPochta: (() => {
+      if (!osonPochtaRow) {
+        return {
+          visibleState: "not_connected" as const,
+          testMode: true,
+          unitWeightG: null,
+          lastWebhookAt: null,
+        };
+      }
+      const cfg = osonPochtaRow.config;
+      const rawWeight = cfg.unit_weight_g;
+      const unitWeightG =
+        typeof rawWeight === "number" && Number.isInteger(rawWeight) && rawWeight > 0
+          ? rawWeight
+          : null;
+      const lastWebhookAt =
+        typeof cfg.last_webhook_at === "string" && cfg.last_webhook_at.trim()
+          ? cfg.last_webhook_at.trim()
+          : null;
+      const testMode = cfg.test_mode !== false;
+      if (osonPochtaRow.status === "disabled") {
+        return {
+          visibleState: "disabled" as const,
+          testMode,
+          unitWeightG,
+          lastWebhookAt,
+        };
+      }
+      const state = computeOsonPochtaVisibleState({
+        status: osonPochtaRow.status,
+        hasSecretId: osonPochtaRow.hasSecret,
+        hasApiKey: osonPochtaRow.hasSecret && cfg.has_api_key === true,
+        keyVerifiedAt:
+          typeof cfg.key_verified_at === "string" ? cfg.key_verified_at : null,
+        hasWebhookSecret:
+          osonPochtaRow.hasSecret && cfg.has_webhook_secret === true,
+      });
+      return {
+        visibleState: state === "disconnected" ? "not_connected" : state,
+        testMode,
+        unitWeightG,
+        lastWebhookAt,
+      };
+    })(),
     products: (productsRes.data ?? []).map((p) => ({
       id: String(p.id),
       name: String(p.name),

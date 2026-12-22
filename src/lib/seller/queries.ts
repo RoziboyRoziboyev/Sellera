@@ -20,6 +20,10 @@ import {
   type CustomerOrderHistory,
 } from "@/lib/orders/history";
 import { ERASED_CUSTOMER_NAME, isErasedPhone } from "@/lib/phone";
+import {
+  computeOsonPochtaVisibleState,
+  type OsonPochtaVisibleState,
+} from "@/lib/integrations/oson-pochta-service";
 import { sanitizeAdminError } from "@/lib/admin/sanitize";
 import {
   FULFILLMENT_STATUSES,
@@ -903,6 +907,17 @@ export interface SellerConnectionsData {
     lastSuccessAt: string | null;
     recentDeliveries: SellerCrmDeliverySummary[];
   };
+  osonPochta: {
+    visibleState: OsonPochtaVisibleState;
+    webhookUrl: string | null;
+    unitWeightG: number | null;
+    testMode: boolean;
+    hasApiKey: boolean;
+    hasWebhookSecret: boolean;
+    keyVerifiedAt: string | null;
+    lastWebhookAt: string | null;
+    lastError: string | null;
+  };
   activeFunnels: {
     id: string;
     slug: string;
@@ -957,6 +972,17 @@ export async function getSellerConnections(
         lastSuccessAt: null,
         recentDeliveries: [],
       },
+      osonPochta: {
+        visibleState: "disconnected",
+        webhookUrl: null,
+        unitWeightG: null,
+        testMode: true,
+        hasApiKey: false,
+        hasWebhookSecret: false,
+        keyVerifiedAt: null,
+        lastWebhookAt: null,
+        lastError: null,
+      },
       activeFunnels: [
         {
           id: "funnel-e2e-1",
@@ -985,9 +1011,9 @@ export async function getSellerConnections(
       .maybeSingle(),
     db
       .from("integrations")
-      .select("provider, status, config, secret_id, last_error")
+      .select("id, provider, status, config, secret_id, last_error")
       .eq("workspace_id", workspaceId)
-      .in("provider", ["meta_capi", "crm_webhook"]),
+      .in("provider", ["meta_capi", "crm_webhook", "oson_pochta"]),
     db
       .from("funnels")
       .select("id, slug, products(name)")
@@ -1067,6 +1093,7 @@ export async function getSellerConnections(
   const allInts = intRes.data ?? [];
   const metaInt = allInts.find((i) => i.provider === "meta_capi") ?? null;
   const crmInt = allInts.find((i) => i.provider === "crm_webhook") ?? null;
+  const osonInt = allInts.find((i) => i.provider === "oson_pochta") ?? null;
   const metaConfig =
     metaInt?.config && typeof metaInt.config === "object"
       ? (metaInt.config as Record<string, unknown>)
@@ -1203,6 +1230,52 @@ export async function getSellerConnections(
             createdAt: String(row.done_at ?? row.created_at),
           };
         }),
+      };
+    })(),
+    osonPochta: (() => {
+      const cfg =
+        osonInt?.config && typeof osonInt.config === "object"
+          ? (osonInt.config as Record<string, unknown>)
+          : {};
+      const hasSecretId = Boolean(osonInt?.secret_id);
+      const hasApiKey = hasSecretId && cfg.has_api_key === true;
+      const hasWebhookSecret = hasSecretId && cfg.has_webhook_secret === true;
+      const keyVerifiedAt =
+        typeof cfg.key_verified_at === "string" && cfg.key_verified_at.trim()
+          ? cfg.key_verified_at.trim()
+          : null;
+      const lastWebhookAt =
+        typeof cfg.last_webhook_at === "string" && cfg.last_webhook_at.trim()
+          ? cfg.last_webhook_at.trim()
+          : null;
+      const rawWeight = cfg.unit_weight_g;
+      const unitWeightG =
+        typeof rawWeight === "number" && Number.isInteger(rawWeight) && rawWeight > 0
+          ? rawWeight
+          : null;
+      const visibleState = computeOsonPochtaVisibleState({
+        status: osonInt?.status ? String(osonInt.status) : null,
+        hasSecretId,
+        hasApiKey,
+        keyVerifiedAt,
+        hasWebhookSecret,
+      });
+
+      return {
+        visibleState,
+        webhookUrl:
+          osonInt && osonInt.status !== "disabled" && osonInt.id
+            ? `${siteUrl}/api/webhooks/osonpochta/${String(osonInt.id)}`
+            : null,
+        unitWeightG,
+        testMode: cfg.test_mode !== false,
+        hasApiKey,
+        hasWebhookSecret,
+        keyVerifiedAt,
+        lastWebhookAt,
+        lastError: sanitizeAdminError(
+          typeof osonInt?.last_error === "string" ? osonInt.last_error : null,
+        ),
       };
     })(),
     activeFunnels: (funnelsRes.data ?? []).map((f) => {

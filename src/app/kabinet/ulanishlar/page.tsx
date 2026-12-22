@@ -66,6 +66,9 @@ async function ConnectionsContent() {
               crmLastSuccess: data.crm.lastSuccessAt
                 ? formatTashkentDateTime(data.crm.lastSuccessAt)
                 : null,
+              pochtaLastWebhook: data.osonPochta.lastWebhookAt
+                ? formatTashkentDateTime(data.osonPochta.lastWebhookAt)
+                : null,
               testUntilFormatted,
               eventDates,
               crmDates,
@@ -192,6 +195,107 @@ async function ConnectionsContent() {
                 orderPrefix: tSeller("seller.connections.meta.orderPrefix", {
                   number: "{number}",
                 }),
+              },
+              osonPochta: {
+                title: tSeller("seller.connections.osonPochta.title"),
+                statusDisconnected: tSeller(
+                  "seller.connections.osonPochta.statusDisconnected",
+                ),
+                statusVerifying: tSeller(
+                  "seller.connections.osonPochta.statusVerifying",
+                ),
+                statusWaitingSecret: tSeller(
+                  "seller.connections.osonPochta.statusWaitingSecret",
+                ),
+                statusConnected: tSeller(
+                  "seller.connections.osonPochta.statusConnected",
+                ),
+                statusError: tSeller("seller.connections.osonPochta.statusError"),
+                testModeBadge: tSeller(
+                  "seller.connections.osonPochta.testModeBadge",
+                ),
+                lastWebhookTemplate: tSeller(
+                  "seller.connections.osonPochta.lastWebhook",
+                  { date: "{date}" },
+                ),
+                noWebhookYet: tSeller(
+                  "seller.connections.osonPochta.noWebhookYet",
+                ),
+                step1Title: tSeller("seller.connections.osonPochta.step1Title"),
+                apiKeyLabel: tSeller("seller.connections.osonPochta.apiKeyLabel"),
+                apiKeySavedBadge: tSeller(
+                  "seller.connections.osonPochta.apiKeySavedBadge",
+                ),
+                apiKeyReplace: tSeller(
+                  "seller.connections.osonPochta.apiKeyReplace",
+                ),
+                apiKeyPlaceholder: tSeller(
+                  "seller.connections.osonPochta.apiKeyPlaceholder",
+                ),
+                weightLabel: tSeller("seller.connections.osonPochta.weightLabel"),
+                weightPlaceholder: tSeller(
+                  "seller.connections.osonPochta.weightPlaceholder",
+                ),
+                saveKey: tSeller("seller.connections.osonPochta.saveKey"),
+                savingKey: tSeller("seller.connections.osonPochta.savingKey"),
+                keySavedVerifying: tSeller(
+                  "seller.connections.osonPochta.keySavedVerifying",
+                ),
+                weightSaved: tSeller("seller.connections.osonPochta.weightSaved"),
+                step2Title: tSeller("seller.connections.osonPochta.step2Title"),
+                webhookUrlLabel: tSeller(
+                  "seller.connections.osonPochta.webhookUrlLabel",
+                ),
+                webhookGuide: tSeller(
+                  "seller.connections.osonPochta.webhookGuide",
+                ),
+                webhookSecretLabel: tSeller(
+                  "seller.connections.osonPochta.webhookSecretLabel",
+                ),
+                webhookSecretSavedBadge: tSeller(
+                  "seller.connections.osonPochta.webhookSecretSavedBadge",
+                ),
+                webhookSecretReplace: tSeller(
+                  "seller.connections.osonPochta.webhookSecretReplace",
+                ),
+                webhookSecretPlaceholder: tSeller(
+                  "seller.connections.osonPochta.webhookSecretPlaceholder",
+                ),
+                saveSecret: tSeller("seller.connections.osonPochta.saveSecret"),
+                savingSecret: tSeller(
+                  "seller.connections.osonPochta.savingSecret",
+                ),
+                secretSaved: tSeller("seller.connections.osonPochta.secretSaved"),
+                disableTestMode: tSeller(
+                  "seller.connections.osonPochta.disableTestMode",
+                ),
+                enableTestMode: tSeller(
+                  "seller.connections.osonPochta.enableTestMode",
+                ),
+                disableTestConfirm: tSeller(
+                  "seller.connections.osonPochta.disableTestConfirm",
+                ),
+                enableTestConfirm: tSeller(
+                  "seller.connections.osonPochta.enableTestConfirm",
+                ),
+                confirmYes: tSeller("seller.connections.osonPochta.confirmYes"),
+                testModeDisabledMsg: tSeller(
+                  "seller.connections.osonPochta.testModeDisabledMsg",
+                ),
+                testModeEnabledMsg: tSeller(
+                  "seller.connections.osonPochta.testModeEnabledMsg",
+                ),
+                disconnect: tSeller("seller.connections.osonPochta.disconnect"),
+                disconnectConfirm: tSeller(
+                  "seller.connections.osonPochta.disconnectConfirm",
+                ),
+                confirmDisconnect: tSeller(
+                  "seller.connections.osonPochta.confirmDisconnect",
+                ),
+                cancel: tSeller("seller.connections.osonPochta.cancel"),
+                disconnectedMsg: tSeller(
+                  "seller.connections.osonPochta.disconnectedMsg",
+                ),
               },
             }}
           />

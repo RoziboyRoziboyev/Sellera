@@ -35,6 +35,10 @@ const AUDIT_ACTION_KEYS: Record<string, AdminMessageKey> = {
   "meta.updated": "admin.auditActions.metaUpdated",
   "customer_erase": "admin.auditActions.customerErase",
   "order.address.update": "admin.auditActions.orderAddressUpdated",
+  "oson_pochta.saved": "admin.auditActions.osonPochtaSaved",
+  "oson_pochta.webhook_secret_saved": "admin.auditActions.osonPochtaWebhookSecretSaved",
+  "oson_pochta.test_mode_changed": "admin.auditActions.osonPochtaTestModeChanged",
+  "oson_pochta.disconnected": "admin.auditActions.osonPochtaDisconnected",
 };
 
 function summarizeJsonDiff(
@@ -66,6 +70,7 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
     meta,
     atmos,
     crmWebhook,
+    osonPochta,
     products,
     funnels,
     auditLog,
@@ -276,6 +281,75 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
               </span>
               <span className="font-mono text-xs">
                 {crmWebhook.domain ?? "—"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900">
+              {tAdmin("admin.sellers.detail.osonPochta.title")}
+            </h2>
+            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+              {tAdmin("admin.sellers.detail.osonPochta.readOnlyTag")}
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">
+                {tAdmin("admin.sellers.detail.osonPochta.statusLabel")}
+              </span>
+              <span className="font-medium">
+                {osonPochta.visibleState === "connected"
+                  ? tAdmin("admin.sellers.detail.osonPochta.statusConnected")
+                  : osonPochta.visibleState === "verifying_key"
+                    ? tAdmin("admin.sellers.detail.osonPochta.statusVerifying")
+                    : osonPochta.visibleState === "waiting_webhook_secret"
+                      ? tAdmin(
+                          "admin.sellers.detail.osonPochta.statusWaitingSecret",
+                        )
+                      : osonPochta.visibleState === "error"
+                        ? tAdmin("admin.sellers.detail.osonPochta.statusError")
+                        : osonPochta.visibleState === "disabled"
+                          ? tAdmin(
+                              "admin.sellers.detail.osonPochta.statusDisabled",
+                            )
+                          : tAdmin(
+                              "admin.sellers.detail.osonPochta.statusNotConnected",
+                            )}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">
+                {tAdmin("admin.sellers.detail.osonPochta.testModeLabel")}
+              </span>
+              <span className="font-medium">
+                {osonPochta.testMode
+                  ? tAdmin("admin.sellers.detail.osonPochta.testModeOn")
+                  : tAdmin("admin.sellers.detail.osonPochta.testModeOff")}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">
+                {tAdmin("admin.sellers.detail.osonPochta.unitWeightLabel")}
+              </span>
+              <span className="font-mono text-xs">
+                {osonPochta.unitWeightG !== null
+                  ? tAdmin("admin.sellers.detail.osonPochta.unitWeightValue", {
+                      weight: osonPochta.unitWeightG,
+                    })
+                  : "—"}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">
+                {tAdmin("admin.sellers.detail.osonPochta.lastWebhookLabel")}
+              </span>
+              <span className="text-xs">
+                {osonPochta.lastWebhookAt
+                  ? formatTashkentDateTime(osonPochta.lastWebhookAt)
+                  : "—"}
               </span>
             </div>
           </div>

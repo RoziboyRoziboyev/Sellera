@@ -301,7 +301,7 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 2. **Parolni unutsa:** shu bo'limda **"Parolni tiklash"** tugmasini bosing → yangi vaqtinchalik parolni yuboring.
 3. **Kirishni o'chirish:** **"Kirishni o'chirish"** tugmasi `workspace_members` yozuvini o'chiradi va Supabase Auth akkauntini bloklaydi (`ban_duration: 876000h`).
 4. **Cheklov:** MVP'da bitta email faqat bitta do'konga biriktirilishi mumkin; `ADMIN_EMAILS` dagi asoschi emaillarini sotuvchi sifatida qo'shib bo'lmaydi.
-5. **Sotuvchi o'zi ulashi (M29):** birinchi kirishda parolini almashtirgach, sotuvchi `/kabinet/ulanishlar` sahifasida Telegram guruh (`/start <kod>`), Meta Pixel/CAPI (va 60 daqiqalik sinov kodi) hamda Ads Manager reklama parametrlarini o'zi sozlaydi, `/kabinet/buyurtmalar/<raqam>` da esa manzilni tahrirlaydi.
+5. **Sotuvchi o'zi ulashi (M29, M30a):** birinchi kirishda parolini almashtirgach, sotuvchi `/kabinet/ulanishlar` sahifasida Telegram guruh (`/start <kod>`), Meta Pixel/CAPI (va 60 daqiqalik sinov kodi), Ads Manager reklama parametrlari, CRM webhook hamda **Oson Pochta** (1-qadam: `op_live_` API kalit va 1 dona og'irlik; 2-qadam: webhook URL ni Oson Pochta kabinetiga qo'yib `shipment.status` hodisasini tanlash va webhook sirini saqlash) ni o'zi sozlaydi, `/kabinet/buyurtmalar/<raqam>` da esa manzilni tahrirlaydi.
 
 ---
 
@@ -612,3 +612,25 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
    }
    ```
    - `X-Sellera-Event-Id` (`outbox.id`) bo'yicha takror va eskirgan xabarlarni ajrating; `order.created` / `order.updated` / `test` da tana joriy holatni olib boradi.
+
+## 26. Oson Pochta ulanishi (M30 PR-A, `0024_m30a_pochta_connect.sql`)
+
+1. **Production'ga qo'llash va tekshirish:**
+   - Tartib: Claude tekshiradi → asoschi tasdig'i → Supabase Dashboard → **SQL Editor** da `supabase/migrations/0024_m30a_pochta_connect.sql` (SHA-256 xesh bilan) → `db:prod-applied` label → merge → `/api/health` (`expected 24, db 24`).
+   ```sql
+   select public.schema_version();
+   -- kutilgan: 24
+
+   select
+     has_table_privilege('anon', 'public.pochta_districts', 'SELECT') as anon_pd,
+     has_table_privilege('authenticated', 'public.pochta_districts', 'SELECT') as auth_pd,
+     has_function_privilege('anon', 'public.patch_integration_config(uuid,uuid,jsonb)', 'EXECUTE') as anon_patch,
+     has_function_privilege('anon', 'public.apply_pochta_geo_result(uuid,text,text,text,timestamptz)', 'EXECUTE') as anon_geo,
+     has_function_privilege('anon', 'public.sync_pochta_districts(jsonb,timestamptz)', 'EXECUTE') as anon_sync;
+   -- kutilgan: false, false, false, false, false
+   ```
+2. **Sotuvchi ulashi (2 qadam):**
+   - **1-qadam:** `/kabinet/ulanishlar` → **Oson Pochta** kartasiga `op_live_...` API kaliti va 1 dona mahsulot og'irligini (gramm) kiritib **Saqlash** ni bosing (`pochta.geo` kalitni tekshirib tumanlarni yuklaydi).
+   - **2-qadam:** kartadagi webhook manzilini (`https://sellera.uz/api/webhooks/osonpochta/<integration_id>`) nusxalab, Oson Pochta kabineti → **Integratsiya** → webhook qo'shish → hodisa `shipment.status` ga qo'ying, so'ng webhook sirini kartaga saqlang.
+   - Oson Pochta kabinetidagi **Senariylar** orqali sinov hodisasi yuborilganda **Oxirgi webhook** vaqti yangilanadi.
+3. **Tumanlar mosligi:** `/admin/health` → **Oson Pochtada topilmagan tumanlar** kartasida Sellera ro'yxatida bog'lanmay qolgan `(viloyat, tuman)` lar ko'rinadi.

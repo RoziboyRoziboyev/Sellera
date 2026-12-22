@@ -355,6 +355,23 @@
           "statusDisabled": "O'chirilgan",
           "statusError": "Xato",
           "domainLabel": "Domen"
+        },
+        "osonPochta": {
+          "title": "Oson Pochta",
+          "readOnlyTag": "Faqat ko'rish",
+          "statusLabel": "Holat",
+          "statusConnected": "Ulangan",
+          "statusVerifying": "Kalit tekshirilmoqda",
+          "statusWaitingSecret": "Webhook siri kutilmoqda",
+          "statusNotConnected": "Ulanmagan",
+          "statusDisabled": "O'chirilgan",
+          "statusError": "Xato",
+          "testModeLabel": "Sinov rejimi",
+          "testModeOn": "Yoniq",
+          "testModeOff": "O'chiq",
+          "unitWeightLabel": "1 dona vazni",
+          "unitWeightValue": "{weight} g",
+          "lastWebhookLabel": "Oxirgi webhook"
         }
       }
     },
@@ -501,7 +518,11 @@
       "sellerMemberPasswordReset": "Kabinet paroli tiklandi",
       "sellerMemberRemoved": "Kabinet a'zosi o'chirildi",
       "customerErase": "Xaridor ma'lumoti o'chirildi",
-      "orderAddressUpdated": "Buyurtma manzili yangilandi"
+      "orderAddressUpdated": "Buyurtma manzili yangilandi",
+      "osonPochtaSaved": "Oson Pochta sozlamalari",
+      "osonPochtaWebhookSecretSaved": "Oson Pochta webhook siri",
+      "osonPochtaTestModeChanged": "Oson Pochta sinov rejimi",
+      "osonPochtaDisconnected": "Oson Pochta uzildi"
     },
     "health": {
       "title": "Tizim holati",
@@ -587,6 +608,15 @@
         "ordersScrubbed": "Buyurtmalar (texnik): {count}",
         "webhooksDeleted": "Webhook loglar: {count}",
         "visitsDeleted": "Tashriflar: {count}"
+      },
+      "pochtaDistricts": {
+        "title": "Oson Pochtada topilmagan tumanlar",
+        "subtitle": "Sellera viloyat va tumanlarining Oson Pochta ro'yxati bilan mosligi",
+        "notSynced": "Tumanlar ro'yxati hali yuklanmagan",
+        "allMatched": "✅ Barcha tumanlar bog'langan ({total} ta Oson Pochta yozuvi)",
+        "unmatchedCount": "Topilmaganlar: {count} ta (jami sinxronlangan: {total})",
+        "colRegion": "Viloyat",
+        "colDistrict": "Tuman / shahar"
       }
     },
     "pilot": {

@@ -24,6 +24,13 @@ import {
   type CrmHandlerDeps,
 } from "@/lib/outbox/handlers/crm";
 import {
+  createSupabasePochtaStore,
+  handlePochtaOutbox,
+  markPochtaGeoDeadIfCurrent,
+  SUPPORTED_POCHTA_OUTBOX_TOPICS,
+  type PochtaHandlerDeps,
+} from "@/lib/outbox/handlers/pochta";
+import {
   handleTelegramOutbox,
   SUPPORTED_OUTBOX_TOPICS,
   type OutboxHandlerResult,
@@ -286,6 +293,7 @@ async function processSingleRow(
   now?: () => number,
   capiStore?: CapiHandlerStore,
   crmDeps?: CrmHandlerDeps,
+  pochtaDeps?: PochtaHandlerDeps,
 ): Promise<"done" | "retried" | "dead"> {
   let res: OutboxHandlerResult;
   if (
@@ -298,6 +306,13 @@ async function processSingleRow(
     res = await handleCapiOutbox(row, {
       store: capiStore ?? createSupabaseCapiStore(),
       now,
+    });
+  } else if (row.topic === "pochta.geo") {
+    res = await handlePochtaOutbox(row, {
+      store: pochtaDeps?.store ?? createSupabasePochtaStore(),
+      fetchImpl: pochtaDeps?.fetchImpl,
+      now,
+      timeoutMs: pochtaDeps?.timeoutMs,
     });
   } else if (row.topic === "crm.upsert" || row.topic === "crm.update") {
     res = await handleCrmOutbox(row, {
@@ -326,6 +341,19 @@ async function processSingleRow(
     forceDead: res.forceDead,
   });
   if (failRes?.status === "dead") {
+    if (row.topic === "pochta.geo") {
+      try {
+        await markPochtaGeoDeadIfCurrent(
+          row,
+          pochtaDeps?.store ?? createSupabasePochtaStore(),
+        );
+      } catch (err) {
+        captureServerException(err, {
+          tags: { source: "outbox", topic: row.topic },
+          extra: { outboxId: row.id, orderId: row.order_id },
+        });
+      }
+    }
     if (!row.topic.startsWith("crm.")) {
       captureServerException(new Error(`Outbox dead: ${row.topic}`), {
         tags: { source: "outbox", topic: row.topic },
@@ -338,9 +366,109 @@ async function processSingleRow(
 }
 
 const CRON_HARD_BUDGET_MS = 55_000;
+const POCHTA_MAX_SLICE_MS = 12_000;
+const POCHTA_MIN_CLAIM_BUDGET_MS = 7_000;
+const POCHTA_MIN_REQUEST_BUDGET_MS = 6_500;
 const CRM_MAX_SLICE_MS = 15_000;
 const CRM_MIN_CLAIM_BUDGET_MS = 6_000;
 const CRM_MIN_REQUEST_BUDGET_MS = 5_500;
+
+async function runIsolatedOutboxSlice(params: {
+  topics: readonly string[];
+  batchLimit: number;
+  lockSec: number;
+  startedAt: number;
+  maxSliceMs: number;
+  minClaimBudgetMs: number;
+  minRequestBudgetMs: number;
+  deferErrorText: string;
+  captureDeadToSentry: boolean;
+  store: OutboxWorkerStore;
+  now: () => number;
+  runRow: (row: OutboxRow) => Promise<"done" | "retried" | "dead">;
+  onRowDead?: (row: OutboxRow) => Promise<void>;
+}): Promise<{ claimed: number; done: number; retried: number; dead: number }> {
+  const elapsedBefore = params.now() - params.startedAt;
+  const budgetMs = Math.min(
+    params.maxSliceMs,
+    CRON_HARD_BUDGET_MS - elapsedBefore,
+  );
+  if (budgetMs < params.minClaimBudgetMs) {
+    return { claimed: 0, done: 0, retried: 0, dead: 0 };
+  }
+
+  const deadlineMs = params.startedAt + elapsedBefore + budgetMs;
+  const topicSet = new Set<string>(params.topics);
+  const rawClaimed = await params.store.claim(
+    [...params.topics],
+    params.batchLimit,
+    params.lockSec,
+    null,
+  );
+  const rows = rawClaimed.filter((r) => topicSet.has(r.topic));
+
+  let done = 0;
+  let retried = 0;
+  let dead = 0;
+  const failedWorkspaces = new Set<string>();
+
+  for (const row of rows) {
+    const remainingForReq = Math.min(
+      deadlineMs - params.now(),
+      CRON_HARD_BUDGET_MS - (params.now() - params.startedAt),
+    );
+    if (
+      failedWorkspaces.has(row.workspace_id) ||
+      remainingForReq <= params.minRequestBudgetMs
+    ) {
+      const failRes = await params.store.fail(row.id, params.deferErrorText, {
+        countAttempt: false,
+        retryAfterSec: 60,
+      });
+      if (failRes?.status === "dead") {
+        await params.onRowDead?.(row);
+        if (params.captureDeadToSentry) {
+          captureServerException(new Error(`Outbox dead: ${row.topic}`), {
+            tags: { source: "outbox", topic: row.topic },
+            extra: { outboxId: row.id, orderId: row.order_id },
+          });
+        }
+        dead += 1;
+      } else {
+        retried += 1;
+      }
+      continue;
+    }
+
+    let outcome: "done" | "retried" | "dead";
+    try {
+      outcome = await params.runRow(row);
+    } catch (err) {
+      // Bitta do'kondagi ichki xato (Vault, baza) boshqa do'konlar navbatini to'xtatmasin
+      captureServerException(err, {
+        tags: { source: "outbox", topic: row.topic },
+        extra: { outboxId: row.id, orderId: row.order_id },
+      });
+      const failRes = await params.store.fail(row.id, "internal_error", {
+        countAttempt: true,
+      });
+      if (failRes?.status === "dead") {
+        await params.onRowDead?.(row);
+        outcome = "dead";
+      } else {
+        outcome = "retried";
+      }
+    }
+    if (outcome === "done") done += 1;
+    else if (outcome === "dead") dead += 1;
+    else {
+      retried += 1;
+      failedWorkspaces.add(row.workspace_id);
+    }
+  }
+
+  return { claimed: rows.length, done, retried, dead };
+}
 
 export async function runOutboxWorker(options?: {
   maxDurationMs?: number;
@@ -351,7 +479,9 @@ export async function runOutboxWorker(options?: {
   now?: () => number;
   capiStore?: CapiHandlerStore;
   crmDeps?: CrmHandlerDeps;
+  pochtaDeps?: PochtaHandlerDeps;
   runCrm?: boolean;
+  runPochta?: boolean;
 }): Promise<OutboxRunStats> {
   const maxDurationMs = options?.maxDurationMs ?? 50_000;
   const batchSize = options?.batchSize ?? 20;
@@ -394,70 +524,79 @@ export async function runOutboxWorker(options?: {
     }
   }
 
-  // CRM qatorlari Telegram/CAPI tugagandan keyin alohida claim qilinadi (kechiktirmaslik uchun)
-  const elapsedBeforeCrm = now() - startedAt;
-  const crmBudgetMs = Math.min(
-    CRM_MAX_SLICE_MS,
-    CRON_HARD_BUDGET_MS - elapsedBeforeCrm,
-  );
-  if (options?.runCrm !== false && crmBudgetMs >= CRM_MIN_CLAIM_BUDGET_MS) {
-    const crmDeadlineMs = startedAt + elapsedBeforeCrm + crmBudgetMs;
-    const crmRows = await store.claim(
-      [...CRM_OUTBOX_TOPICS],
-      10,
+  // Pochta qatorlari Telegram/CAPI dan keyin, CRM dan oldin alohida claim qilinadi
+  if (options?.runPochta !== false) {
+    const pochtaStats = await runIsolatedOutboxSlice({
+      topics: SUPPORTED_POCHTA_OUTBOX_TOPICS,
+      batchLimit: 10,
       lockSec,
-      null,
-    );
-    claimed += crmRows.length;
-    const failedWorkspaces = new Set<string>();
-
-    for (const row of crmRows) {
-      const remainingForReq = Math.min(
-        crmDeadlineMs - now(),
-        CRON_HARD_BUDGET_MS - (now() - startedAt),
-      );
-      if (
-        failedWorkspaces.has(row.workspace_id) ||
-        remainingForReq <= CRM_MIN_REQUEST_BUDGET_MS
-      ) {
-        const failRes = await store.fail(
-          row.id,
-          "CRM navbatda keyinga qoldirildi",
-          { countAttempt: false, retryAfterSec: 60 },
-        );
-        if (failRes?.status === "dead") dead += 1;
-        else retried += 1;
-        continue;
-      }
-
-      let outcome: "done" | "retried" | "dead";
-      try {
-        outcome = await processSingleRow(
+      startedAt,
+      maxSliceMs: POCHTA_MAX_SLICE_MS,
+      minClaimBudgetMs: POCHTA_MIN_CLAIM_BUDGET_MS,
+      minRequestBudgetMs: POCHTA_MIN_REQUEST_BUDGET_MS,
+      deferErrorText: "Oson Pochta navbatda keyinga qoldirildi",
+      captureDeadToSentry: true,
+      store,
+      now,
+      runRow: (row) =>
+        processSingleRow(
           row,
           store,
           options?.telegram,
           now,
           options?.capiStore,
           options?.crmDeps,
-        );
-      } catch (err) {
-        // Bitta do'kondagi ichki xato (Vault, baza) boshqa do'konlar navbatini to'xtatmasin
-        captureServerException(err, {
-          tags: { source: "outbox", topic: row.topic },
-          extra: { outboxId: row.id, orderId: row.order_id },
-        });
-        const failRes = await store.fail(row.id, "internal_error", {
-          countAttempt: true,
-        });
-        outcome = failRes?.status === "dead" ? "dead" : "retried";
-      }
-      if (outcome === "done") done += 1;
-      else if (outcome === "dead") dead += 1;
-      else {
-        retried += 1;
-        failedWorkspaces.add(row.workspace_id);
-      }
-    }
+          options?.pochtaDeps,
+        ),
+      onRowDead: async (row) => {
+        try {
+          await markPochtaGeoDeadIfCurrent(
+            row,
+            options?.pochtaDeps?.store ?? createSupabasePochtaStore(),
+          );
+        } catch (err) {
+          captureServerException(err, {
+            tags: { source: "outbox", topic: row.topic },
+            extra: { outboxId: row.id, orderId: row.order_id },
+          });
+        }
+      },
+    });
+    claimed += pochtaStats.claimed;
+    done += pochtaStats.done;
+    retried += pochtaStats.retried;
+    dead += pochtaStats.dead;
+  }
+
+  // CRM qatorlari Telegram/CAPI va Pochta tugagandan keyin alohida claim qilinadi
+  if (options?.runCrm !== false) {
+    const crmStats = await runIsolatedOutboxSlice({
+      topics: CRM_OUTBOX_TOPICS,
+      batchLimit: 10,
+      lockSec,
+      startedAt,
+      maxSliceMs: CRM_MAX_SLICE_MS,
+      minClaimBudgetMs: CRM_MIN_CLAIM_BUDGET_MS,
+      minRequestBudgetMs: CRM_MIN_REQUEST_BUDGET_MS,
+      deferErrorText: "CRM navbatda keyinga qoldirildi",
+      captureDeadToSentry: false,
+      store,
+      now,
+      runRow: (row) =>
+        processSingleRow(
+          row,
+          store,
+          options?.telegram,
+          now,
+          options?.capiStore,
+          options?.crmDeps,
+          options?.pochtaDeps,
+        ),
+    });
+    claimed += crmStats.claimed;
+    done += crmStats.done;
+    retried += crmStats.retried;
+    dead += crmStats.dead;
   }
 
   return {
