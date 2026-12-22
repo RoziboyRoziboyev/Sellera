@@ -586,7 +586,7 @@ describe("M29 PR-A: Seller connections & security", () => {
                         maybeSingle: async () => ({ data: null, error: null }),
                       }),
                     }),
-                    is: () => ({
+                    like: () => ({
                       order: () => ({
                         limit: () => ({
                           maybeSingle: async () => ({ data: null, error: null }),

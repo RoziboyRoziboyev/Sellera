@@ -1030,7 +1030,7 @@ export async function getSellerConnections(
       .eq("workspace_id", workspaceId)
       .in("topic", ["crm.upsert", "crm.update"])
       .eq("status", "done")
-      .is("last_error", null)
+      .like("last_error", "HTTP 2%") // outbox_complete muvaffaqiyat izohi: "HTTP 200"
       .order("id", { ascending: false })
       .limit(1)
       .maybeSingle(),

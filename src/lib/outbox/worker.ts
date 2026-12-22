@@ -430,14 +430,27 @@ export async function runOutboxWorker(options?: {
         continue;
       }
 
-      const outcome = await processSingleRow(
-        row,
-        store,
-        options?.telegram,
-        now,
-        options?.capiStore,
-        options?.crmDeps,
-      );
+      let outcome: "done" | "retried" | "dead";
+      try {
+        outcome = await processSingleRow(
+          row,
+          store,
+          options?.telegram,
+          now,
+          options?.capiStore,
+          options?.crmDeps,
+        );
+      } catch (err) {
+        // Bitta do'kondagi ichki xato (Vault, baza) boshqa do'konlar navbatini to'xtatmasin
+        captureServerException(err, {
+          tags: { source: "outbox", topic: row.topic },
+          extra: { outboxId: row.id, orderId: row.order_id },
+        });
+        const failRes = await store.fail(row.id, "internal_error", {
+          countAttempt: true,
+        });
+        outcome = failRes?.status === "dead" ? "dead" : "retried";
+      }
       if (outcome === "done") done += 1;
       else if (outcome === "dead") dead += 1;
       else {

@@ -193,7 +193,8 @@ export function createSupabaseCrmStore(): CrmHandlerStore {
         .from("integrations")
         .update({ status, last_error: lastError })
         .eq("workspace_id", workspaceId)
-        .eq("provider", "crm_webhook");
+        .eq("provider", "crm_webhook")
+        .neq("status", "disabled"); // so'rov ketayotganda uzilgan ulanish qayta yoqilmasin
       if (error) {
         throw new Error(`CRM holatini yangilashda xato: ${error.message}`);
       }
@@ -375,6 +376,13 @@ export async function handleCrmOutbox(
   const bodyJson = JSON.stringify(bodyObj);
   const timestampSec = Math.floor(nowMs / 1000);
 
+  // Kabinetda "CRM javob bermayapti" ko'rinishi uchun; status='error' yuborishni to'xtatmaydi
+  const markError = async (shortErr: string) => {
+    if (integration.status !== "error" || integration.lastError !== shortErr) {
+      await store.markCrmIntegrationState(row.workspace_id, "error", shortErr);
+    }
+  };
+
   let statusCode: number;
   try {
     const res = await sendCrmWebhookRequest({
@@ -389,11 +397,9 @@ export async function handleCrmOutbox(
     });
     statusCode = res.statusCode;
   } catch (err) {
-    return {
-      outcome: "retry",
-      error: shortenCrmNetworkError(err),
-      countAttempt: true,
-    };
+    const shortErr = shortenCrmNetworkError(err);
+    await markError(shortErr);
+    return { outcome: "retry", error: shortErr, countAttempt: true };
   }
 
   if (statusCode >= 200 && statusCode < 300) {
@@ -404,6 +410,7 @@ export async function handleCrmOutbox(
   }
 
   const shortErr = `HTTP ${statusCode}`;
+  await markError(shortErr);
   if (statusCode === 408 || statusCode === 429 || statusCode >= 500) {
     return {
       outcome: "retry",
@@ -412,10 +419,7 @@ export async function handleCrmOutbox(
     };
   }
 
-  // 3xx yoki boshqa 4xx -> dead va integratsiya 'error'
-  if (integration.status !== "error" || integration.lastError !== shortErr) {
-    await store.markCrmIntegrationState(row.workspace_id, "error", shortErr);
-  }
+  // 3xx yoki boshqa 4xx -> dead
   return {
     outcome: "retry",
     error: shortErr,
