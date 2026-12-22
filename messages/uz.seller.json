@@ -6,7 +6,8 @@
       "orders": "Buyurtmalar",
       "funnels": "Voronkalar",
       "settings": "Sozlamalar",
-      "logout": "Chiqish"
+      "logout": "Chiqish",
+      "subtitle": "Sotuvchi kabineti"
     },
     "login": {
       "title": "Sotuvchi kabinetiga kirish",
@@ -58,7 +59,7 @@
       "orders": "Buyurtmalar",
       "paid": "To'langan",
       "abandoned": "Tashlab ketilgan",
-      "conversion": "Lid → Buyurtma konversiyasi",
+      "conversion": "Lid → buyurtma",
       "recentOrders": "Oxirgi 20 ta buyurtma",
       "viewAllOrders": "Barcha buyurtmalar",
       "emptyOrders": "Hozircha buyurtmalar yo'q",
@@ -73,7 +74,14 @@
         "expensive": "Qimmat",
         "duplicate": "Takroriy / xato",
         "other": "Boshqa"
-      }
+      },
+      "chartTitle": "Kunlik lidlar",
+      "chartDescription": "Oxirgi {days} kun, lid kelgan kun bo'yicha",
+      "chartLeads": "Lidlar",
+      "chartPlaced": "Rasmiylashgan",
+      "chartUnavailable": "Grafikni yuklab bo'lmadi. Qolgan raqamlar to'g'ri.",
+      "funnelTitle": "Voronka",
+      "funnelDescription": "Tanlangan davr"
     },
     "orders": {
       "title": "Buyurtmalar",

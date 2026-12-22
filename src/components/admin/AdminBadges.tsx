@@ -1,91 +1,11 @@
+import {
+  FULFILLMENT_TONE,
+  GENERIC_STATUS_TONE,
+  PAYMENT_TONE,
+  STAGE_TONE,
+  StatusBadge as Badge,
+} from "@/components/panel/StatusBadge";
 import { tAdmin } from "@/lib/admin/i18n";
-
-function badgeClass(tone: "neutral" | "emerald" | "amber" | "red" | "blue") {
-  switch (tone) {
-    case "emerald":
-      return "bg-emerald-50 text-emerald-700 ring-emerald-600/20";
-    case "amber":
-      return "bg-amber-50 text-amber-800 ring-amber-600/20";
-    case "red":
-      return "bg-red-50 text-red-700 ring-red-600/20";
-    case "blue":
-      return "bg-sky-50 text-sky-700 ring-sky-600/20";
-    default:
-      return "bg-slate-100 text-slate-700 ring-slate-600/15";
-  }
-}
-
-function Badge({
-  label,
-  tone,
-}: {
-  label: string;
-  tone: "neutral" | "emerald" | "amber" | "red" | "blue";
-}) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${badgeClass(tone)}`}
-    >
-      {label}
-    </span>
-  );
-}
-
-const STAGE_TONE: Record<
-  string,
-  "neutral" | "emerald" | "amber" | "red" | "blue"
-> = {
-  lead_captured: "amber",
-  checkout_opened: "blue",
-  payment_started: "blue",
-  placed: "emerald",
-  abandoned: "red",
-};
-
-const PAYMENT_TONE: Record<
-  string,
-  "neutral" | "emerald" | "amber" | "red" | "blue"
-> = {
-  unpaid: "neutral",
-  partially_paid: "amber",
-  paid: "emerald",
-  refunded: "red",
-};
-
-const FULFILLMENT_TONE: Record<
-  string,
-  "neutral" | "emerald" | "amber" | "red" | "blue"
-> = {
-  new: "neutral",
-  confirmed: "blue",
-  shipped: "blue",
-  delivered: "emerald",
-  returned: "amber",
-  cancelled: "red",
-};
-
-const GENERIC_STATUS_TONE: Record<
-  string,
-  "neutral" | "emerald" | "amber" | "red" | "blue"
-> = {
-  active: "emerald",
-  connected: "emerald",
-  done: "emerald",
-  sent: "emerald",
-  paid: "emerald",
-  pending: "amber",
-  processing: "blue",
-  created: "neutral",
-  draft: "neutral",
-  paused: "amber",
-  archived: "neutral",
-  skipped: "neutral",
-  disabled: "neutral",
-  dead: "red",
-  failed: "red",
-  error: "red",
-  cancelled: "red",
-};
 
 export function StageBadge({ value }: { value: string }) {
   const known =

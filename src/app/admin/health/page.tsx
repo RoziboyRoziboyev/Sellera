@@ -27,7 +27,7 @@ async function HealthContent() {
 
   return (
     <AdminShell activeNav="health" adminEmail={admin.email}>
-      <h1 className="text-xl font-bold text-slate-900">
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
         {tAdmin("admin.health.title")}
       </h1>
 

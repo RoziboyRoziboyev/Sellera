@@ -23,7 +23,7 @@ async function SellersContent() {
   return (
     <AdminShell activeNav="sellers" adminEmail={admin.email}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-900">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
           {tAdmin("admin.sellers.title")}
         </h1>
         <Link

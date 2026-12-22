@@ -54,7 +54,7 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             {tAdmin("admin.orderDetail.title", { number: order.number })}
           </h1>
           <p className="text-sm text-slate-500">

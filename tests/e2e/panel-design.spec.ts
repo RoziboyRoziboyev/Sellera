@@ -1,0 +1,30 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("M28 — panel dizayni", () => {
+  test.beforeEach(async ({ context, baseURL }) => {
+    const url = new URL(baseURL ?? "http://127.0.0.1:3000");
+    await context.addCookies(
+      ["sellera_e2e_admin", "sellera_e2e_seller"].map((name) => ({
+        name,
+        value: "1",
+        domain: url.hostname,
+        path: "/",
+      })),
+    );
+  });
+
+  for (const path of ["/admin", "/kabinet"]) {
+    test(`${path}: grafik va voronka ko'rinadi, telefonda yon tomonga siljimaydi`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { name: "Kunlik lidlar" })).toBeVisible();
+      await expect(page.getByRole("img", { name: /Lidlar/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Voronka", exact: true })).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+});

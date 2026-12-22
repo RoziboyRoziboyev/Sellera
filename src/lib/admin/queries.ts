@@ -21,6 +21,11 @@ import {
   getCustomerHistorySafe,
   type CustomerOrderHistory,
 } from "@/lib/orders/history";
+import {
+  buildDailyPoints,
+  getDailyOrderStats,
+  type DailyOrderPoint,
+} from "@/lib/orders/daily-stats";
 import { isVisibleOrderEvent } from "@/lib/orders/events";
 import {
   format as formatMoney,
@@ -85,6 +90,33 @@ async function countHead(
   return count ?? 0;
 }
 
+function isE2EOverviewFixture(): boolean {
+  return (
+    isE2EFixturesEnabled() &&
+    (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+      !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  );
+}
+
+/** /admin grafigi: barcha do'konlar bo'yicha kunlik lidlar (faqat asoschi paneli). */
+export async function getAdminDailyStats(
+  days: number,
+  dbOverride?: SupabaseClient,
+): Promise<DailyOrderPoint[] | null> {
+  if (!dbOverride && isE2EOverviewFixture()) {
+    const now = Date.now();
+    const rows = [6, 6, 5, 4, 4, 4, 3, 2, 2, 1, 1, 1, 0, 0].map((d, i) => ({
+      created_at: new Date(now - d * 86_400_000).toISOString(),
+      stage: i % 2 === 0 ? "placed" : "abandoned",
+    }));
+    return buildDailyPoints(rows, days, new Date(now));
+  }
+  return getDailyOrderStats(dbOverride ?? adminDb(), {
+    workspaceId: null,
+    days,
+  });
+}
+
 /**
  * /admin — har sotuvchi bo'yicha davriy statistika.
  * PostgREST 1000-qator chegarasiga tushmaslik uchun har bir ko'rsatkich alohida
@@ -92,10 +124,31 @@ async function countHead(
  */
 export async function getAdminOverview(
   period: AdminPeriod,
-  db: SupabaseClient = adminDb(),
+  dbOverride?: SupabaseClient,
   now = new Date(),
 ): Promise<AdminOverviewData> {
   const fromIso = getTashkentPeriodStartIso(period, now);
+  if (!dbOverride && isE2EOverviewFixture()) {
+    return {
+      period,
+      fromIso,
+      ...buildOverviewSummary([
+        {
+          workspaceId: "22222222-2222-4222-8222-222222222222",
+          workspaceName: "E2E Do'kon",
+          workspaceSlug: "test",
+          visits: 120,
+          leads: 14,
+          checkoutOpened: 9,
+          cod: 6,
+          paid: 3,
+          abandoned: 5,
+          cancelled: 2,
+        },
+      ]),
+    };
+  }
+  const db = dbOverride ?? adminDb();
   const { data: workspaces, error: wsErr } = await db
     .from("workspaces")
     .select("id, name, slug")

@@ -59,7 +59,7 @@ async function PilotContent({ searchParams }: AdminPilotPageProps) {
     <AdminShell activeNav="pilot" adminEmail={admin.email}>
       <div className="space-y-5">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             {tAdmin("admin.pilot.title")}
           </h1>
           <p className="text-sm text-slate-500">

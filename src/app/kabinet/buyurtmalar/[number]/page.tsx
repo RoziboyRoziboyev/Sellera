@@ -4,6 +4,12 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeft, Phone } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  FULFILLMENT_TONE,
+  PAYMENT_TONE,
+  STAGE_TONE,
+  StatusBadge,
+} from "@/components/panel/StatusBadge";
 import { SellerShell } from "@/components/seller/SellerShell";
 import { adminOrderNumberSchema } from "@/lib/admin/filters";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
@@ -61,7 +67,7 @@ async function OrderDetailContent({
           </Link>
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h1 className="text-xl font-bold text-slate-900">
+              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
                 {tSeller("seller.orderDetail.title", { number: order.number })}
               </h1>
               <p className="text-xs text-slate-500">
@@ -71,17 +77,18 @@ async function OrderDetailContent({
               </p>
             </div>
             <div className="flex flex-wrap gap-2 text-xs font-medium">
-              <span className="rounded-md bg-slate-100 px-2.5 py-1 text-slate-800">
-                {tSellerDynamic(`seller.stages.${order.stage}`)}
-              </span>
-              <span className="rounded-md bg-slate-100 px-2.5 py-1 text-slate-800">
-                {tSellerDynamic(`seller.paymentStatuses.${order.paymentStatus}`)}
-              </span>
-              <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-emerald-800">
-                {tSellerDynamic(
-                  `seller.fulfillmentStatuses.${order.fulfillmentStatus}`,
-                )}
-              </span>
+              <StatusBadge
+                label={tSellerDynamic(`seller.stages.${order.stage}`)}
+                tone={STAGE_TONE[order.stage]}
+              />
+              <StatusBadge
+                label={tSellerDynamic(`seller.paymentStatuses.${order.paymentStatus}`)}
+                tone={PAYMENT_TONE[order.paymentStatus]}
+              />
+              <StatusBadge
+                label={tSellerDynamic(`seller.fulfillmentStatuses.${order.fulfillmentStatus}`)}
+                tone={FULFILLMENT_TONE[order.fulfillmentStatus]}
+              />
             </div>
           </div>
         </div>
