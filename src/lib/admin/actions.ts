@@ -22,10 +22,12 @@ import {
   saveSellerMetaIntegration,
   updateFunnelContent,
   updateFunnelSettings,
+  updateOrderAddress,
   updateSellerName,
   type AdminFulfillmentActionType,
   type MutationFailure,
 } from "@/lib/admin/mutations";
+import type { OrderAddressField } from "@/lib/admin/queries";
 import {
   tashkentLocalInputToUtcIso,
   type FunnelSettingsInput,
@@ -530,6 +532,52 @@ export async function applyOrderFulfillmentAction(input: {
     changed: result.changed,
     toStatus: result.toStatus,
     paymentStatus: result.paymentStatus,
+  };
+}
+
+export async function updateOrderAddressAction(input: {
+  workspaceId: string;
+  orderId: string;
+  orderNumber: number;
+  region: string;
+  district: string;
+  address?: string | null;
+  comment?: string | null;
+  expectedUpdatedAt: string;
+}): Promise<
+  ActionResult<{
+    changed: boolean;
+    fields: OrderAddressField[];
+    updatedAt: string;
+  }>
+> {
+  const admin = await requireAdmin();
+  const result = await updateOrderAddress(adminDb(), {
+    workspaceId: input.workspaceId,
+    orderId: input.orderId,
+    region: input.region,
+    district: input.district,
+    address: input.address,
+    comment: input.comment,
+    expectedUpdatedAt: input.expectedUpdatedAt,
+    adminEmail: admin.email,
+  });
+
+  if (!result.ok) return result;
+
+  if (result.changed) {
+    scheduleAfter(() => runOrderOutboxFastPath(input.orderId));
+    revalidatePath(`/admin/orders/${input.orderNumber}`);
+    revalidatePath("/admin/orders");
+    revalidatePath("/kabinet/buyurtmalar");
+    revalidatePath(`/kabinet/buyurtmalar/${input.orderNumber}`);
+  }
+
+  return {
+    ok: true,
+    changed: result.changed,
+    fields: result.fields,
+    updatedAt: result.updatedAt,
   };
 }
 

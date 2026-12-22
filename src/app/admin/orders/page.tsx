@@ -291,7 +291,13 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
                         {item.customerPhoneDisplay}
                       </td>
                       <td className="px-2 py-2.5 text-xs text-slate-600">
-                        {item.location}
+                        {item.addressMissing ? (
+                          <span className="inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 whitespace-nowrap">
+                            {tAdmin("admin.orders.addressMissing")}
+                          </span>
+                        ) : (
+                          item.location
+                        )}
                       </td>
                       <td className="px-2 py-2.5">
                         <StageBadge value={item.stage} />

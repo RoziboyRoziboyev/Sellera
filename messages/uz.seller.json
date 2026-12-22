@@ -222,7 +222,8 @@
       "payment_failed": "To'lov amalga oshmadi",
       "stage": "Bosqich o'zgardi",
       "fulfillment": "Yetkazish holati o'zgardi",
-      "payment": "To'lov holati o'zgardi"
+      "payment": "To'lov holati o'zgardi",
+      "address": "Manzil yangilandi"
     },
     "errors": {
       "forbidden": "Ruxsat yo'q",

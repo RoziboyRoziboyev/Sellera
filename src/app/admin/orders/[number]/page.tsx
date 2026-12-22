@@ -10,6 +10,7 @@ import {
   StageBadge,
 } from "@/components/admin/AdminBadges";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
+import { OrderAddressCard } from "@/components/admin/OrderAddressCard";
 import { OrderFulfillmentActions } from "@/components/admin/OrderFulfillmentActions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { adminOrderNumberSchema } from "@/lib/admin/filters";
@@ -109,6 +110,53 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
           confirmCancel: tAdmin("admin.orderDetail.fulfillment.confirmCancel"),
           saving: tAdmin("admin.orderDetail.fulfillment.saving"),
           doneMessage: tAdmin("admin.orderDetail.fulfillment.doneMessage"),
+        }}
+      />
+
+      <OrderAddressCard
+        key={order.updatedAt}
+        workspaceId={order.workspaceId}
+        orderId={order.id}
+        orderNumber={order.number}
+        stage={order.stage}
+        fulfillmentStatus={order.fulfillmentStatus}
+        erased={order.erased}
+        updatedAt={order.updatedAt}
+        region={order.region}
+        district={order.district}
+        address={order.address}
+        comment={order.customerComment}
+        labels={{
+          title: tAdmin("admin.orderDetail.addressCard.title"),
+          missingBadge: tAdmin("admin.orderDetail.addressCard.missingBadge"),
+          editButton: tAdmin("admin.orderDetail.addressCard.editButton"),
+          regionLabel: tAdmin("admin.orderDetail.addressCard.regionLabel"),
+          regionPlaceholder: tAdmin(
+            "admin.orderDetail.addressCard.regionPlaceholder",
+          ),
+          districtLabel: tAdmin("admin.orderDetail.addressCard.districtLabel"),
+          districtPlaceholder: tAdmin(
+            "admin.orderDetail.addressCard.districtPlaceholder",
+          ),
+          addressLabel: tAdmin("admin.orderDetail.addressCard.addressLabel"),
+          addressPlaceholder: tAdmin(
+            "admin.orderDetail.addressCard.addressPlaceholder",
+          ),
+          commentLabel: tAdmin("admin.orderDetail.addressCard.commentLabel"),
+          commentPlaceholder: tAdmin(
+            "admin.orderDetail.addressCard.commentPlaceholder",
+          ),
+          legacyValueHint: tAdmin(
+            "admin.orderDetail.addressCard.legacyValueHint",
+          ),
+          saveButton: tAdmin("admin.orderDetail.addressCard.saveButton"),
+          savingButton: tAdmin("admin.orderDetail.addressCard.savingButton"),
+          cancelButton: tAdmin("admin.orderDetail.addressCard.cancelButton"),
+          savedMessage: tAdmin("admin.orderDetail.addressCard.savedMessage"),
+          unchangedMessage: tAdmin(
+            "admin.orderDetail.addressCard.unchangedMessage",
+          ),
+          networkError: tAdmin("admin.orderDetail.addressCard.networkError"),
         }}
       />
 
@@ -292,9 +340,19 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
                       <td className="whitespace-nowrap py-2 pr-3 text-slate-600">
                         {formatTashkentDateTime(ev.createdAt)}
                       </td>
-                      <td className="px-2 py-2 font-mono">{ev.type}</td>
+                      <td className={ev.type === "address" ? "px-2 py-2 font-medium text-slate-900" : "px-2 py-2 font-mono"}>
+                        {ev.type === "address"
+                          ? tAdmin("admin.orderDetail.eventTypes.address")
+                          : ev.type}
+                      </td>
                       <td className="px-2 py-2">
-                        {ev.fromValue ?? "—"} → {ev.toValue ?? "—"}
+                        {ev.type === "address"
+                          ? (ev.changedFields ?? [])
+                              .map((field) =>
+                                tAdmin(`admin.orderDetail.addressFields.${field}`),
+                              )
+                              .join(", ") || "—"
+                          : `${ev.fromValue ?? "—"} → ${ev.toValue ?? "—"}`}
                       </td>
                       <td className="py-2 pl-2 font-mono text-slate-600">
                         {ev.actor}

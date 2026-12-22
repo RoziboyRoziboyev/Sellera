@@ -632,6 +632,15 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Operator yo'lida 🚨 "qo'ng'iroq qilmang" `telegram.reply` va CAPI event yuborilmaydi; `stage` hodisasida `data.via = 'operator'`; `/admin/pilot` da "Operator orqali COD" qatori ko'rinadi.
 - [ ] `apply_telegram_action` ning `confirm` dan boshqa bo'limlari `0019` bilan aynan bir xil.
 
+### M27 — Buyurtma manzilini panelda kiritish
+**Qabul mezonlari:**
+- [ ] `0021_m27_order_address.sql` (`update_order_address` RPC, `EXPECTED_SCHEMA_VERSION = 21`) va `smoke_m27.sql` CI'da o'tadi; `anon`/`authenticated` huquqsiz.
+- [ ] Tahrir faqat `stage = 'placed'` va `fulfillment_status in ('new', 'confirmed')` da, o'chirilmagan mijozda (SQL'da ham, UI'da ham); kabinet faqat ko'rish.
+- [ ] Viloyat/tuman faqat `UZ_REGIONS` dan va bir-biriga mos (`isValidRegionDistrict`); ko'cha/uy va izoh ≤ 500 belgi (`trim`, bo'sh → `null`).
+- [ ] Optimistik qulf `timestamptz` bilan (xom PostgREST satri `new Date()` siz, SQL'da `::text` siz, `STALE_ORDER` `22023`); `p_actor = admin:<email>`.
+- [ ] `order_events`, `admin_audit_log`, outbox va loglarda manzil/izoh matni yo'q — faqat maydon nomlari (`region`, `district`, `address`, `comment`).
+- [ ] Telegram kartasi yangilanadi; manzilsiz ochiq `placed` buyurtmada `📍 Manzil kiritilmagan`; `/admin/orders` da `📍 yo'q`; `address` hodisasi panel va kabinetda `"Manzil yangilandi"`.
+
 ---
 
 ## 14. Ish jarayoni: Antigravity yozadi, Claude tekshiradi

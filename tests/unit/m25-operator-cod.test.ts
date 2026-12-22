@@ -245,7 +245,7 @@ describe("M25 — Operator COD tasdig'i", () => {
     expect(rendered.text).toContain("📦 COD buyurtma #1055");
     expect(rendered.text).not.toContain("🔴");
     expect(rendered.text).toContain("💰 230 000 so'm");
-    expect(rendered.text).not.toContain("📍");
+    expect(rendered.text).toContain("📍 Manzil kiritilmagan");
     const buttons = rendered.replyMarkup.inline_keyboard.flat();
     expect(buttons.some((b) => b.text.includes("Jo'natildi"))).toBe(true);
   });

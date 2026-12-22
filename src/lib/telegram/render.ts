@@ -267,10 +267,25 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
   }
   lines.push(moneyLine);
 
+  const hasRegionAndDistrict = Boolean(
+    input.region &&
+      input.region.trim() &&
+      input.district &&
+      input.district.trim(),
+  );
   const addressParts = [input.region, input.district, input.address].filter(
     (v): v is string => Boolean(v && v.trim()),
   );
-  if (addressParts.length > 0) {
+  const isOpenPlaced =
+    input.stage === "placed" &&
+    (input.fulfillmentStatus === "new" ||
+      input.fulfillmentStatus === "confirmed");
+
+  if (hasRegionAndDistrict) {
+    lines.push(`📍 ${escapeHtml(addressParts.join(", "))}`);
+  } else if (isOpenPlaced && !erased) {
+    lines.push("📍 Manzil kiritilmagan");
+  } else if (addressParts.length > 0) {
     lines.push(`📍 ${escapeHtml(addressParts.join(", "))}`);
   }
 
