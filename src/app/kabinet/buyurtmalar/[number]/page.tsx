@@ -10,7 +10,9 @@ import {
   STAGE_TONE,
   StatusBadge,
 } from "@/components/panel/StatusBadge";
+import { OrderAddressCard } from "@/components/admin/OrderAddressCard";
 import { SellerShell } from "@/components/seller/SellerShell";
+import { updateSellerOrderAddressAction } from "@/lib/seller/actions";
 import { adminOrderNumberSchema } from "@/lib/admin/filters";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
@@ -159,34 +161,6 @@ async function OrderDetailContent({
                   <span>—</span>
                 )}
               </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-500">
-                  {tSeller("seller.orderDetail.region")}
-                </span>
-                <span>{order.region ?? "—"}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-500">
-                  {tSeller("seller.orderDetail.district")}
-                </span>
-                <span>{order.district ?? "—"}</span>
-              </div>
-              {order.address && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate-500">
-                    {tSeller("seller.orderDetail.address")}
-                  </span>
-                  <span className="text-right">{order.address}</span>
-                </div>
-              )}
-              {order.comment && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate-500">
-                    {tSeller("seller.orderDetail.comment")}
-                  </span>
-                  <span className="text-right">{order.comment}</span>
-                </div>
-              )}
               {order.cancelReason && (
                 <div className="flex justify-between gap-2">
                   <span className="text-slate-500">
@@ -320,6 +294,41 @@ async function OrderDetailContent({
             </CardContent>
           </Card>
         </div>
+
+        <OrderAddressCard
+          workspaceId={session.workspaceId}
+          orderId={order.id}
+          orderNumber={order.number}
+          stage={order.stage}
+          fulfillmentStatus={order.fulfillmentStatus}
+          erased={isErasedPhone(order.customerPhone)}
+          updatedAt={order.updatedAt}
+          region={order.region}
+          district={order.district}
+          address={order.address}
+          comment={order.comment}
+          onSave={updateSellerOrderAddressAction}
+          labels={{
+            title: tSeller("seller.addressCard.title"),
+            missingBadge: tSeller("seller.addressCard.missingBadge"),
+            editButton: tSeller("seller.addressCard.editButton"),
+            regionLabel: tSeller("seller.addressCard.regionLabel"),
+            regionPlaceholder: tSeller("seller.addressCard.regionPlaceholder"),
+            districtLabel: tSeller("seller.addressCard.districtLabel"),
+            districtPlaceholder: tSeller("seller.addressCard.districtPlaceholder"),
+            addressLabel: tSeller("seller.addressCard.addressLabel"),
+            addressPlaceholder: tSeller("seller.addressCard.addressPlaceholder"),
+            commentLabel: tSeller("seller.addressCard.commentLabel"),
+            commentPlaceholder: tSeller("seller.addressCard.commentPlaceholder"),
+            legacyValueHint: tSeller("seller.addressCard.legacyValueHint"),
+            saveButton: tSeller("seller.addressCard.saveButton"),
+            savingButton: tSeller("seller.addressCard.savingButton"),
+            cancelButton: tSeller("seller.addressCard.cancelButton"),
+            savedMessage: tSeller("seller.addressCard.savedMessage"),
+            unchangedMessage: tSeller("seller.addressCard.unchangedMessage"),
+            networkError: tSeller("seller.addressCard.networkError"),
+          }}
+        />
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Card>

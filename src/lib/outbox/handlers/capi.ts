@@ -249,6 +249,24 @@ function resolveEventAmountTiyin(
   return parseDbTiyin(bundle.order.totalTiyin);
 }
 
+function resolveWorkspaceTestEventCode(
+  rawConfig: unknown,
+  nowMs: number,
+): string | undefined {
+  if (!rawConfig || typeof rawConfig !== "object" || Array.isArray(rawConfig)) {
+    return undefined;
+  }
+  const cfg = rawConfig as Record<string, unknown>;
+  const code =
+    typeof cfg.test_event_code === "string" ? cfg.test_event_code.trim() : "";
+  const untilRaw =
+    typeof cfg.test_event_until === "string" ? cfg.test_event_until.trim() : "";
+  if (!code || !untilRaw) return undefined;
+  const untilMs = Date.parse(untilRaw);
+  if (!Number.isFinite(untilMs) || untilMs <= nowMs) return undefined;
+  return code;
+}
+
 export async function handleCapiOutbox(
   row: OutboxRow,
   deps: CapiHandlerDeps = {},
@@ -371,10 +389,14 @@ export async function handleCapiOutbox(
   if (fbc) userData.fbc = fbc;
   if (bundle.order.fbp?.trim()) userData.fbp = bundle.order.fbp.trim();
 
+  const workspaceTestCode = resolveWorkspaceTestEventCode(
+    bundle.integration?.config,
+    nowMs,
+  );
   const testEventCode =
     deps.testEventCode !== undefined
       ? deps.testEventCode
-      : process.env.META_TEST_EVENT_CODE;
+      : (workspaceTestCode ?? process.env.META_TEST_EVENT_CODE);
 
   try {
     const res = await sendMetaCapiEvent({

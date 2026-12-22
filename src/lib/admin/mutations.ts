@@ -1,19 +1,26 @@
 import "server-only";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isValidRegionDistrict } from "@/config/regions";
 import { fromSoum } from "@/lib/money";
-import {
-  extractAllowedAddressFields,
-  type OrderAddressField,
-} from "@/lib/admin/queries";
 import { parsePaymentSettings } from "@/lib/orders/pricing";
-import {
-  buildMetaConnectInputFromForm,
-  runMetaConnect,
-} from "@/lib/funnel/meta-connect";
 import { generateTelegramConnectCode } from "@/lib/telegram/connect-code";
 import { sanitizeAdminError } from "@/lib/admin/sanitize";
+import {
+  formatZodErrors,
+  type MutationFailure,
+  type MutationFailureCode,
+} from "@/lib/integrations/mutation-types";
+import {
+  updateOrderAddress as updateOrderAddressShared,
+  type OrderAddressField,
+} from "@/lib/orders/address";
+export {
+  regenerateTelegramCode,
+  disconnectTelegramGroup,
+  enqueueTelegramTestMessage,
+} from "@/lib/integrations/telegram-connect";
+export { saveSellerMetaIntegration } from "@/lib/integrations/meta-connect-service";
+export type { MutationFailure, MutationFailureCode };
 import {
   funnelContentSchema,
   parseFunnelContent,
@@ -33,7 +40,6 @@ import {
   type ExistingFunnelRef,
 } from "@/lib/funnel/seed-helpers";
 import {
-  createSupabaseMetaConnectStore,
   createSupabaseOffersStore,
   createSupabaseProductStore,
 } from "@/lib/funnel/supabase-integration-store";
@@ -46,31 +52,12 @@ import {
   checkFunnelActivationReadiness,
   FUNNEL_STATUSES,
   funnelSettingsInputSchema,
-  metaConnectFormSchema,
   sellerCreateSchema,
   sellerUpdateSchema,
   validateSlug,
   type FunnelSettingsInput,
   type FunnelStatus,
-  type MetaConnectFormInput,
 } from "@/lib/admin/validation";
-
-export type MutationFailureCode =
-  | "VALIDATION"
-  | "NOT_FOUND"
-  | "CONFLICT"
-  | "CONFIRM_OPEN_ORDERS"
-  | "DRAFT_ONLY"
-  | "PARTIAL_FAILURE"
-  | "DB_ERROR";
-
-export type MutationFailure = {
-  ok: false;
-  code: MutationFailureCode;
-  error: string;
-  fieldErrors?: Record<string, string>;
-  warnings?: string[];
-};
 
 const CONFLICT_MESSAGE = "Boshqa oynada o'zgartirilgan, sahifani yangilang";
 const LOCKED_SLUG_MESSAGE =
@@ -78,21 +65,6 @@ const LOCKED_SLUG_MESSAGE =
 
 function isUniqueViolation(error: { code?: string; message?: string } | null): boolean {
   return error?.code === "23505" || Boolean(error?.message?.includes("duplicate key"));
-}
-
-function formatZodErrors(issues: { path: PropertyKey[]; message: string }[]): {
-  message: string;
-  fieldErrors: Record<string, string>;
-} {
-  const fieldErrors: Record<string, string> = {};
-  for (const issue of issues) {
-    const key = issue.path.map(String).join(".") || "_form";
-    if (!fieldErrors[key]) {
-      fieldErrors[key] = issue.message;
-    }
-  }
-  const first = issues[0]?.message ?? "Kiritilgan ma'lumotlar noto'g'ri";
-  return { message: first, fieldErrors };
 }
 
 async function isAtmosConnected(
@@ -1084,349 +1056,6 @@ export async function changeFunnelStatus(
   };
 }
 
-export async function regenerateTelegramCode(
-  db: SupabaseClient,
-  actorEmail: string,
-  workspaceId: string,
-): Promise<
-  | { ok: true; slug: string; connectCode: string; updatedAt: string }
-  | MutationFailure
-> {
-  const { data: ws, error: wsErr } = await db
-    .from("workspaces")
-    .select("id, slug, telegram_connect_code")
-    .eq("id", workspaceId)
-    .maybeSingle();
-
-  if (wsErr) {
-    return {
-      ok: false,
-      code: "DB_ERROR",
-      error: `Do'konni o'qishda xato: ${wsErr.message}`,
-    };
-  }
-  if (!ws) {
-    return { ok: false, code: "NOT_FOUND", error: "Do'kon topilmadi" };
-  }
-
-  const nextCode = generateTelegramConnectCode();
-  const nowIso = new Date().toISOString();
-  const { data: updated, error: updErr } = await db
-    .from("workspaces")
-    .update({
-      telegram_connect_code: nextCode,
-      updated_at: nowIso,
-    })
-    .eq("id", workspaceId)
-    .select("slug, updated_at")
-    .single();
-
-  if (updErr || !updated) {
-    return {
-      ok: false,
-      code: "DB_ERROR",
-      error: `Telegram kodini yangilashda xato: ${updErr?.message ?? "noma'lum"}`,
-    };
-  }
-
-  await writeAdminAuditLog(db, {
-    actorEmail,
-    action: "telegram.code_regenerated",
-    entityType: "workspace",
-    entityId: workspaceId,
-    workspaceId,
-    before: { hadCode: Boolean(ws.telegram_connect_code) },
-    after: { codeRegenerated: true },
-  });
-
-  return {
-    ok: true,
-    slug: String(updated.slug),
-    connectCode: nextCode,
-    updatedAt: String(updated.updated_at),
-  };
-}
-
-export async function disconnectTelegramGroup(
-  db: SupabaseClient,
-  actorEmail: string,
-  workspaceId: string,
-): Promise<
-  | { ok: true; slug: string; connectCode: string; updatedAt: string }
-  | MutationFailure
-> {
-  const { data: ws, error: wsErr } = await db
-    .from("workspaces")
-    .select("id, slug, telegram_chat_id")
-    .eq("id", workspaceId)
-    .maybeSingle();
-
-  if (wsErr) {
-    return {
-      ok: false,
-      code: "DB_ERROR",
-      error: `Do'konni o'qishda xato: ${wsErr.message}`,
-    };
-  }
-  if (!ws) {
-    return { ok: false, code: "NOT_FOUND", error: "Do'kon topilmadi" };
-  }
-
-  const nextCode = generateTelegramConnectCode();
-  const nowIso = new Date().toISOString();
-  const { data: updated, error: updErr } = await db
-    .from("workspaces")
-    .update({
-      telegram_chat_id: null,
-      telegram_connect_code: nextCode,
-      updated_at: nowIso,
-    })
-    .eq("id", workspaceId)
-    .select("slug, updated_at")
-    .single();
-
-  if (updErr || !updated) {
-    return {
-      ok: false,
-      code: "DB_ERROR",
-      error: `Telegram guruhini uzishda xato: ${updErr?.message ?? "noma'lum"}`,
-    };
-  }
-
-  await writeAdminAuditLog(db, {
-    actorEmail,
-    action: "telegram.disconnected",
-    entityType: "workspace",
-    entityId: workspaceId,
-    workspaceId,
-    before: { connected: ws.telegram_chat_id !== null },
-    after: { connected: false, codeRegenerated: true },
-  });
-
-  return {
-    ok: true,
-    slug: String(updated.slug),
-    connectCode: nextCode,
-    updatedAt: String(updated.updated_at),
-  };
-}
-
-export async function enqueueTelegramTestMessage(
-  db: SupabaseClient,
-  actorEmail: string,
-  workspaceId: string,
-  nowMs = Date.now(),
-): Promise<{ ok: true; dedupeKey: string } | MutationFailure> {
-  const { data: ws, error: wsErr } = await db
-    .from("workspaces")
-    .select("id, telegram_chat_id")
-    .eq("id", workspaceId)
-    .maybeSingle();
-
-  if (wsErr) {
-    return {
-      ok: false,
-      code: "DB_ERROR",
-      error: `Do'konni o'qishda xato: ${wsErr.message}`,
-    };
-  }
-  if (!ws) {
-    return { ok: false, code: "NOT_FOUND", error: "Do'kon topilmadi" };
-  }
-  if (ws.telegram_chat_id === null || ws.telegram_chat_id === undefined) {
-    return {
-      ok: false,
-      code: "VALIDATION",
-      error: "Avval Telegram guruhni ulang",
-    };
-  }
-
-  const minuteBucket = Math.floor(nowMs / 60_000);
-  const dedupeKey = `tg:test:${workspaceId}:${minuteBucket}`;
-
-  const { error: outboxErr } = await db
-    .from("outbox")
-    .upsert(
-      {
-        workspace_id: workspaceId,
-        topic: "telegram.send",
-        order_id: null,
-        payload: { kind: "test" },
-        dedupe_key: dedupeKey,
-      },
-      { onConflict: "dedupe_key", ignoreDuplicates: true },
-    );
-
-  if (outboxErr) {
-    return {
-      ok: false,
-      code: "DB_ERROR",
-      error: `Test xabarini navbatga qo'yishda xato: ${outboxErr.message}`,
-    };
-  }
-
-  await writeAdminAuditLog(db, {
-    actorEmail,
-    action: "telegram.test_enqueued",
-    entityType: "workspace",
-    entityId: workspaceId,
-    workspaceId,
-    before: null,
-    after: { dedupeKey },
-  });
-
-  return { ok: true, dedupeKey };
-}
-
-function redactSecretFromError(message: string, secret: string): string {
-  const trimmed = secret.trim();
-  const masked =
-    trimmed.length > 0 ? message.split(trimmed).join("[REDACTED]") : message;
-  return sanitizeAdminError(masked) ?? "Meta sozlamalarini saqlashda xato";
-}
-
-export async function saveSellerMetaIntegration(
-  db: SupabaseClient,
-  actorEmail: string,
-  options: {
-    workspaceId: string;
-    input: MetaConnectFormInput;
-    supabaseUrl?: string;
-  },
-): Promise<
-  | {
-      ok: true;
-      slug: string;
-      funnelSlugs: string[];
-      pixelId: string | null;
-      hasSecret: boolean;
-      currency: "UZS" | "USD" | null;
-      usdRateUzs: number | null;
-    }
-  | MutationFailure
-> {
-  const parsed = metaConnectFormSchema.safeParse(options.input);
-  if (!parsed.success) {
-    const { message, fieldErrors } = formatZodErrors(parsed.error.issues);
-    return { ok: false, code: "VALIDATION", error: message, fieldErrors };
-  }
-
-  const [{ data: ws, error: wsErr }, { data: funnels, error: fErr }, { data: existingInt, error: intErr }] =
-    await Promise.all([
-      db
-        .from("workspaces")
-        .select("id, slug, meta_pixel_id")
-        .eq("id", options.workspaceId)
-        .maybeSingle(),
-      db
-        .from("funnels")
-        .select("slug")
-        .eq("workspace_id", options.workspaceId),
-      db
-        .from("integrations")
-        .select("config")
-        .eq("workspace_id", options.workspaceId)
-        .eq("provider", "meta_capi")
-        .maybeSingle(),
-    ]);
-
-  if (wsErr || fErr || intErr) {
-    return {
-      ok: false,
-      code: "DB_ERROR",
-      error: `Meta ma'lumotlarini o'qishda xato: ${(wsErr ?? fErr ?? intErr)!.message}`,
-    };
-  }
-  if (!ws) {
-    return { ok: false, code: "NOT_FOUND", error: "Do'kon topilmadi" };
-  }
-
-  const slug = String(ws.slug);
-  const funnelSlugs = (funnels ?? []).map((f) => String(f.slug));
-  const oldConfig =
-    existingInt?.config && typeof existingInt.config === "object"
-      ? (existingInt.config as Record<string, unknown>)
-      : null;
-
-  const adapterInput = buildMetaConnectInputFromForm({
-    shopSlug: slug,
-    pixelId: parsed.data.pixelId,
-    currency: parsed.data.currency,
-    usdRateUzs: parsed.data.usdRateUzs,
-    capiToken: parsed.data.capiToken,
-    supabaseUrl:
-      options.supabaseUrl ?? process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "",
-  });
-
-  let connectResult;
-  try {
-    connectResult = await runMetaConnect(
-      createSupabaseMetaConnectStore(db),
-      adapterInput,
-    );
-  } catch (err) {
-    const rawMsg = err instanceof Error ? err.message : String(err);
-    return {
-      ok: false,
-      code: "VALIDATION",
-      error: redactSecretFromError(rawMsg, parsed.data.capiToken),
-    };
-  }
-
-  if (connectResult.dryRun) {
-    throw new Error("Kutilmagan dryRun holati");
-  }
-
-  const finalConfig =
-    connectResult.capiResult.mode === "skipped"
-      ? oldConfig
-      : connectResult.capiResult.config;
-
-  const finalCurrency =
-    finalConfig?.currency === "USD" || finalConfig?.currency === "UZS"
-      ? finalConfig.currency
-      : null;
-  const rawUsdRate =
-    finalConfig && "usd_rate_uzs" in finalConfig
-      ? finalConfig.usd_rate_uzs
-      : null;
-  const finalRate =
-    finalCurrency === "USD" && typeof rawUsdRate === "number"
-      ? rawUsdRate
-      : null;
-
-  await writeAdminAuditLog(db, {
-    actorEmail,
-    action: "meta.updated",
-    entityType: "workspace",
-    entityId: options.workspaceId,
-    workspaceId: options.workspaceId,
-    before: {
-      pixelId: ws.meta_pixel_id ? String(ws.meta_pixel_id) : null,
-      currency:
-        oldConfig?.currency === "USD" || oldConfig?.currency === "UZS"
-          ? oldConfig.currency
-          : null,
-    },
-    after: {
-      pixelId: connectResult.pixelId,
-      currency: finalCurrency,
-      usdRateUzs: finalRate,
-      token: parsed.data.capiToken ? "set" : "unchanged",
-    },
-  });
-
-  return {
-    ok: true,
-    slug,
-    funnelSlugs,
-    pixelId: connectResult.pixelId,
-    hasSecret: connectResult.hasSecret,
-    currency: finalCurrency,
-    usdRateUzs: finalRate,
-  };
-}
-
 export type AdminFulfillmentActionType = "ship" | "deliver" | "return";
 
 const adminFulfillmentInputSchema = z.object({
@@ -1531,25 +1160,6 @@ export async function applyAdminFulfillmentAction(
   };
 }
 
-const orderAddressInputSchema = z.object({
-  workspaceId: z.string().uuid(),
-  orderId: z.string().uuid(),
-  region: z.string().trim().min(1, "Viloyatni tanlang").max(120),
-  district: z.string().trim().min(1, "Tumanni tanlang").max(120),
-  address: z
-    .string()
-    .trim()
-    .max(500, "Ko'cha/uy 500 belgidan oshmasin")
-    .optional()
-    .nullable(),
-  comment: z
-    .string()
-    .trim()
-    .max(500, "Izoh 500 belgidan oshmasin")
-    .optional()
-    .nullable(),
-});
-
 export async function updateOrderAddress(
   db: SupabaseClient,
   input: {
@@ -1571,125 +1181,15 @@ export async function updateOrderAddress(
     }
   | MutationFailure
 > {
-  if (
-    typeof input.expectedUpdatedAt !== "string" ||
-    !input.expectedUpdatedAt.trim()
-  ) {
-    return {
-      ok: false,
-      code: "CONFLICT",
-      error: "Buyurtma o'zgargan, sahifani yangilang",
-    };
-  }
-  const rawExpectedUpdatedAt = input.expectedUpdatedAt;
-
-  const parsed = orderAddressInputSchema.safeParse({
+  return updateOrderAddressShared(db, {
     workspaceId: input.workspaceId,
     orderId: input.orderId,
     region: input.region,
     district: input.district,
     address: input.address,
     comment: input.comment,
+    expectedUpdatedAt: input.expectedUpdatedAt,
+    actor: `admin:${input.adminEmail}`,
+    auditActorEmail: input.adminEmail,
   });
-  if (!parsed.success) {
-    const { message, fieldErrors } = formatZodErrors(parsed.error.issues);
-    return { ok: false, code: "VALIDATION", error: message, fieldErrors };
-  }
-
-  if (!isValidRegionDistrict(parsed.data.region, parsed.data.district)) {
-    return {
-      ok: false,
-      code: "VALIDATION",
-      error: "Viloyat yoki tuman ro'yxatga mos emas",
-      fieldErrors: { district: "Viloyat yoki tuman ro'yxatga mos emas" },
-    };
-  }
-
-  const normalizedAddress = parsed.data.address
-    ? parsed.data.address
-    : null;
-  const normalizedComment = parsed.data.comment
-    ? parsed.data.comment
-    : null;
-
-  const { data, error } = await db.rpc("update_order_address", {
-    p_workspace_id: parsed.data.workspaceId,
-    p_order_id: parsed.data.orderId,
-    p_region: parsed.data.region,
-    p_district: parsed.data.district,
-    p_address: normalizedAddress,
-    p_comment: normalizedComment,
-    p_expected_updated_at: rawExpectedUpdatedAt,
-    p_actor: `admin:${input.adminEmail}`,
-  });
-
-  if (error) {
-    if (error.message.includes("STALE_ORDER")) {
-      return {
-        ok: false,
-        code: "CONFLICT",
-        error: "Buyurtma o'zgargan, sahifani yangilang",
-      };
-    }
-    if (error.message.includes("ORDER_NOT_FOUND")) {
-      return {
-        ok: false,
-        code: "NOT_FOUND",
-        error: "Buyurtma topilmadi",
-      };
-    }
-    if (error.message.includes("CUSTOMER_ERASED")) {
-      return {
-        ok: false,
-        code: "VALIDATION",
-        error: "O'chirilgan mijoz buyurtmasini tahrirlab bo'lmaydi",
-      };
-    }
-    if (error.message.includes("INVALID_TRANSITION")) {
-      return {
-        ok: false,
-        code: "CONFLICT",
-        error: "Bu holatdagi buyurtma manzilini tahrirlab bo'lmaydi",
-      };
-    }
-    if (error.message.includes("INVALID_ADDRESS")) {
-      return {
-        ok: false,
-        code: "VALIDATION",
-        error: "Manzil ma'lumotlari noto'g'ri",
-      };
-    }
-    return {
-      ok: false,
-      code: "DB_ERROR",
-      error: sanitizeAdminError(error.message) ?? "Noma'lum xato",
-    };
-  }
-
-  const row = Array.isArray(data) ? data[0] : data;
-  const changed = Boolean(row?.changed);
-  const fields =
-    extractAllowedAddressFields({ fields: row?.changed_fields }) ?? [];
-  const updatedAt = row?.updated_at
-    ? String(row.updated_at)
-    : rawExpectedUpdatedAt;
-
-  if (changed) {
-    await writeAdminAuditLog(db, {
-      actorEmail: input.adminEmail,
-      action: "order.address.update",
-      entityType: "order",
-      entityId: parsed.data.orderId,
-      workspaceId: parsed.data.workspaceId,
-      before: null,
-      after: { fields },
-    });
-  }
-
-  return {
-    ok: true,
-    changed,
-    fields,
-    updatedAt,
-  };
 }

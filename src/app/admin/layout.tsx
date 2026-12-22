@@ -18,6 +18,7 @@ export default function AdminLayout({
           forbidden: tAdmin("admin.errors.forbidden"),
           generic: tAdmin("admin.errors.generic"),
           backToLogin: tAdmin("admin.errors.backToLogin"),
+          goToKabinet: tAdmin("admin.errors.goToKabinet"),
         }}
       >
         {children}

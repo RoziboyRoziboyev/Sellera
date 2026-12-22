@@ -301,6 +301,7 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 2. **Parolni unutsa:** shu bo'limda **"Parolni tiklash"** tugmasini bosing → yangi vaqtinchalik parolni yuboring.
 3. **Kirishni o'chirish:** **"Kirishni o'chirish"** tugmasi `workspace_members` yozuvini o'chiradi va Supabase Auth akkauntini bloklaydi (`ban_duration: 876000h`).
 4. **Cheklov:** MVP'da bitta email faqat bitta do'konga biriktirilishi mumkin; `ADMIN_EMAILS` dagi asoschi emaillarini sotuvchi sifatida qo'shib bo'lmaydi.
+5. **Sotuvchi o'zi ulashi (M29):** birinchi kirishda parolini almashtirgach, sotuvchi `/kabinet/ulanishlar` sahifasida Telegram guruh (`/start <kod>`), Meta Pixel/CAPI (va 60 daqiqalik sinov kodi) hamda Ads Manager reklama parametrlarini o'zi sozlaydi, `/kabinet/buyurtmalar/<raqam>` da esa manzilni tahrirlaydi.
 
 ---
 

@@ -28,6 +28,21 @@ export interface OrderAddressCardLabels {
   networkError: string;
 }
 
+export interface OrderAddressSaveInput {
+  workspaceId: string;
+  orderId: string;
+  orderNumber: number;
+  region: string;
+  district: string;
+  address?: string | null;
+  comment?: string | null;
+  expectedUpdatedAt: string;
+}
+
+export type OrderAddressSaveResult =
+  | { ok: true; changed: boolean }
+  | { ok: false; error: string };
+
 interface OrderAddressCardProps {
   workspaceId: string;
   orderId: string;
@@ -41,6 +56,7 @@ interface OrderAddressCardProps {
   address: string | null;
   comment: string | null;
   labels: OrderAddressCardLabels;
+  onSave?: (input: OrderAddressSaveInput) => Promise<OrderAddressSaveResult>;
 }
 
 function isKnownRegion(region: string | null): boolean {
@@ -70,6 +86,7 @@ export function OrderAddressCard({
   address,
   comment,
   labels,
+  onSave,
 }: OrderAddressCardProps) {
   const router = useRouter();
   const canEdit =
@@ -121,7 +138,8 @@ export function OrderAddressCard({
     setError(null);
     setMessage(null);
     try {
-      const res = await updateOrderAddressAction({
+      const saveFn = onSave ?? updateOrderAddressAction;
+      const res = await saveFn({
         workspaceId,
         orderId,
         orderNumber,

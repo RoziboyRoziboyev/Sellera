@@ -49,7 +49,7 @@ async function defaultDeps(): Promise<AdminAccessDeps> {
 /**
  * Har bir admin server sahifasi va Server Action ichida chaqiriladi:
  * - sessiya yo'q → /admin/login ga yo'naltiradi;
- * - ruxsat ro'yxatida yo'q yoki ADMIN_EMAILS bo'sh → signOut + AdminForbiddenError (403).
+ * - ruxsat ro'yxatida yo'q yoki ADMIN_EMAILS bo'sh → sessiyaga tegmasdan AdminForbiddenError (403).
  */
 export async function requireAdmin(
   options?: RequireAdminOptions,

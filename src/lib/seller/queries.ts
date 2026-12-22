@@ -20,6 +20,7 @@ import {
   type CustomerOrderHistory,
 } from "@/lib/orders/history";
 import { ERASED_CUSTOMER_NAME, isErasedPhone } from "@/lib/phone";
+import { sanitizeAdminError } from "@/lib/admin/sanitize";
 import {
   FULFILLMENT_STATUSES,
   ORDER_STAGES,
@@ -80,6 +81,7 @@ export interface SellerOrderDetail {
   id: string;
   number: number;
   createdAt: string;
+  updatedAt: string;
   shippedAt: string | null;
   deliveredAt: string | null;
   returnedAt: string | null;
@@ -178,6 +180,7 @@ function getE2ESellerFixtureOrders(): SellerOrderDetail[] {
       id: "00000000-0000-4000-8000-000000000101",
       number: 1001,
       createdAt: "2026-12-13T08:00:00.000Z",
+      updatedAt: "2026-12-13T08:00:00.000Z",
       shippedAt: null,
       deliveredAt: null,
       returnedAt: null,
@@ -555,16 +558,28 @@ export async function getSellerOrderDetail(
     (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
       !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
   ) {
-    return (
-      getE2ESellerFixtureOrders().find((o) => o.number === orderNumber) ?? null
+    const base = getE2ESellerFixtureOrders().find(
+      (o) => o.number === orderNumber,
     );
+    if (base) return base;
+    if (orderNumber === 1002) {
+      const sample = getE2ESellerFixtureOrders()[0]!;
+      return {
+        ...sample,
+        id: "00000000-0000-4000-8000-000000000102",
+        number: 1002,
+        fulfillmentStatus: "shipped",
+        shippedAt: "2026-12-14T10:00:00.000Z",
+      };
+    }
+    return null;
   }
 
   const db = dbOverride ?? adminDb();
   const { data: order, error } = await db
     .from("orders")
     .select(
-      "id, number, created_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, customer_comment, customer_id, product_id, offer_id",
+      "id, number, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, customer_comment, customer_id, product_id, offer_id",
     )
     .eq("workspace_id", workspaceId)
     .eq("number", orderNumber)
@@ -639,6 +654,7 @@ export async function getSellerOrderDetail(
     id: order.id,
     number: order.number,
     createdAt: order.created_at,
+    updatedAt: String(order.updated_at),
     shippedAt: order.shipped_at ?? null,
     deliveredAt: order.delivered_at ?? null,
     returnedAt: order.returned_at ?? null,
@@ -837,5 +853,266 @@ export async function getSellerSettings(
     metaCurrency:
       typeof metaConfig.currency === "string" ? metaConfig.currency : "UZS",
     atmosConnected: atmosInt?.status === "connected",
+  };
+}
+
+export interface SellerCapiEventSummary {
+  id: string;
+  eventName: string;
+  orderNumber: number | null;
+  status: string;
+  createdAt: string;
+  error: string | null;
+}
+
+export interface SellerConnectionsData {
+  workspaceName: string;
+  workspaceSlug: string;
+  siteUrl: string;
+  telegram: {
+    connected: boolean;
+    connectCode: string | null;
+    botUsername: string | null;
+    lastSuccessAt: string | null;
+  };
+  meta: {
+    status: "connected" | "disconnected" | "error";
+    pixelId: string | null;
+    hasSecret: boolean;
+    currency: "UZS" | "USD";
+    usdRateUzs: number | null;
+    testEventCode: string | null;
+    testEventUntil: string | null;
+    testEventActive: boolean;
+    lastSuccessAt: string | null;
+    recentEvents: SellerCapiEventSummary[];
+  };
+  activeFunnels: {
+    id: string;
+    slug: string;
+    productTitle: string;
+  }[];
+}
+
+export async function getSellerConnections(
+  workspaceId: string,
+  dbOverride?: SupabaseClient,
+): Promise<SellerConnectionsData | null> {
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://sellera.uz"
+  ).replace(/\/+$/, "");
+
+  const botUsername = process.env.TELEGRAM_BOT_USERNAME?.trim() || null;
+
+  if (
+    !dbOverride &&
+    isE2EFixturesEnabled() &&
+    workspaceId === E2E_SELLER_WORKSPACE_ID &&
+    (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+      !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  ) {
+    return {
+      workspaceName: "E2E Sotuvchi Do'koni",
+      workspaceSlug: "e2e-seller",
+      siteUrl,
+      telegram: {
+        connected: false,
+        connectCode: "E2E-1234",
+        botUsername,
+        lastSuccessAt: null,
+      },
+      meta: {
+        status: "disconnected",
+        pixelId: null,
+        hasSecret: false,
+        currency: "USD",
+        usdRateUzs: null,
+        testEventCode: null,
+        testEventUntil: null,
+        testEventActive: false,
+        lastSuccessAt: null,
+        recentEvents: [],
+      },
+      activeFunnels: [
+        {
+          id: "funnel-e2e-1",
+          slug: "test-mahsulot",
+          productTitle: "Aqlli soat Pro",
+        },
+      ],
+    };
+  }
+
+  const db = dbOverride ?? adminDb();
+  const [wsRes, intRes, funnelsRes, tgLastRes, capiEventsRes, capiOutboxRes] =
+    await Promise.all([
+      db
+        .from("workspaces")
+        .select("name, slug, telegram_chat_id, telegram_connect_code, meta_pixel_id")
+        .eq("id", workspaceId)
+        .maybeSingle(),
+      db
+        .from("integrations")
+        .select("status, config, secret_id, last_error")
+        .eq("workspace_id", workspaceId)
+        .eq("provider", "meta_capi")
+        .maybeSingle(),
+      db
+        .from("funnels")
+        .select("id, slug, products(name)")
+        .eq("workspace_id", workspaceId)
+        .eq("status", "active")
+        .order("created_at", { ascending: false }),
+      db
+        .from("outbox")
+        .select("done_at, created_at")
+        .eq("workspace_id", workspaceId)
+        .in("topic", ["telegram.send", "telegram.edit", "telegram.reply"])
+        .eq("status", "done")
+        .order("id", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      db
+        .from("capi_events")
+        .select("id, order_id, event_name, status, sent_at, event_time, orders(number)")
+        .eq("workspace_id", workspaceId)
+        .order("event_time", { ascending: false })
+        .limit(5),
+      db
+        .from("outbox")
+        .select("order_id, payload, last_error")
+        .eq("workspace_id", workspaceId)
+        .eq("topic", "capi.send")
+        .not("last_error", "is", null)
+        .order("id", { ascending: false })
+        .limit(20),
+    ]);
+
+  if (wsRes.error) {
+    throw new Error(`Seller ulanishlar workspaces xatosi: ${wsRes.error.message}`);
+  }
+  if (intRes.error) {
+    throw new Error(`Seller ulanishlar integrations xatosi: ${intRes.error.message}`);
+  }
+  if (funnelsRes.error) {
+    throw new Error(`Seller ulanishlar funnels xatosi: ${funnelsRes.error.message}`);
+  }
+  if (tgLastRes.error) {
+    throw new Error(`Seller ulanishlar telegram outbox xatosi: ${tgLastRes.error.message}`);
+  }
+  if (capiEventsRes.error) {
+    throw new Error(`Seller ulanishlar capi_events xatosi: ${capiEventsRes.error.message}`);
+  }
+  if (capiOutboxRes.error) {
+    throw new Error(`Seller ulanishlar capi outbox xatosi: ${capiOutboxRes.error.message}`);
+  }
+
+  const ws = wsRes.data;
+  if (!ws) return null;
+
+  const metaInt = intRes.data;
+  const metaConfig =
+    metaInt?.config && typeof metaInt.config === "object"
+      ? (metaInt.config as Record<string, unknown>)
+      : {};
+  const hasSecret = Boolean(metaInt?.secret_id);
+  const pixelId = ws.meta_pixel_id ? String(ws.meta_pixel_id) : null;
+
+  const outboxErrorMap = new Map<string, string>();
+  for (const row of capiOutboxRes.data ?? []) {
+    const orderId = row.order_id ? String(row.order_id) : null;
+    const payload =
+      row.payload && typeof row.payload === "object"
+        ? (row.payload as Record<string, unknown>)
+        : null;
+    const eventName =
+      payload && typeof payload.event_name === "string"
+        ? payload.event_name
+        : null;
+    if (!orderId || !eventName || !row.last_error) continue;
+    const key = `${orderId}:${eventName}`;
+    if (!outboxErrorMap.has(key)) {
+      const clean = sanitizeAdminError(String(row.last_error));
+      if (clean) outboxErrorMap.set(key, clean);
+    }
+  }
+
+  const recentEvents: SellerCapiEventSummary[] = (capiEventsRes.data ?? []).map(
+    (ev) => {
+      const ordRel = Array.isArray(ev.orders) ? ev.orders[0] : ev.orders;
+      const errKey = `${String(ev.order_id)}:${String(ev.event_name)}`;
+      return {
+        id: String(ev.id),
+        eventName: String(ev.event_name),
+        orderNumber:
+          ordRel && typeof ordRel.number === "number" ? ordRel.number : null,
+        status: String(ev.status),
+        createdAt: String(ev.sent_at ?? ev.event_time),
+        error: ev.status === "failed" ? (outboxErrorMap.get(errKey) ?? null) : null,
+      };
+    },
+  );
+
+  const lastSent = recentEvents.find((e) => e.status === "sent");
+  const hasFailedRecent = recentEvents[0]?.status === "failed";
+  const metaStatus: "connected" | "disconnected" | "error" =
+    metaInt?.status === "error" || (pixelId && hasSecret && hasFailedRecent)
+      ? "error"
+      : metaInt?.status === "connected" && pixelId && hasSecret
+        ? "connected"
+        : "disconnected";
+
+  const rawUsdRate = metaConfig.usd_rate_uzs;
+  const usdRateUzs =
+    typeof rawUsdRate === "number" && Number.isFinite(rawUsdRate)
+      ? rawUsdRate
+      : null;
+
+  return {
+    workspaceName: String(ws.name),
+    workspaceSlug: String(ws.slug),
+    siteUrl,
+    telegram: {
+      connected:
+        ws.telegram_chat_id !== null && ws.telegram_chat_id !== undefined,
+      connectCode: ws.telegram_connect_code
+        ? String(ws.telegram_connect_code)
+        : null,
+      botUsername,
+      lastSuccessAt: tgLastRes.data
+        ? String(tgLastRes.data.done_at ?? tgLastRes.data.created_at)
+        : null,
+    },
+    meta: {
+      status: metaStatus,
+      pixelId,
+      hasSecret,
+      currency: metaConfig.currency === "UZS" ? "UZS" : "USD",
+      usdRateUzs,
+      testEventCode:
+        typeof metaConfig.test_event_code === "string"
+          ? metaConfig.test_event_code
+          : null,
+      testEventUntil:
+        typeof metaConfig.test_event_until === "string"
+          ? metaConfig.test_event_until
+          : null,
+      testEventActive: Boolean(
+        typeof metaConfig.test_event_code === "string" &&
+          metaConfig.test_event_code.trim() &&
+          typeof metaConfig.test_event_until === "string" &&
+          Date.parse(metaConfig.test_event_until) > Date.now(),
+      ),
+      lastSuccessAt: lastSent?.createdAt ?? null,
+      recentEvents,
+    },
+    activeFunnels: (funnelsRes.data ?? []).map((f) => {
+      const prod = Array.isArray(f.products) ? f.products[0] : f.products;
+      return {
+        id: String(f.id),
+        slug: String(f.slug),
+        productTitle: prod?.name ? String(prod.name) : "—",
+      };
+    }),
   };
 }

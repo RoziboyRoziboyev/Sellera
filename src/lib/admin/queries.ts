@@ -252,31 +252,11 @@ export async function getAdminOverview(
   };
 }
 
-export type OrderAddressField = "region" | "district" | "address" | "comment";
-
-const ALLOWED_ADDRESS_FIELDS = new Set<string>([
-  "region",
-  "district",
-  "address",
-  "comment",
-]);
-
-export function extractAllowedAddressFields(
-  data: unknown,
-): OrderAddressField[] | undefined {
-  if (!data || typeof data !== "object" || Array.isArray(data)) {
-    return undefined;
-  }
-  const rawFields = (data as Record<string, unknown>).fields;
-  if (!Array.isArray(rawFields)) return undefined;
-  const fields: OrderAddressField[] = [];
-  for (const item of rawFields) {
-    if (typeof item === "string" && ALLOWED_ADDRESS_FIELDS.has(item)) {
-      fields.push(item as OrderAddressField);
-    }
-  }
-  return fields.length > 0 ? fields : undefined;
-}
+import {
+  extractAllowedAddressFields,
+  type OrderAddressField,
+} from "@/lib/orders/address";
+export { extractAllowedAddressFields, type OrderAddressField };
 
 export interface AdminOrderRow {
   id: string;
