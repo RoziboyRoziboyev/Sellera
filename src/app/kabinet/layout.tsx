@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { SellerErrorProvider } from "@/components/seller/SellerErrorContext";
+import { tSeller } from "@/lib/seller/i18n";
 
 export const metadata: Metadata = {
-  title: "Sellera — Sotuvchi kabineti",
+  title: tSeller("seller.brand"),
   robots: { index: false, follow: false },
 };
 
@@ -10,5 +12,17 @@ export default function KabinetLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <div className="min-h-screen bg-slate-50 text-slate-900">{children}</div>;
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <SellerErrorProvider
+        labels={{
+          generic: tSeller("seller.errors.generic"),
+          retry: tSeller("seller.errors.retry"),
+          backToOverview: tSeller("seller.errors.backToOverview"),
+        }}
+      >
+        {children}
+      </SellerErrorProvider>
+    </div>
+  );
 }

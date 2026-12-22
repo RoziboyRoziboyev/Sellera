@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { adminDb } from "@/lib/db/admin";
 import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
@@ -92,7 +93,7 @@ export interface SellerOrderDetail {
   productTitle: string;
   offerTitle: string | null;
   quantity: number;
-  unitPriceTiyin: string;
+  subtotalTiyin: string;
   discountTiyin: string;
   deliveryFeeTiyin: string;
   totalTiyin: string;
@@ -196,7 +197,7 @@ function getE2ESellerFixtureOrders(): SellerOrderDetail[] {
       productTitle: "Aqlli soat Pro",
       offerTitle: "1 dona",
       quantity: 1,
-      unitPriceTiyin: "19900000",
+      subtotalTiyin: "19900000",
       discountTiyin: "0",
       deliveryFeeTiyin: "0",
       totalTiyin: "19900000",
@@ -231,7 +232,7 @@ function toOrderSummary(row: {
   payment_status: string;
   fulfillment_status: string;
   customers?: { name?: string | null; phone?: string | null } | { name?: string | null; phone?: string | null }[] | null;
-  products?: { title?: string | null } | { title?: string | null }[] | null;
+  products?: { name?: string | null } | { name?: string | null }[] | null;
 }): SellerOrderSummary {
   const customer = Array.isArray(row.customers)
     ? row.customers[0]
@@ -246,7 +247,7 @@ function toOrderSummary(row: {
       ? ERASED_CUSTOMER_NAME
       : (customer?.name ?? "—"),
     customerPhone: rawPhone,
-    productTitle: product?.title ?? "—",
+    productTitle: product?.name ?? "—",
     totalTiyin: parseDbTiyin(row.total_tiyin).toString(),
     stage: row.stage,
     paymentStatus: row.payment_status,
@@ -257,8 +258,10 @@ function toOrderSummary(row: {
 export async function getSellerOverview(
   workspaceId: string,
   period: AdminPeriod,
+  dbOverride?: SupabaseClient,
 ): Promise<SellerOverviewData> {
   if (
+    !dbOverride &&
     isE2EFixturesEnabled() &&
     workspaceId === E2E_SELLER_WORKSPACE_ID &&
     (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
@@ -296,7 +299,7 @@ export async function getSellerOverview(
     };
   }
 
-  const db = adminDb();
+  const db = dbOverride ?? adminDb();
   const sinceIso = getTashkentPeriodStartIso(period);
 
   const [
@@ -340,12 +343,33 @@ export async function getSellerOverview(
     db
       .from("orders")
       .select(
-        "id, number, created_at, total_tiyin, stage, payment_status, fulfillment_status, customers(name, phone), products(title)",
+        "id, number, created_at, total_tiyin, stage, payment_status, fulfillment_status, customers(name, phone), products(name)",
       )
       .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false })
       .limit(20),
   ]);
+
+  if (visitsRes.error) {
+    throw new Error(`Seller overview visits xatosi: ${visitsRes.error.message}`);
+  }
+  if (leadsRes.error) {
+    throw new Error(`Seller overview leads xatosi: ${leadsRes.error.message}`);
+  }
+  if (placedRes.error) {
+    throw new Error(`Seller overview placed xatosi: ${placedRes.error.message}`);
+  }
+  if (paidRes.error) {
+    throw new Error(`Seller overview paid xatosi: ${paidRes.error.message}`);
+  }
+  if (abandonedRes.error) {
+    throw new Error(
+      `Seller overview abandoned xatosi: ${abandonedRes.error.message}`,
+    );
+  }
+  if (recentRes.error) {
+    throw new Error(`Seller overview orders xatosi: ${recentRes.error.message}`);
+  }
 
   const visits = visitsRes.count ?? 0;
   const leads = leadsRes.count ?? 0;
@@ -369,10 +393,12 @@ export async function getSellerOverview(
 export async function getSellerOrders(
   workspaceId: string,
   filter: SellerOrdersFilter,
+  dbOverride?: SupabaseClient,
 ): Promise<SellerOrdersPageData> {
   const pageSize = 50;
 
   if (
+    !dbOverride &&
     isE2EFixturesEnabled() &&
     workspaceId === E2E_SELLER_WORKSPACE_ID &&
     (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
@@ -417,7 +443,7 @@ export async function getSellerOrders(
     };
   }
 
-  const db = adminDb();
+  const db = dbOverride ?? adminDb();
   let matchingCustomerIds: string[] | null = null;
   let numericSearch: number | null = null;
 
@@ -427,12 +453,15 @@ export async function getSellerOrders(
       if (/^\d{1,9}$/.test(trimmed)) {
         numericSearch = Number(trimmed);
       }
-      const { data: custRows } = await db
+      const { data: custRows, error: custErr } = await db
         .from("customers")
         .select("id")
         .eq("workspace_id", workspaceId)
         .or(`name.ilike.%${trimmed}%,phone.ilike.%${trimmed}%`)
         .limit(100);
+      if (custErr) {
+        throw new Error(`Seller mijoz qidiruvida xato: ${custErr.message}`);
+      }
       matchingCustomerIds = (custRows ?? []).map((c) => c.id);
       if (numericSearch === null && matchingCustomerIds.length === 0) {
         return { items: [], total: 0, page: filter.page, pageSize, totalPages: 1 };
@@ -443,7 +472,7 @@ export async function getSellerOrders(
   let query = db
     .from("orders")
     .select(
-      "id, number, created_at, total_tiyin, stage, payment_status, fulfillment_status, customers(name, phone), products(title)",
+      "id, number, created_at, total_tiyin, stage, payment_status, fulfillment_status, customers(name, phone), products(name)",
       { count: "exact" },
     )
     .eq("workspace_id", workspaceId);
@@ -466,9 +495,13 @@ export async function getSellerOrders(
 
   const from = (filter.page - 1) * pageSize;
   const to = from + pageSize - 1;
-  const { data, count } = await query
+  const { data, count, error } = await query
     .order("created_at", { ascending: false })
     .range(from, to);
+
+  if (error) {
+    throw new Error(`Seller buyurtmalar so'rovida xato: ${error.message}`);
+  }
 
   const total = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -485,8 +518,10 @@ export async function getSellerOrders(
 export async function getSellerOrderDetail(
   workspaceId: string,
   orderNumber: number,
+  dbOverride?: SupabaseClient,
 ): Promise<SellerOrderDetail | null> {
   if (
+    !dbOverride &&
     isE2EFixturesEnabled() &&
     workspaceId === E2E_SELLER_WORKSPACE_ID &&
     (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
@@ -497,17 +532,20 @@ export async function getSellerOrderDetail(
     );
   }
 
-  const db = adminDb();
+  const db = dbOverride ?? adminDb();
   const { data: order, error } = await db
     .from("orders")
     .select(
-      "id, number, created_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, unit_price_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, comment, customer_id, product_id, offer_id",
+      "id, number, created_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, customer_comment, customer_id, product_id, offer_id",
     )
     .eq("workspace_id", workspaceId)
     .eq("number", orderNumber)
     .maybeSingle();
 
-  if (error || !order) return null;
+  if (error) {
+    throw new Error(`Seller buyurtma tafsiloti xatosi: ${error.message}`);
+  }
+  if (!order) return null;
 
   const [customerRes, productRes, offerRes, eventsRes, paymentsRes] =
     await Promise.all([
@@ -519,7 +557,7 @@ export async function getSellerOrderDetail(
         .maybeSingle(),
       db
         .from("products")
-        .select("title")
+        .select("name")
         .eq("workspace_id", workspaceId)
         .eq("id", order.product_id)
         .maybeSingle(),
@@ -530,7 +568,7 @@ export async function getSellerOrderDetail(
             .eq("workspace_id", workspaceId)
             .eq("id", order.offer_id)
             .maybeSingle()
-        : Promise.resolve({ data: null }),
+        : Promise.resolve({ data: null, error: null }),
       db
         .from("order_events")
         .select("id, type, from_value, to_value, created_at, data")
@@ -544,6 +582,22 @@ export async function getSellerOrderDetail(
         .eq("order_id", order.id)
         .order("created_at", { ascending: true }),
     ]);
+
+  if (customerRes.error) {
+    throw new Error(`Seller mijoz ma'lumoti xatosi: ${customerRes.error.message}`);
+  }
+  if (productRes.error) {
+    throw new Error(`Seller mahsulot ma'lumoti xatosi: ${productRes.error.message}`);
+  }
+  if (offerRes.error) {
+    throw new Error(`Seller paket ma'lumoti xatosi: ${offerRes.error.message}`);
+  }
+  if (eventsRes.error) {
+    throw new Error(`Seller hodisalar xatosi: ${eventsRes.error.message}`);
+  }
+  if (paymentsRes.error) {
+    throw new Error(`Seller to'lovlar xatosi: ${paymentsRes.error.message}`);
+  }
 
   const customerHistory = await getCustomerHistorySafe(db, {
     workspaceId,
@@ -573,11 +627,11 @@ export async function getSellerOrderDetail(
     region: order.region,
     district: order.district,
     address: order.address,
-    comment: order.comment,
-    productTitle: productRes.data?.title ?? "—",
+    comment: order.customer_comment,
+    productTitle: productRes.data?.name ?? "—",
     offerTitle: offerRes.data?.title ?? null,
     quantity: order.quantity,
-    unitPriceTiyin: parseDbTiyin(order.unit_price_tiyin).toString(),
+    subtotalTiyin: parseDbTiyin(order.subtotal_tiyin).toString(),
     discountTiyin: parseDbTiyin(order.discount_tiyin).toString(),
     deliveryFeeTiyin: parseDbTiyin(order.delivery_fee_tiyin).toString(),
     totalTiyin: parseDbTiyin(order.total_tiyin).toString(),
@@ -610,8 +664,10 @@ export async function getSellerOrderDetail(
 
 export async function getSellerFunnels(
   workspaceId: string,
+  dbOverride?: SupabaseClient,
 ): Promise<SellerFunnelItem[]> {
   if (
+    !dbOverride &&
     isE2EFixturesEnabled() &&
     workspaceId === E2E_SELLER_WORKSPACE_ID &&
     (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
@@ -630,14 +686,17 @@ export async function getSellerFunnels(
     ];
   }
 
-  const db = adminDb();
+  const db = dbOverride ?? adminDb();
   const since30d = getTashkentPeriodStartIso("30d");
-  const { data: funnels } = await db
+  const { data: funnels, error: funnelsErr } = await db
     .from("funnels")
-    .select("id, slug, status, products(title, price_tiyin)")
+    .select("id, slug, status, price_tiyin, products(name)")
     .eq("workspace_id", workspaceId)
     .order("created_at", { ascending: false });
 
+  if (funnelsErr) {
+    throw new Error(`Seller voronkalar so'rovida xato: ${funnelsErr.message}`);
+  }
   if (!funnels || funnels.length === 0) return [];
 
   const results = await Promise.all(
@@ -656,13 +715,19 @@ export async function getSellerFunnels(
           .eq("funnel_id", f.id)
           .gte("created_at", since30d),
       ]);
+      if (visitsRes.error) {
+        throw new Error(`Seller voronka visits xatosi: ${visitsRes.error.message}`);
+      }
+      if (ordersRes.error) {
+        throw new Error(`Seller voronka orders xatosi: ${ordersRes.error.message}`);
+      }
       const prod = Array.isArray(f.products) ? f.products[0] : f.products;
       return {
         id: f.id,
         slug: f.slug,
-        productTitle: prod?.title ?? "—",
+        productTitle: prod?.name ?? "—",
         status: f.status,
-        priceTiyin: parseDbTiyin(prod?.price_tiyin ?? 0).toString(),
+        priceTiyin: parseDbTiyin(f.price_tiyin ?? 0).toString(),
         visits30d: visitsRes.count ?? 0,
         orders30d: ordersRes.count ?? 0,
       };
@@ -674,8 +739,10 @@ export async function getSellerFunnels(
 
 export async function getSellerSettings(
   workspaceId: string,
+  dbOverride?: SupabaseClient,
 ): Promise<SellerSettingsData | null> {
   if (
+    !dbOverride &&
     isE2EFixturesEnabled() &&
     workspaceId === E2E_SELLER_WORKSPACE_ID &&
     (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
@@ -693,7 +760,7 @@ export async function getSellerSettings(
     };
   }
 
-  const db = adminDb();
+  const db = dbOverride ?? adminDb();
   const [wsRes, intRes] = await Promise.all([
     db
       .from("workspaces")
@@ -705,6 +772,15 @@ export async function getSellerSettings(
       .select("provider, status, config")
       .eq("workspace_id", workspaceId),
   ]);
+
+  if (wsRes.error) {
+    throw new Error(`Seller sozlamalar workspaces xatosi: ${wsRes.error.message}`);
+  }
+  if (intRes.error) {
+    throw new Error(
+      `Seller sozlamalar integrations xatosi: ${intRes.error.message}`,
+    );
+  }
 
   const ws = wsRes.data;
   if (!ws) return null;

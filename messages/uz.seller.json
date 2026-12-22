@@ -220,10 +220,15 @@
       "telegram_action": "Telegram operator amali",
       "payment_paid": "To'lov tasdiqlandi",
       "payment_failed": "To'lov amalga oshmadi",
-      "stage": "Bosqich o'zgardi"
+      "stage": "Bosqich o'zgardi",
+      "fulfillment": "Yetkazish holati o'zgardi",
+      "payment": "To'lov holati o'zgardi"
     },
     "errors": {
-      "forbidden": "Ruxsat yo'q"
+      "forbidden": "Ruxsat yo'q",
+      "generic": "Ma'lumotni yuklab bo'lmadi, qayta urinib ko'ring",
+      "retry": "Qayta urinish",
+      "backToOverview": "Umumiy ko'rinishga qaytish"
     }
   }
 }
