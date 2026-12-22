@@ -420,6 +420,36 @@ export function buildSchemaFromMigrations(
   return schema;
 }
 
+/** Migratsiyalardagi tashqi kalitlar: "jadval>jadval". PostgREST faqat shular bo'yicha join qiladi. */
+export function buildForeignKeysFromMigrations(
+  migrationsDir: string,
+): Set<string> {
+  const fks = new Set<string>();
+  const files = readdirSync(migrationsDir)
+    .filter((f) => /^\d{4}_.+\.sql$/.test(f))
+    .sort();
+  for (const file of files) {
+    const cleaned = stripSqlNoise(
+      readFileSync(path.join(migrationsDir, file), "utf8"),
+    );
+    for (const stmt of splitSqlStatements(cleaned)) {
+      const owner =
+        /^\s*(?:create\s+table|alter\s+table)\s+(?:if\s+(?:not\s+)?exists\s+)?(?:only\s+)?([a-zA-Z0-9_."]+)/i.exec(
+          stmt,
+        );
+      if (!owner) continue;
+      for (const ref of stmt.matchAll(/\breferences\s+([a-zA-Z0-9_."]+)/gi)) {
+        fks.add(`${stripSchemaPrefix(owner[1]!)}>${stripSchemaPrefix(ref[1]!)}`);
+      }
+    }
+  }
+  return fks;
+}
+
+const FOREIGN_KEYS = buildForeignKeysFromMigrations(
+  path.join(process.cwd(), "supabase", "migrations"),
+);
+
 interface JsCallArg {
   isStaticString: boolean;
   value: string;
@@ -705,6 +735,17 @@ function validateSelectExpression(
         continue;
       }
 
+      if (
+        !FOREIGN_KEYS.has(`${tableName}>${relTable}`) &&
+        !FOREIGN_KEYS.has(`${relTable}>${tableName}`)
+      ) {
+        errors.push({
+          file,
+          line,
+          message: `no foreign key between "${tableName}" and "${relTable}"`,
+        });
+      }
+
       validateSelectExpression(innerExpr, relTable, schema, file, line, errors);
       continue;
     }
@@ -894,6 +935,19 @@ describe("DB select columns guard", () => {
     expect(messages).not.toContain('unknown table "funnel-media"');
     expect(messages).not.toContain('unknown column "orders.name"');
     expect(res.checkedSelectCount).toBe(6);
+  });
+
+  it("rejects joins between tables without a foreign key (PostgREST PGRST200)", () => {
+    const res = validateSourceDbSelects(
+      `db.from("outbox").select("id, orders(number)");
+       db.from("capi_events").select("id, orders(number)");
+       db.from("order_events").select("id, orders!inner(id)");`,
+      "synthetic.ts",
+      schema,
+    );
+    expect(res.errors.map((e) => e.message)).toEqual([
+      'no foreign key between "outbox" and "orders"',
+    ]);
   });
 
   it("validates all literal .from().select() queries in src/ and scripts/", () => {
