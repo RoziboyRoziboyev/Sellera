@@ -10,6 +10,11 @@ import {
 } from "@/lib/integrations/pochta-districts";
 import { getHealthStatus, type HealthPayload } from "@/lib/health";
 import {
+  LEAD_GUARD_PROVIDER,
+  summarizeLeadGuard,
+  type LeadGuardSummary,
+} from "@/lib/orders/lead-guard";
+import {
   evaluateHeartbeatStatus,
   HEARTBEAT_MAX_HOURS,
   OPS_HEARTBEAT_JOBS,
@@ -1084,6 +1089,7 @@ export interface AdminHealthData {
     items: OpsHeartbeatItem[];
   };
   dataHygiene: DataHygieneHealth;
+  leadGuard: LeadGuardSummary;
   pochtaDistricts: {
     syncedTotal: number;
     unmatched: Array<{ region: string; district: string }>;
@@ -1277,6 +1283,25 @@ async function loadOpsHeartbeatsSafe(
   }
 }
 
+async function loadLeadGuardSafe(
+  db: SupabaseClient,
+  nowMs: number,
+): Promise<LeadGuardSummary> {
+  try {
+    const { data, error } = await db
+      .from("webhook_logs")
+      .select("error, received_at")
+      .eq("provider", LEAD_GUARD_PROVIDER)
+      .gte("received_at", new Date(nowMs - 7 * 24 * 3600 * 1000).toISOString())
+      .order("received_at", { ascending: false })
+      .limit(1000);
+    if (error) return { ...summarizeLeadGuard([], nowMs), ok: false };
+    return summarizeLeadGuard(data ?? [], nowMs);
+  } catch {
+    return { ...summarizeLeadGuard([], nowMs), ok: false };
+  }
+}
+
 export async function getAdminHealth(
   dbOverride?: SupabaseClient,
   now = new Date(),
@@ -1334,6 +1359,7 @@ export async function getAdminHealth(
           visitsDeleted: 0,
         },
       },
+      leadGuard: summarizeLeadGuard([], now.getTime()),
       pochtaDistricts: {
         syncedTotal: 0,
         unmatched: [],
@@ -1357,6 +1383,7 @@ export async function getAdminHealth(
     opsHeartbeats,
     dataHygiene,
     pochtaDistrictsRes,
+    leadGuard,
   ] = await Promise.all([
     getHealthStatus(),
     db.rpc("outbox_status_summary"),
@@ -1408,6 +1435,7 @@ export async function getAdminHealth(
     db
       .from("pochta_districts")
       .select("id, region_id, region_name, name_uz, kind, soato, active"),
+    loadLeadGuardSafe(db, now.getTime()),
   ]);
 
   if (outboxRpc.error) throw new Error(outboxRpc.error.message);
@@ -1490,6 +1518,7 @@ export async function getAdminHealth(
     telegramBotUsername: botUsername,
     opsHeartbeats,
     dataHygiene,
+    leadGuard,
     pochtaDistricts: (() => {
       const rows = (pochtaDistrictsRes.data ?? []) as PochtaDistrictRow[];
       if (rows.length === 0) {

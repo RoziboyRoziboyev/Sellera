@@ -24,6 +24,8 @@ declare global {
 
 interface TurnstileWidgetProps {
   onToken: (token: string | null) => void;
+  /** Vidjet yoki skript ishlamadi: forma token kutib o'tirmaydi. */
+  onUnavailable?: () => void;
   resetKey: number;
   shouldLoad: boolean;
   siteKey?: string;
@@ -45,6 +47,7 @@ export function isTurnstileClientEnabled(siteKey?: string): boolean {
  */
 export function TurnstileWidget({
   onToken,
+  onUnavailable,
   resetKey,
   shouldLoad,
   siteKey,
@@ -53,10 +56,12 @@ export function TurnstileWidget({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   const onTokenRef = useRef(onToken);
+  const onUnavailableRef = useRef(onUnavailable);
 
   useEffect(() => {
     onTokenRef.current = onToken;
-  }, [onToken]);
+    onUnavailableRef.current = onUnavailable;
+  }, [onToken, onUnavailable]);
 
   const renderWidget = useCallback(() => {
     if (
@@ -74,7 +79,10 @@ export function TurnstileWidget({
       theme: "light",
       callback: (token) => onTokenRef.current(token),
       "expired-callback": () => onTokenRef.current(null),
-      "error-callback": () => onTokenRef.current(null),
+      "error-callback": () => {
+        onTokenRef.current(null);
+        onUnavailableRef.current?.();
+      },
     });
   }, [shouldLoad, effectiveSiteKey]);
 
@@ -109,6 +117,7 @@ export function TurnstileWidget({
           src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
           strategy="afterInteractive"
           onReady={renderWidget}
+          onError={() => onUnavailableRef.current?.()}
         />
       )}
       <div ref={containerRef} data-testid="turnstile-widget" />

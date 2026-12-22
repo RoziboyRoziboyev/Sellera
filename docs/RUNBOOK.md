@@ -634,3 +634,9 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
    - **2-qadam:** kartadagi webhook manzilini (`https://sellera.uz/api/webhooks/osonpochta/<integration_id>`) nusxalab, Oson Pochta kabineti → **Integratsiya** → webhook qo'shish → hodisa `shipment.status` ga qo'ying, so'ng webhook sirini kartaga saqlang.
    - Oson Pochta kabinetidagi **Senariylar** orqali sinov hodisasi yuborilganda **Oxirgi webhook** vaqti yangilanadi.
 3. **Tumanlar mosligi:** `/admin/health` → **Oson Pochtada topilmagan tumanlar** kartasida Sellera ro'yxatida bog'lanmay qolgan `(viloyat, tuman)` lar ko'rinadi.
+
+## 27. Lid to'siqlari (robot tekshiruvi va cheklovlar)
+
+1. `/admin/health` → **Lid to'siqlari**. "Rad etilgan" 0 bo'lishi kerak. Reklama yoqilgan kunlari har kuni qarang.
+2. Kodlar: `rejected:ip_limit` — bitta IP'dan daqiqada 30 tadan ko'p; `rejected:unverified_ip_limit` va `rejected:unverified_funnel_limit` — robot tekshiruvidan o'tmaganlar chegarasi (IP 5/daq, voronka 30/soat); `rejected:phone_limit` — bitta telefon soatiga 3 tadan ko'p; `rejected:funnel_inactive` — reklama o'chiq voronkaga ketyapti; `rejected:internal` — baza xatosi.
+3. "Tekshiruvsiz qabul qilingan" ko'p bo'lsa, Turnstile xaridorlar brauzerida ishlamayapti: Cloudflare → Turnstile → widget domenlarini tekshiring. Lidlar soxta bo'lsa (telefonlar ishlamaydi), chegarani `src/lib/orders/create.ts` da kamaytiring.

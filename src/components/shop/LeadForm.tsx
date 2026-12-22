@@ -23,7 +23,8 @@ import { formatInput, normalize as normalizePhone } from "@/lib/phone";
 import { readStoredAttribution } from "@/lib/tracking/attribution";
 import { createTokenWaiter } from "@/lib/turnstile-wait";
 
-const TURNSTILE_WAIT_TIMEOUT_MS = 10_000;
+// Token kelmasa ham lid yuboriladi (server qattiqroq chegara bilan qabul qiladi).
+const TURNSTILE_WAIT_TIMEOUT_MS = 6_000;
 
 interface LeadFormProps {
   funnelId: string;
@@ -84,6 +85,7 @@ export function LeadForm({
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const turnstileTokenRef = useRef<string | null>(null);
   const tokenWaiterRef = useRef(createTokenWaiter());
+  const turnstileUnavailableRef = useRef(false);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   const displayPrice = formatMoney(
@@ -99,9 +101,15 @@ export function LeadForm({
     turnstileTokenRef.current = token;
     setTurnstileToken(token);
     if (token) {
+      turnstileUnavailableRef.current = false;
       setErrorMessage(null);
       tokenWaiterRef.current.resolve(token);
     }
+  }, []);
+
+  const handleTurnstileUnavailable = useCallback(() => {
+    turnstileUnavailableRef.current = true;
+    tokenWaiterRef.current.cancel();
   }, []);
 
   useEffect(() => {
@@ -144,17 +152,17 @@ export function LeadForm({
 
     try {
       let activeToken = turnstileTokenRef.current ?? turnstileToken;
-      if (isTurnstileClientEnabled(turnstileSiteKey) && !activeToken) {
+      if (
+        isTurnstileClientEnabled(turnstileSiteKey) &&
+        !activeToken &&
+        !turnstileUnavailableRef.current
+      ) {
         onRequestTurnstile?.();
         setIsWaitingTurnstile(true);
         activeToken = await tokenWaiterRef.current.wait(
           TURNSTILE_WAIT_TIMEOUT_MS,
         );
         setIsWaitingTurnstile(false);
-        if (!activeToken) {
-          setErrorMessage(t("landing.turnstileRequired"));
-          return;
-        }
       }
 
       setIsSubmitting(true);
@@ -318,6 +326,7 @@ export function LeadForm({
 
           <TurnstileWidget
             onToken={handleTurnstileToken}
+            onUnavailable={handleTurnstileUnavailable}
             resetKey={turnstileResetKey}
             shouldLoad={shouldLoadTurnstile}
             siteKey={turnstileSiteKey}

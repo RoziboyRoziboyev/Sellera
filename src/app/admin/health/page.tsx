@@ -287,6 +287,54 @@ async function HealthContent() {
       <Card className="mt-4 bg-white">
         <CardHeader>
           <CardTitle className="text-base">
+            {tAdmin("admin.health.leadGuard.title")}
+          </CardTitle>
+          <p className="text-xs text-slate-500">
+            {tAdmin("admin.health.leadGuard.subtitle")}
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          {!data.leadGuard.ok ? (
+            <p className="text-rose-700">
+              {tAdmin("admin.health.leadGuard.loadError")}
+            </p>
+          ) : (
+            <>
+              <p
+                className={
+                  data.leadGuard.rejected24h > 0
+                    ? "font-medium text-rose-700"
+                    : "text-slate-700"
+                }
+              >
+                {tAdmin("admin.health.leadGuard.rejected", {
+                  day: data.leadGuard.rejected24h,
+                  week: data.leadGuard.rejected7d,
+                })}
+              </p>
+              <p className="text-slate-700">
+                {tAdmin("admin.health.leadGuard.accepted", {
+                  day: data.leadGuard.accepted24h,
+                  week: data.leadGuard.accepted7d,
+                })}
+              </p>
+              {data.leadGuard.reasons7d.length > 0 ? (
+                <ul className="space-y-0.5 text-xs text-slate-500">
+                  {data.leadGuard.reasons7d.map((r) => (
+                    <li key={r.code}>
+                      <span className="font-mono">{r.code}</span>: {r.count}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="mt-4 bg-white">
+        <CardHeader>
+          <CardTitle className="text-base">
             {tAdmin("admin.health.pochtaDistricts.title")}
           </CardTitle>
           <p className="text-xs text-slate-500">

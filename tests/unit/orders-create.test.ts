@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const funnelMaybeSingleMock = vi.fn();
 const rpcMock = vi.fn();
+const guardInsertMock = vi.fn();
 const verifyTurnstileMock = vi.fn();
 
 vi.mock("@/lib/db/admin", () => ({
@@ -18,6 +19,7 @@ vi.mock("@/lib/db/admin", () => ({
           }),
         };
       }
+      if (table === "webhook_logs") return { insert: guardInsertMock };
       throw new Error(`Unexpected table ${table}`);
     },
     rpc: rpcMock,
@@ -29,6 +31,7 @@ vi.mock("@/lib/turnstile", () => ({
 }));
 
 import { POST } from "@/app/api/v1/orders/route";
+import { AppError } from "@/lib/errors";
 
 const FUNNEL_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const WORKSPACE_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -70,6 +73,8 @@ describe("POST /api/v1/orders (createLeadOrder)", () => {
     funnelMaybeSingleMock.mockReset();
     rpcMock.mockReset();
     verifyTurnstileMock.mockReset();
+    guardInsertMock.mockReset();
+    guardInsertMock.mockResolvedValue({ error: null });
 
     verifyTurnstileMock.mockResolvedValue({ ok: true, skipped: true });
     funnelMaybeSingleMock.mockResolvedValue({
@@ -116,7 +121,7 @@ describe("POST /api/v1/orders (createLeadOrder)", () => {
     expect(rpcMock).toHaveBeenNthCalledWith(1, "rate_limit_hit", {
       p_key: "ord:ip:203.0.113.55",
       p_window_sec: 60,
-      p_max: 5,
+      p_max: 30,
     });
     expect(rpcMock).toHaveBeenNthCalledWith(2, "rate_limit_hit", {
       p_key: "ord:ph:998901234567",
@@ -236,5 +241,108 @@ describe("POST /api/v1/orders (createLeadOrder)", () => {
       p_window_sec: 3600,
       p_max: 3,
     });
+  });
+
+  describe("Turnstile ishlamaganda lid yo'qolmaydi", () => {
+    const limitKeys = () =>
+      rpcMock.mock.calls
+        .filter((c) => c[0] === "rate_limit_hit")
+        .map((c) => (c[1] as { p_key: string }).p_key);
+
+    function blockKey(prefix: string) {
+      const base = rpcMock.getMockImplementation()!;
+      rpcMock.mockImplementation(async (fn: string, args: { p_key: string }) =>
+        fn === "rate_limit_hit" && args.p_key.startsWith(prefix)
+          ? { data: false, error: null }
+          : base(fn, args),
+      );
+    }
+
+    beforeEach(() => {
+      verifyTurnstileMock.mockRejectedValue(
+        new AppError("TURNSTILE_FAILED", "x"),
+      );
+    });
+
+    it("accepts a lead without token under stricter limits and logs it without personal data", async () => {
+      const res = await POST(makeOrderRequest(validPayload()));
+      expect(res.status).toBe(201);
+      expect(limitKeys()).toEqual([
+        "ord:unv:ip:203.0.113.55",
+        "ord:ph:998901234567",
+        `ord:unv:fn:${FUNNEL_ID}`,
+        "leadguard:log",
+      ]);
+      expect(guardInsertMock).toHaveBeenCalledExactlyOnceWith({
+        provider: "lead_guard",
+        workspace_id: WORKSPACE_ID,
+        body: { funnel_id: FUNNEL_ID, order_id: ORDER_ID },
+        error: "accepted:no_token",
+      });
+      const logged = JSON.stringify(guardInsertMock.mock.calls);
+      expect(logged).not.toContain("901234567");
+      expect(logged).not.toContain("Alisher");
+      expect(logged).not.toContain("203.0.113.55");
+    });
+
+    it("logs verify_failed when a token was sent but not confirmed", async () => {
+      const res = await POST(
+        makeOrderRequest(validPayload({ turnstileToken: "bad" })),
+      );
+      expect(res.status).toBe(201);
+      expect(guardInsertMock.mock.calls[0]![0].error).toBe(
+        "accepted:verify_failed",
+      );
+    });
+
+    it("rejects with 403 once the per-funnel unverified cap is hit", async () => {
+      blockKey("ord:unv:fn:");
+      const res = await POST(makeOrderRequest(validPayload()));
+      expect(res.status).toBe(403);
+      expect(rpcMock.mock.calls.some((c) => c[0] === "create_lead_order")).toBe(
+        false,
+      );
+      expect(guardInsertMock.mock.calls[0]![0].error).toBe(
+        "rejected:unverified_funnel_limit",
+      );
+    });
+
+    it("rejects with 429 when the unverified IP limit is hit", async () => {
+      blockKey("ord:unv:ip:");
+      const res = await POST(makeOrderRequest(validPayload()));
+      expect(res.status).toBe(429);
+      expect(guardInsertMock.mock.calls[0]![0].error).toBe(
+        "rejected:unverified_ip_limit",
+      );
+    });
+
+    it("still creates the lead when the guard log cannot be written", async () => {
+      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+      guardInsertMock.mockRejectedValue(new Error("db down"));
+      const res = await POST(makeOrderRequest(validPayload()));
+      expect(res.status).toBe(201);
+      spy.mockRestore();
+    });
+
+    it("does not write the log when the log limiter is exhausted", async () => {
+      blockKey("leadguard:log");
+      const res = await POST(makeOrderRequest(validPayload()));
+      expect(res.status).toBe(201);
+      expect(guardInsertMock).not.toHaveBeenCalled();
+    });
+  });
+
+  it("does not log anything for a verified lead", async () => {
+    const res = await POST(makeOrderRequest(validPayload()));
+    expect(res.status).toBe(201);
+    expect(guardInsertMock).not.toHaveBeenCalled();
+  });
+
+  it("logs a rejected lead when the funnel is inactive", async () => {
+    funnelMaybeSingleMock.mockResolvedValue({ data: null, error: null });
+    await POST(makeOrderRequest(validPayload()));
+    expect(guardInsertMock.mock.calls[0]![0].error).toBe(
+      "rejected:funnel_inactive",
+    );
   });
 });
