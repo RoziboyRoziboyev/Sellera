@@ -1,6 +1,34 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("M6 — Abandon cron & late COD recovery", () => {
+  test.beforeAll(async ({ request }) => {
+    // Fix #14: beforeAll ham 30 s timeout ichida ishlaydi; faqat warmup hook uchun 120 s
+    test.setTimeout(120_000);
+    const warmupRequests: Array<Promise<unknown>> = [
+      request.get("/shop/test"),
+      request.get("/shop/test/checkout?t=warmup"),
+      request.get("/shop/test/result?t=warmup"),
+      request.post("/api/v1/visits", { data: {} }),
+      request.post("/api/v1/orders", {
+        data: "",
+        headers: { "content-type": "application/json" },
+      }),
+      request.post(
+        "/api/v1/orders/00000000-0000-4000-8000-000000000099/checkout-opened",
+        { data: { token: "warmup" } },
+      ),
+      request.get(
+        "/api/v1/orders/00000000-0000-4000-8000-000000000099/status?token=warmup",
+      ),
+      request.post("/api/v1/orders/00000000-0000-4000-8000-000000000099/pay", {
+        data: {},
+      }),
+      request.post("/api/e2e/abandon", { data: {} }),
+      request.post("/api/cron/abandon"),
+    ];
+    await Promise.allSettled(warmupRequests);
+  });
+
   test("abandons stale lead after time shift, then allows late COD placement", async ({
     page,
     request,

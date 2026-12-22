@@ -337,6 +337,17 @@ function makeIntegrationServiceDb() {
           },
         };
       }
+      if (table === "pochta_shipments") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                in: async () => ({ count: 0, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
       throw new Error(`Unexpected table: ${table}`);
     },
   };
@@ -434,6 +445,7 @@ describe("M30 (PR-A): Oson Pochta connect, webhook & districts", () => {
     expect(detail?.osonPochta).toEqual({
       visibleState: "connected",
       testMode: true,
+      autoDeliver: false,
       unitWeightG: 450,
       lastWebhookAt: "2026-12-22T09:30:00Z",
     });
@@ -704,10 +716,11 @@ describe("M30 (PR-A): Oson Pochta connect, webhook & districts", () => {
       expect(serialized).not.toContain("vault-secret-uuid");
       expect(serialized).not.toContain("kv-secret-uuid");
       expect(serialized).not.toContain("auto_deliver");
-      expect(serialized).not.toContain("autoDeliver");
       expect(serialized).not.toContain("api_key");
       expect(serialized).not.toContain("webhook_secret");
     }
+    // Kabinetga autoDeliver hech qachon chiqmaydi (faqat asoschi panelida)
+    expect(sellerJson).not.toContain("autoDeliver");
   });
 
   // Mezon 5b: webhook_logs va sanitizer (console/Sentry logs)
@@ -1278,9 +1291,14 @@ describe("M30 (PR-A): Oson Pochta connect, webhook & districts", () => {
     ]);
   });
 
-  // Mezon 8 + Tuzatish 5: Worker tartibi va byudjet
+  // Mezon 8: Worker tartibi va byudjet (PR-B da pochta.create/cancel/sync ham qo'shildi)
   it("claims only pochta.geo (not sync/create/cancel) after Telegram/CAPI within 12s slice leaving budget for CRM and isolates per-workspace errors", async () => {
-    expect(SUPPORTED_POCHTA_OUTBOX_TOPICS).toEqual(["pochta.geo"]);
+    expect(SUPPORTED_POCHTA_OUTBOX_TOPICS).toEqual([
+      "pochta.geo",
+      "pochta.create",
+      "pochta.cancel",
+      "pochta.sync",
+    ]);
 
     const order: string[] = [];
     const claimedTopics: string[][] = [];

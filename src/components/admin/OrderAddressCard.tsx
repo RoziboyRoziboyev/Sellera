@@ -56,6 +56,8 @@ interface OrderAddressCardProps {
   address: string | null;
   comment: string | null;
   labels: OrderAddressCardLabels;
+  hasOpenPochtaShipment?: boolean;
+  openPochtaShipmentHint?: string;
   onSave?: (input: OrderAddressSaveInput) => Promise<OrderAddressSaveResult>;
 }
 
@@ -86,13 +88,16 @@ export function OrderAddressCard({
   address,
   comment,
   labels,
+  hasOpenPochtaShipment = false,
+  openPochtaShipmentHint,
   onSave,
 }: OrderAddressCardProps) {
   const router = useRouter();
   const canEdit =
     stage === "placed" &&
     (fulfillmentStatus === "new" || fulfillmentStatus === "confirmed") &&
-    !erased;
+    !erased &&
+    !hasOpenPochtaShipment;
 
   const isMissing =
     canEdit && (!region?.trim() || !district?.trim());
@@ -189,6 +194,11 @@ export function OrderAddressCard({
       </CardHeader>
 
       <CardContent>
+        {hasOpenPochtaShipment && openPochtaShipmentHint ? (
+          <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            {openPochtaShipmentHint}
+          </p>
+        ) : null}
         {!editing ? (
           <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
             <div className="flex justify-between gap-2 sm:flex-col sm:justify-start sm:gap-0.5">

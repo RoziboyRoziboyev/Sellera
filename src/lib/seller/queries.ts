@@ -24,6 +24,10 @@ import {
   computeOsonPochtaVisibleState,
   type OsonPochtaVisibleState,
 } from "@/lib/integrations/oson-pochta-service";
+import type {
+  PochtaShipmentState,
+  PochtaShipmentSummary,
+} from "@/lib/integrations/oson-pochta-shipments";
 import { sanitizeAdminError } from "@/lib/admin/sanitize";
 import {
   FULFILLMENT_STATUSES,
@@ -125,6 +129,7 @@ export interface SellerOrderDetail {
     createdAt: string;
     paidAt: string | null;
   }[];
+  pochtaShipment: PochtaShipmentSummary | null;
 }
 
 export interface SellerFunnelItem {
@@ -231,6 +236,7 @@ function getE2ESellerFixtureOrders(): SellerOrderDetail[] {
         },
       ],
       payments: [],
+      pochtaShipment: null,
     },
   ];
 }
@@ -594,7 +600,7 @@ export async function getSellerOrderDetail(
   }
   if (!order) return null;
 
-  const [customerRes, productRes, offerRes, eventsRes, paymentsRes] =
+  const [customerRes, productRes, offerRes, eventsRes, paymentsRes, pochtaShipRes] =
     await Promise.all([
       db
         .from("customers")
@@ -628,6 +634,16 @@ export async function getSellerOrderDetail(
         .eq("workspace_id", workspaceId)
         .eq("order_id", order.id)
         .order("created_at", { ascending: true }),
+      db
+        .from("pochta_shipments")
+        .select(
+          "id, order_id, seq, attempt_no, external_ref, tracking, tracking_url, state, pochta_status, is_test, error_code, last_synced_at, remote_updated_at, created_at, updated_at",
+        )
+        .eq("workspace_id", workspaceId)
+        .eq("order_id", order.id)
+        .order("seq", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
     ]);
 
   if (customerRes.error) {
@@ -644,6 +660,9 @@ export async function getSellerOrderDetail(
   }
   if (paymentsRes.error) {
     throw new Error(`Seller to'lovlar xatosi: ${paymentsRes.error.message}`);
+  }
+  if (pochtaShipRes.error) {
+    throw new Error(`Seller pochta jo'natma xatosi: ${pochtaShipRes.error.message}`);
   }
 
   const customerHistory = await getCustomerHistorySafe(db, {
@@ -707,6 +726,37 @@ export async function getSellerOrderDetail(
       createdAt: p.created_at,
       paidAt: p.paid_at,
     })),
+    pochtaShipment: pochtaShipRes.data
+      ? {
+          id: String(pochtaShipRes.data.id),
+          orderId: String(pochtaShipRes.data.order_id),
+          seq: Number(pochtaShipRes.data.seq),
+          attemptNo: Number(pochtaShipRes.data.attempt_no),
+          externalRef: String(pochtaShipRes.data.external_ref),
+          tracking: pochtaShipRes.data.tracking
+            ? String(pochtaShipRes.data.tracking)
+            : null,
+          trackingUrl: pochtaShipRes.data.tracking_url
+            ? String(pochtaShipRes.data.tracking_url)
+            : null,
+          state: String(pochtaShipRes.data.state) as PochtaShipmentState,
+          pochtaStatus: pochtaShipRes.data.pochta_status
+            ? String(pochtaShipRes.data.pochta_status)
+            : null,
+          isTest: Boolean(pochtaShipRes.data.is_test),
+          errorCode: pochtaShipRes.data.error_code
+            ? String(pochtaShipRes.data.error_code)
+            : null,
+          lastSyncedAt: pochtaShipRes.data.last_synced_at
+            ? String(pochtaShipRes.data.last_synced_at)
+            : null,
+          remoteUpdatedAt: pochtaShipRes.data.remote_updated_at
+            ? String(pochtaShipRes.data.remote_updated_at)
+            : null,
+          createdAt: String(pochtaShipRes.data.created_at),
+          updatedAt: String(pochtaShipRes.data.updated_at),
+        }
+      : null,
   };
 }
 
@@ -917,6 +967,7 @@ export interface SellerConnectionsData {
     keyVerifiedAt: string | null;
     lastWebhookAt: string | null;
     lastError: string | null;
+    openRealShipmentsCount: number;
   };
   activeFunnels: {
     id: string;
@@ -982,6 +1033,7 @@ export async function getSellerConnections(
         keyVerifiedAt: null,
         lastWebhookAt: null,
         lastError: null,
+        openRealShipmentsCount: 0,
       },
       activeFunnels: [
         {
@@ -1117,6 +1169,22 @@ export async function getSellerConnections(
   const metaInt = allInts.find((i) => i.provider === "meta_capi") ?? null;
   const crmInt = allInts.find((i) => i.provider === "crm_webhook") ?? null;
   const osonInt = allInts.find((i) => i.provider === "oson_pochta") ?? null;
+
+  let openRealShipmentsCount = 0;
+  if (osonInt && osonInt.status !== "disabled") {
+    const openShipmentsRes = await db
+      .from("pochta_shipments")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", workspaceId)
+      .eq("is_test", false)
+      .in("state", ["creating", "active"]);
+    if (openShipmentsRes.error) {
+      throw new Error(
+        `Seller ulanishlar ochiq jo'natmalar xatosi: ${openShipmentsRes.error.message}`,
+      );
+    }
+    openRealShipmentsCount = openShipmentsRes.count ?? 0;
+  }
   const metaConfig =
     metaInt?.config && typeof metaInt.config === "object"
       ? (metaInt.config as Record<string, unknown>)
@@ -1297,6 +1365,7 @@ export async function getSellerConnections(
         lastError: sanitizeAdminError(
           typeof osonInt?.last_error === "string" ? osonInt.last_error : null,
         ),
+        openRealShipmentsCount,
       };
     })(),
     activeFunnels: (funnelsRes.data ?? []).map((f) => {

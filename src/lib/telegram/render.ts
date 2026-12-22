@@ -1,4 +1,8 @@
 import {
+  formatPochtaShipmentError,
+  formatPochtaStatusLabel,
+} from "@/lib/integrations/oson-pochta-shipments";
+import {
   CANCEL_ASK_TIMEOUT_SEC,
   CANCEL_REASONS,
   getCancelReasonLabel,
@@ -30,6 +34,21 @@ export interface TelegramOrderAuditEvent {
   data?: Record<string, unknown> | null;
 }
 
+export interface TelegramOrderPochtaContext {
+  connected: boolean;
+  testMode: boolean;
+  autoDeliver: boolean;
+  cancelPending: boolean;
+  shipment: {
+    id: string;
+    state: string;
+    tracking: string | null;
+    pochtaStatus: string | null;
+    isTest: boolean;
+    errorCode: string | null;
+  } | null;
+}
+
 export interface RenderOrderMessageInput {
   orderId: string;
   orderNumber: number;
@@ -57,6 +76,7 @@ export interface RenderOrderMessageInput {
   createdAt: string;
   auditEvents?: TelegramOrderAuditEvent[];
   customerHistory?: CustomerOrderHistory | null;
+  pochta?: TelegramOrderPochtaContext | null;
   now?: Date | number;
 }
 
@@ -138,8 +158,48 @@ export function buildOrderKeyboard(
   options?: {
     auditEvents?: TelegramOrderAuditEvent[];
     nowMs?: number;
+    pochta?: TelegramOrderPochtaContext | null;
   },
 ): TelegramInlineKeyboardMarkup {
+  const pochta = options?.pochta ?? null;
+  const hasPochtaActiveOrConnected = Boolean(
+    pochta && (pochta.connected || pochta.shipment),
+  );
+  const ship = pochta?.shipment ?? null;
+
+  // Fix #10: sinov jo'natmasi created holatida bo'lsa buyurtma qaysi holatda bo'lmasin bekor qilish tugmasi chiqadi
+  if (
+    hasPochtaActiveOrConnected &&
+    ship &&
+    ship.state === "active" &&
+    ship.isTest &&
+    (ship.pochtaStatus ?? "created") === "created"
+  ) {
+    if (pochta?.cancelPending) {
+      if (fulfillmentStatus === "shipped" && !pochta.autoDeliver) {
+        return {
+          inline_keyboard: [
+            [
+              { text: "📬 Yetkazildi", callback_data: `deliver:${orderId}` },
+              { text: "↩️ Qaytdi", callback_data: `return:${orderId}` },
+            ],
+          ],
+        };
+      }
+      return { inline_keyboard: [] };
+    }
+    return {
+      inline_keyboard: [
+        [
+          {
+            text: "↩️ Pochtadan bekor qilish (SINOV)",
+            callback_data: `pcancel:${orderId}`,
+          },
+        ],
+      ],
+    };
+  }
+
   if (
     fulfillmentStatus === "cancelled" ||
     fulfillmentStatus === "delivered" ||
@@ -147,6 +207,45 @@ export function buildOrderKeyboard(
   ) {
     return { inline_keyboard: [] };
   }
+
+  if (hasPochtaActiveOrConnected && ship && ship.state === "creating") {
+    return { inline_keyboard: [] };
+  }
+
+  if (hasPochtaActiveOrConnected && ship && ship.state === "active") {
+    const pochtaStatus = ship.pochtaStatus ?? "created";
+    if (pochtaStatus === "created" && fulfillmentStatus === "confirmed") {
+      if (pochta?.cancelPending) {
+        return { inline_keyboard: [] };
+      }
+      return {
+        inline_keyboard: [
+          [
+            {
+              text: ship.isTest
+                ? "↩️ Pochtadan bekor qilish (SINOV)"
+                : "↩️ Pochtadan bekor qilish",
+              callback_data: `pcancel:${orderId}`,
+            },
+          ],
+        ],
+      };
+    }
+    if (fulfillmentStatus === "shipped") {
+      if (pochta?.autoDeliver) {
+        return { inline_keyboard: [] };
+      }
+      return {
+        inline_keyboard: [
+          [
+            { text: "📬 Yetkazildi", callback_data: `deliver:${orderId}` },
+            { text: "↩️ Qaytdi", callback_data: `return:${orderId}` },
+          ],
+        ],
+      };
+    }
+  }
+
   if (fulfillmentStatus === "shipped") {
     return {
       inline_keyboard: [
@@ -200,6 +299,22 @@ export function buildOrderKeyboard(
   }
 
   if (fulfillmentStatus === "confirmed") {
+    if (hasPochtaActiveOrConnected && pochta?.connected) {
+      const testSuffix = pochta.testMode ? " (SINOV)" : "";
+      const primaryText =
+        ship?.state === "failed"
+          ? `📮 Qayta urinish${testSuffix}`
+          : `📮 Pochtaga berish${testSuffix}`;
+      return {
+        inline_keyboard: [
+          [{ text: primaryText, callback_data: `pochta:${orderId}` }],
+          [
+            { text: "🚚 Jo'natildi", callback_data: `ship:${orderId}` },
+            { text: "❌ Bekor", callback_data: `cancel:${orderId}` },
+          ],
+        ],
+      };
+    }
     return {
       inline_keyboard: [
         [
@@ -348,6 +463,48 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
     }
   }
 
+  const pochta = input.pochta ?? null;
+  if (pochta && (pochta.connected || pochta.shipment) && pochta.shipment) {
+    const s = pochta.shipment;
+    const testLabel = s.isTest ? " (SINOV)" : "";
+    if (s.state === "creating") {
+      lines.push(`📮 Pochtaga yuborilmoqda…${testLabel}`);
+    } else {
+      if (s.tracking) {
+        const statusText = formatPochtaStatusLabel(s.pochtaStatus ?? s.state);
+        lines.push(
+          `📮 Oson Pochta${testLabel}: <code>${escapeHtml(s.tracking)}</code> · ${escapeHtml(statusText)}`,
+        );
+      }
+      if (pochta.cancelPending && s.state === "active") {
+        lines.push("📮 Pochtadan bekor qilinmoqda…");
+      }
+      if (
+        !s.isTest &&
+        s.pochtaStatus === "delivered" &&
+        input.fulfillmentStatus === "shipped"
+      ) {
+        if (
+          s.errorCode === "partial_delivery" ||
+          s.errorCode === "cod_mismatch" ||
+          s.errorCode === "price_mismatch"
+        ) {
+          lines.push(
+            "⚠️ Pochta: yetkazildi, lekin summa yoki qisman topshirish farq qildi. Pulni qo'lda tekshiring.",
+          );
+        } else {
+          lines.push("💡 Pochta: yetkazildi. Pulni tekshirib tasdiqlang");
+        }
+      }
+      if (s.state === "failed" && s.errorCode) {
+        const errLabel = formatPochtaShipmentError(s.errorCode);
+        if (errLabel) {
+          lines.push(`⚠️ Pochta xatosi: ${escapeHtml(errLabel)}`);
+        }
+      }
+    }
+  }
+
   const nowMs =
     input.now instanceof Date
       ? input.now.getTime()
@@ -361,6 +518,7 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
     replyMarkup: buildOrderKeyboard(input.orderId, input.fulfillmentStatus, {
       auditEvents: input.auditEvents,
       nowMs,
+      pochta,
     }),
   };
 }

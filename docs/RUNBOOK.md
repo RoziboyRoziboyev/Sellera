@@ -640,3 +640,36 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 1. `/admin/health` → **Lid to'siqlari**. "Rad etilgan" 0 bo'lishi kerak. Reklama yoqilgan kunlari har kuni qarang.
 2. Kodlar: `rejected:ip_limit` — bitta IP'dan daqiqada 30 tadan ko'p; `rejected:unverified_ip_limit` va `rejected:unverified_funnel_limit` — robot tekshiruvidan o'tmaganlar chegarasi (IP 5/daq, voronka 30/soat); `rejected:phone_limit` — bitta telefon soatiga 3 tadan ko'p; `rejected:funnel_inactive` — reklama o'chiq voronkaga ketyapti; `rejected:internal` — baza xatosi.
 3. "Tekshiruvsiz qabul qilingan" ko'p bo'lsa, Turnstile xaridorlar brauzerida ishlamayapti: Cloudflare → Turnstile → widget domenlarini tekshiring. Lidlar soxta bo'lsa (telefonlar ishlamaydi), chegarani `src/lib/orders/create.ts` da kamaytiring.
+
+## 28. Oson Pochta jo'natmalari va `auto_deliver` (M30 PR-B, `0025_m30b_pochta_shipments.sql`)
+
+1. **Production'ga qo'llash va tekshirish:**
+   - Tartib: Claude tekshiradi → asoschi tasdig'i → Supabase **SQL Editor** (`0025_m30b_pochta_shipments.sql`, SHA-256 bilan) → `db:prod-applied` label → merge → `/api/health` (`expected 25, db 25`).
+   ```sql
+   select public.schema_version();
+   -- kutilgan: 25
+
+   select
+     has_table_privilege('anon', 'public.pochta_shipments', 'SELECT') as anon_ps,
+     has_table_privilege('authenticated', 'public.pochta_shipments', 'SELECT') as auth_ps,
+     has_function_privilege('anon', 'public.guard_orders_active_pochta_shipment()', 'EXECUTE') as anon_trg,
+     has_function_privilege('anon', 'public.apply_fulfillment_action(uuid,uuid,text,text,bigint,bigint)', 'EXECUTE') as anon_afa,
+     has_function_privilege('anon', 'public.request_pochta_shipment(uuid,uuid,int,text,text,text,bigint)', 'EXECUTE') as anon_req,
+     has_function_privilege('anon', 'public.apply_pochta_status(uuid,uuid,text,boolean,timestamptz,bigint,timestamptz,int,text)', 'EXECUTE') as anon_sts,
+     has_function_privilege('anon', 'public.detach_pochta_shipment(uuid,uuid,text)', 'EXECUTE') as anon_det,
+     has_function_privilege('anon', 'public.enqueue_stale_pochta_syncs(int)', 'EXECUTE') as anon_stale;
+   -- kutilgan: false, false, false, false, false, false, false, false
+   ```
+2. **Operator jarayoni (Telegram guruh):**
+   - `confirmed` buyurtmada viloyat, tuman va ko'cha/uy kiritilgan bo'lsa **📮 Pochtaga berish** tugmasini bosing (sinov rejimida `(SINOV)` yozuvi bilan).
+   - Ochiq jo'natma paytida buyurtmani bekor qilish va manzilni tahrirlash qulflanadi (`Avval pochtadagi jo'natmani bekor qiling`).
+   - Posilka hali `created` bo'lsa **↩️ Pochtadan bekor qilish** tugmasi ishlaydi (`Pochtadan bekor qilinmoqda…`). 8 urinishdan keyin javob kelmasa tugma qaytadi.
+   - Xatolikda (`failed`) sabab kartada o'zbekcha ko'rsatiladi; to'g'rilab **📮 Qayta urinish** bosing (`ref_taken` yoki `detached` da yangi `SEL...R<seq>` kodi ochiladi).
+3. **`auto_deliver` ni yoqish shartlari (faqat asoschi, `/admin/sellers/[slug]`):**
+   - Oson Pochta 1-savolga rasmiy javob berishi (`delivered` = naqd pul to'liq olindi, `partial_at` qanday to'ladi).
+   - Inson dasturchi `0025` dagi `apply_pochta_status` va `apply_fulfillment_action` pul kodini tekshirishi.
+   - `auto_deliver` yoqilganda ham o'tgan `delivered` posilkalar avtomatik yopilmaydi — faqat yangi keladiganlar.
+4. **Favqulodda qulfdan chiqarish ("Pochtadan ajratish"):**
+   - Faqat asoschi `/admin/orders/[number]` sahifasidagi **Oson Pochta jo'natmasi** kartasidan ikki bosqichli tasdiq bilan ajrata oladi (`error_code = 'detached'`).
+   - **Diqqat:** bu amal Oson Pochtadagi haqiqiy jo'natmani bekor qilmaydi — zarur bo'lsa Oson Pochta kabinetida qo'lda bekor qiling.
+5. **Ulanishni uzish:** haqiqiy ochiq (`creating`/`active`, `is_test = false`) jo'natma bor do'konda "Uzish" bloklanadi (`Avval ochiq jo'natmalarni yakunlang`). Kalit almashtirish ruxsat, lekin ogohlantirish chiqadi.

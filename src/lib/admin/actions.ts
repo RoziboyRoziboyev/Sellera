@@ -5,6 +5,10 @@ import { adminDb } from "@/lib/db/admin";
 import { funnelCacheTag } from "@/lib/funnel/queries";
 import { tAdmin } from "@/lib/admin/i18n";
 import {
+  detachPochtaShipmentAdmin,
+  setOsonPochtaAutoDeliver,
+} from "@/lib/integrations/oson-pochta-service";
+import {
   executeCustomerErase,
   previewCustomerErase,
   type EraseCustomerResult,
@@ -621,4 +625,38 @@ export async function executeCustomerEraseAction(input: {
     revalidatePath("/kabinet/buyurtmalar");
   }
   return result;
+}
+
+export async function setAdminOsonPochtaAutoDeliverAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+  autoDeliver: boolean;
+}): Promise<ActionResult<{ autoDeliver: boolean }>> {
+  const admin = await requireAdmin();
+  const result = await setOsonPochtaAutoDeliver(adminDb(), admin.email, {
+    workspaceId: input.workspaceId,
+    autoDeliver: input.autoDeliver,
+  });
+  if (!result.ok) return result;
+  revalidatePath(`/admin/sellers/${encodeURIComponent(input.sellerSlug)}`);
+  return { ok: true, autoDeliver: result.autoDeliver };
+}
+
+export async function detachAdminPochtaShipmentAction(input: {
+  workspaceId: string;
+  orderId: string;
+  orderNumber: number;
+}): Promise<ActionResult<{ shipmentId: string }>> {
+  const admin = await requireAdmin();
+  const result = await detachPochtaShipmentAdmin(adminDb(), admin.email, {
+    workspaceId: input.workspaceId,
+    orderId: input.orderId,
+  });
+  if (!result.ok) return result;
+  scheduleAfter(() => runOrderOutboxFastPath(input.orderId));
+  revalidatePath(`/admin/orders/${input.orderNumber}`);
+  revalidatePath("/admin/orders");
+  revalidatePath(`/kabinet/buyurtmalar/${input.orderNumber}`);
+  revalidatePath("/kabinet/buyurtmalar");
+  return { ok: true, shipmentId: result.shipmentId };
 }

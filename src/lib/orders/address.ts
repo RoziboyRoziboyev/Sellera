@@ -147,6 +147,13 @@ export async function updateOrderAddress(
         error: "O'chirilgan mijoz buyurtmasini tahrirlab bo'lmaydi",
       };
     }
+    if (error.message.includes("SHIPMENT_ACTIVE")) {
+      return {
+        ok: false,
+        code: "CONFLICT",
+        error: "Avval pochtadagi jo'natmani bekor qiling",
+      };
+    }
     if (error.message.includes("INVALID_TRANSITION")) {
       return {
         ok: false,

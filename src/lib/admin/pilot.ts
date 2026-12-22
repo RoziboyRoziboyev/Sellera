@@ -26,6 +26,12 @@ export interface PilotWorkspaceOption {
   isSample: boolean;
 }
 
+export interface PilotPochtaStats {
+  total: number;
+  delivered: number;
+  returned: number;
+}
+
 export interface AdminPilotReportData {
   filter: PilotFilter;
   workspaces: PilotWorkspaceOption[];
@@ -33,6 +39,7 @@ export interface AdminPilotReportData {
   atmosActive: boolean;
   metrics: PilotMetrics | null;
   operatorCodCount: number;
+  pochtaStats: PilotPochtaStats;
   fulfillment: FulfillmentMetrics | null;
   cancelReasons: CancelReasonStats | null;
   criteria: PilotCriteriaEvaluation | null;
@@ -101,6 +108,9 @@ export async function getAdminPilotReport(
       atmosActive: false,
       metrics,
       operatorCodCount: selected ? 2 : 0,
+      pochtaStats: selected
+        ? { total: 4, delivered: 2, returned: 1 }
+        : { total: 0, delivered: 0, returned: 0 },
       fulfillment,
       cancelReasons,
       criteria: metrics ? evaluatePilotCriteria(metrics, false) : null,
@@ -136,6 +146,7 @@ export async function getAdminPilotReport(
       atmosActive: false,
       metrics: null,
       operatorCodCount: 0,
+      pochtaStats: { total: 0, delivered: 0, returned: 0 },
       fulfillment: null,
       cancelReasons: null,
       criteria: null,
@@ -148,6 +159,9 @@ export async function getAdminPilotReport(
     { data: fmData, error: fmErr },
     cancelReasons,
     operatorCodCount,
+    pochtaTotalRes,
+    pochtaDeliveredRes,
+    pochtaReturnedRes,
   ] = await Promise.all([
     db
       .from("integrations")
@@ -175,6 +189,29 @@ export async function getAdminPilotReport(
       fromIso: filter.fromIso,
       toIso: filter.toIso,
     }),
+    db
+      .from("pochta_shipments")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", selectedWorkspace.id)
+      .eq("is_test", false)
+      .gte("created_at", filter.fromIso)
+      .lt("created_at", filter.toIso),
+    db
+      .from("pochta_shipments")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", selectedWorkspace.id)
+      .eq("is_test", false)
+      .eq("state", "delivered")
+      .gte("created_at", filter.fromIso)
+      .lt("created_at", filter.toIso),
+    db
+      .from("pochta_shipments")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", selectedWorkspace.id)
+      .eq("is_test", false)
+      .eq("state", "returned")
+      .gte("created_at", filter.fromIso)
+      .lt("created_at", filter.toIso),
   ]);
 
   if (intErr) {
@@ -185,6 +222,19 @@ export async function getAdminPilotReport(
   }
   if (fmErr) {
     throw new Error(`fulfillment_metrics xatosi: ${fmErr.message}`);
+  }
+  if (pochtaTotalRes.error) {
+    throw new Error(`Pochta jo'natmalar soni xatosi: ${pochtaTotalRes.error.message}`);
+  }
+  if (pochtaDeliveredRes.error) {
+    throw new Error(
+      `Pochta yetkazildi soni xatosi: ${pochtaDeliveredRes.error.message}`,
+    );
+  }
+  if (pochtaReturnedRes.error) {
+    throw new Error(
+      `Pochta qaytdi soni xatosi: ${pochtaReturnedRes.error.message}`,
+    );
   }
 
   const atmosCfg =
@@ -205,6 +255,11 @@ export async function getAdminPilotReport(
     atmosActive,
     metrics,
     operatorCodCount,
+    pochtaStats: {
+      total: pochtaTotalRes.count ?? 0,
+      delivered: pochtaDeliveredRes.count ?? 0,
+      returned: pochtaReturnedRes.count ?? 0,
+    },
     fulfillment,
     cancelReasons,
     criteria,

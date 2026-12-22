@@ -4,6 +4,10 @@ import { EXPECTED_SCHEMA_VERSION } from "@/config/schema";
 import { adminDb } from "@/lib/db/admin";
 import { maskCrmUrlDomain } from "@/lib/integrations/crm-webhook";
 import { computeOsonPochtaVisibleState } from "@/lib/integrations/oson-pochta-service";
+import type {
+  PochtaShipmentState,
+  PochtaShipmentSummary,
+} from "@/lib/integrations/oson-pochta-shipments";
 import {
   findUnmatchedSelleraDistricts,
   type PochtaDistrictRow,
@@ -525,6 +529,7 @@ export interface AdminOrderDetailData {
     fbtraceId: string | null;
     eventTime: string;
   }>;
+  pochtaShipment: PochtaShipmentSummary | null;
 }
 
 export async function getAdminOrderDetail(
@@ -592,6 +597,7 @@ export async function getAdminOrderDetail(
       payments: [],
       outbox: [],
       capiEvents: [],
+      pochtaShipment: null,
     };
   }
 
@@ -612,7 +618,7 @@ export async function getAdminOrderDetail(
   const orderId = String(orderRow.id);
   const workspaceId = String(orderRow.workspace_id);
 
-  const [eventsRes, paymentsRes, outboxRes, capiRes, customerHistory] =
+  const [eventsRes, paymentsRes, outboxRes, capiRes, pochtaShipRes, customerHistory] =
     await Promise.all([
       db
         .from("order_events")
@@ -638,6 +644,16 @@ export async function getAdminOrderDetail(
         .eq("workspace_id", workspaceId)
         .eq("order_id", orderId)
         .order("event_time", { ascending: false }),
+      db
+        .from("pochta_shipments")
+        .select(
+          "id, order_id, seq, attempt_no, external_ref, tracking, tracking_url, state, pochta_status, is_test, error_code, last_synced_at, remote_updated_at, created_at, updated_at",
+        )
+        .eq("workspace_id", workspaceId)
+        .eq("order_id", orderId)
+        .order("seq", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
       getCustomerHistorySafe(db, {
         workspaceId,
         customerId: String(orderRow.customer_id),
@@ -651,6 +667,7 @@ export async function getAdminOrderDetail(
   if (paymentsRes.error) throw new Error(paymentsRes.error.message);
   if (outboxRes.error) throw new Error(outboxRes.error.message);
   if (capiRes.error) throw new Error(capiRes.error.message);
+  if (pochtaShipRes.error) throw new Error(pochtaShipRes.error.message);
 
   const ws = firstRelation(
     orderRow.workspaces as
@@ -791,6 +808,37 @@ export async function getAdminOrderDetail(
       fbtraceId: row.fbtrace_id ? String(row.fbtrace_id) : null,
       eventTime: String(row.event_time),
     })),
+    pochtaShipment: pochtaShipRes.data
+      ? {
+          id: String(pochtaShipRes.data.id),
+          orderId: String(pochtaShipRes.data.order_id),
+          seq: Number(pochtaShipRes.data.seq),
+          attemptNo: Number(pochtaShipRes.data.attempt_no),
+          externalRef: String(pochtaShipRes.data.external_ref),
+          tracking: pochtaShipRes.data.tracking
+            ? String(pochtaShipRes.data.tracking)
+            : null,
+          trackingUrl: pochtaShipRes.data.tracking_url
+            ? String(pochtaShipRes.data.tracking_url)
+            : null,
+          state: String(pochtaShipRes.data.state) as PochtaShipmentState,
+          pochtaStatus: pochtaShipRes.data.pochta_status
+            ? String(pochtaShipRes.data.pochta_status)
+            : null,
+          isTest: Boolean(pochtaShipRes.data.is_test),
+          errorCode: pochtaShipRes.data.error_code
+            ? String(pochtaShipRes.data.error_code)
+            : null,
+          lastSyncedAt: pochtaShipRes.data.last_synced_at
+            ? String(pochtaShipRes.data.last_synced_at)
+            : null,
+          remoteUpdatedAt: pochtaShipRes.data.remote_updated_at
+            ? String(pochtaShipRes.data.remote_updated_at)
+            : null,
+          createdAt: String(pochtaShipRes.data.created_at),
+          updatedAt: String(pochtaShipRes.data.updated_at),
+        }
+      : null,
   };
 }
 
@@ -1582,6 +1630,7 @@ export interface AdminSellerDetailData {
       | "error"
       | "disabled";
     testMode: boolean;
+    autoDeliver: boolean;
     unitWeightG: number | null;
     lastWebhookAt: string | null;
   };
@@ -1662,6 +1711,7 @@ export async function getAdminSellerDetail(
           osonPochta: {
             visibleState: "not_connected",
             testMode: true,
+            autoDeliver: false,
             unitWeightG: null,
             lastWebhookAt: null,
           },
@@ -1925,6 +1975,7 @@ export async function getAdminSellerDetail(
         return {
           visibleState: "not_connected" as const,
           testMode: true,
+          autoDeliver: false,
           unitWeightG: null,
           lastWebhookAt: null,
         };
@@ -1940,10 +1991,12 @@ export async function getAdminSellerDetail(
           ? cfg.last_webhook_at.trim()
           : null;
       const testMode = cfg.test_mode !== false;
+      const autoDeliver = cfg.auto_deliver === true;
       if (osonPochtaRow.status === "disabled") {
         return {
           visibleState: "disabled" as const,
           testMode,
+          autoDeliver,
           unitWeightG,
           lastWebhookAt,
         };
@@ -1960,6 +2013,7 @@ export async function getAdminSellerDetail(
       return {
         visibleState: state === "disconnected" ? "not_connected" : state,
         testMode,
+        autoDeliver,
         unitWeightG,
         lastWebhookAt,
       };

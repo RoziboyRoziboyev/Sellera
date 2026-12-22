@@ -229,12 +229,72 @@ export async function POST(
       return Response.json({ ok: true });
     }
 
-    // 10) PR-A da real shipment.status ham faqat logga tushadi va 200 (buyurtmalarga tegmaydi)
-    await finalizeWebhookLog(db, logId, {
-      response: {
-        ok: true,
-        ignored: payload.type !== "shipment.status",
+    // 10) Haqiqiy shipment.status: faqat shu do'konning treki topilsa pochta.sync navbatga qo'yiladi
+    if (payload.type !== "shipment.status") {
+      await finalizeWebhookLog(db, logId, {
+        response: { ok: true, ignored: true },
+      });
+      return Response.json({ ok: true });
+    }
+
+    const evtId = typeof payload.id === "string" ? payload.id.trim() : "";
+    const dataObj =
+      payload.data &&
+      typeof payload.data === "object" &&
+      !Array.isArray(payload.data)
+        ? (payload.data as Record<string, unknown>)
+        : null;
+    const tracking =
+      dataObj && typeof dataObj.tracking === "string"
+        ? dataObj.tracking.trim()
+        : "";
+
+    if (!evtId || !tracking) {
+      await finalizeWebhookLog(db, logId, {
+        response: { ok: true, ignored: true, reason: "missing_tracking_or_id" },
+      });
+      return Response.json({ ok: true });
+    }
+
+    const { data: shipRow, error: shipErr } = await db
+      .from("pochta_shipments")
+      .select("id, order_id")
+      .eq("workspace_id", workspaceId)
+      .eq("tracking", tracking)
+      .order("seq", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (shipErr) {
+      await finalizeWebhookLog(db, logId, { error: "shipment_lookup_error" });
+      return Response.json({ ok: false }, { status: 500 });
+    }
+
+    if (!shipRow) {
+      // Notanish yoki boshqa do'kon treki -> 200, faqat log
+      await finalizeWebhookLog(db, logId, {
+        response: { ok: true, ignored: true, reason: "unknown_tracking" },
+      });
+      return Response.json({ ok: true });
+    }
+
+    const { error: outboxErr } = await db.from("outbox").upsert(
+      {
+        workspace_id: workspaceId,
+        topic: "pochta.sync",
+        order_id: String(shipRow.order_id),
+        payload: { shipment_id: String(shipRow.id), source: "webhook" },
+        dedupe_key: `pochta:sync:${integrationId}:${evtId}`,
       },
+      { onConflict: "dedupe_key", ignoreDuplicates: true },
+    );
+    if (outboxErr) {
+      await finalizeWebhookLog(db, logId, { error: "outbox_enqueue_error" });
+      return Response.json({ ok: false }, { status: 500 });
+    }
+
+    await finalizeWebhookLog(db, logId, {
+      response: { ok: true, enqueued: true },
     });
     return Response.json({ ok: true });
   } catch {

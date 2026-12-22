@@ -3,6 +3,11 @@ import { z } from "zod";
 import { adminDb } from "@/lib/db/admin";
 import { t } from "@/lib/i18n";
 import {
+  matchPochtaDistrict,
+  type PochtaDistrictRow,
+} from "@/lib/integrations/pochta-districts";
+import { POCHTA_SHIPMENT_ACTIVE_ERROR } from "@/lib/integrations/oson-pochta-shipments";
+import {
   isCancelReasonCode,
   type CancelReasonCode,
 } from "@/lib/orders/cancel-reasons";
@@ -80,13 +85,22 @@ const telegramUpdateSchema = z
 const START_CODE_REGEX =
   /^\/start(?:@[A-Za-z0-9_]+)?\s+([A-Za-z0-9_-]{4,64})\s*$/;
 const CALLBACK_DATA_REGEX =
-  /^(call|confirm|cancel|back|ship|deliver|return):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+  /^(call|confirm|cancel|back|ship|deliver|return|pochta|pcancel):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const CANCEL_REASON_CALLBACK_REGEX =
   /^cxr:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([a-z_]+)$/i;
 
 export type ParsedTelegramCallback =
   | {
-      kind: "call" | "confirm" | "cancel" | "back" | "ship" | "deliver" | "return";
+      kind:
+        | "call"
+        | "confirm"
+        | "cancel"
+        | "back"
+        | "ship"
+        | "deliver"
+        | "return"
+        | "pochta"
+        | "pcancel";
       orderId: string;
     }
   | {
@@ -109,7 +123,9 @@ export function parseTelegramCallbackData(
         | "back"
         | "ship"
         | "deliver"
-        | "return",
+        | "return"
+        | "pochta"
+        | "pcancel",
       orderId: standard[2].toLowerCase(),
     };
   }
@@ -451,7 +467,9 @@ export async function POST(request: Request): Promise<Response> {
 
       const { data: orderRow, error: orderErr } = await db
         .from("orders")
-        .select("id, stage, fulfillment_status")
+        .select(
+          "id, stage, fulfillment_status, region, district, address, pochta_shipments(state)",
+        )
         .eq("id", orderId)
         .eq("workspace_id", ws.id)
         .maybeSingle();
@@ -540,6 +558,256 @@ export async function POST(request: Request): Promise<Response> {
       }
 
       const actor = formatTelegramActor(cq.from);
+
+      // Fix #12: ochiq pochta jo'natmasi paytida eski "Jo'natildi", "Bekor" va sabab tugmalarini rad etish
+      if (
+        action === "ship" ||
+        action === "cancel" ||
+        action === "cancel_reason"
+      ) {
+        const rawShips = (
+          orderRow as { pochta_shipments?: unknown }
+        ).pochta_shipments;
+        const shipList = Array.isArray(rawShips)
+          ? rawShips
+          : rawShips && typeof rawShips === "object"
+            ? [rawShips]
+            : [];
+        const hasOpenShipment = shipList.some((item) => {
+          if (!item || typeof item !== "object") return false;
+          const st = (item as { state?: unknown }).state;
+          return st === "creating" || st === "active";
+        });
+        if (hasOpenShipment) {
+          const activePayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text: POCHTA_SHIPMENT_ACTIVE_ERROR,
+            show_alert: true,
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: activePayload,
+          });
+          return Response.json(activePayload);
+        }
+      }
+
+      if (action === "pochta") {
+        const region = orderRow.region ? String(orderRow.region).trim() : "";
+        const district = orderRow.district
+          ? String(orderRow.district).trim()
+          : "";
+        const streetAddress = orderRow.address
+          ? String(orderRow.address).trim()
+          : "";
+
+        if (!region || !district) {
+          const missingPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text: "Avval viloyat va tumanni kiriting",
+            show_alert: true,
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: missingPayload,
+          });
+          return Response.json(missingPayload);
+        }
+        if (!streetAddress) {
+          const addrPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text: "Avval ko'cha va uyni kiriting",
+            show_alert: true,
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: addrPayload,
+          });
+          return Response.json(addrPayload);
+        }
+
+        const { data: districtRows, error: distErr } = await db
+          .from("pochta_districts")
+          .select("id, region_id, region_name, name_uz, active")
+          .eq("active", true);
+        if (distErr) throw new Error(distErr.message);
+
+        const matched = matchPochtaDistrict(
+          region,
+          district,
+          (districtRows ?? []) as PochtaDistrictRow[],
+        );
+        if (!matched) {
+          const unmappedPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text: "Tuman Oson Pochta ro'yxatida topilmadi",
+            show_alert: true,
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: unmappedPayload,
+          });
+          return Response.json(unmappedPayload);
+        }
+
+        const { data: reqRows, error: reqErr } = await db.rpc(
+          "request_pochta_shipment",
+          {
+            p_workspace_id: ws.id,
+            p_order_id: orderId,
+            p_district_id: matched.id,
+            p_expected_region: orderRow.region,
+            p_expected_district: orderRow.district,
+            p_actor: actor,
+            p_update_id: update.update_id,
+          },
+        );
+        if (reqErr) {
+          const errTextMap: Array<[string, string]> = [
+            ["ADDRESS_REQUIRED", "Avval ko'cha va uyni kiriting"],
+            ["REGION_DISTRICT_MISSING", "Avval viloyat va tumanni kiriting"],
+            ["STALE_ORDER", "Buyurtma manzili o'zgargan, tugmani qayta bosing"],
+            ["DISTRICT_NOT_MAPPED", "Tuman Oson Pochta ro'yxatida topilmadi"],
+            [
+              "COD_NOT_WHOLE_UZS",
+              "To'lov summasi butun so'm emas — jo'natma ochib bo'lmaydi",
+            ],
+            [
+              "PAYMENT_IN_PROGRESS",
+              "Onlayn to'lov jarayonida — avval to'lov yakunlanishini kuting.",
+            ],
+            ["POCHTA_NOT_CONNECTED", "Oson Pochta ulanishi faol emas"],
+            ["CUSTOMER_ERASED", "O'chirilgan mijoz buyurtmasini yuborib bo'lmaydi"],
+            ["INVALID_TRANSITION", t("telegram.invalidTransition")],
+          ];
+          const hit = errTextMap.find(([code]) => reqErr.message.includes(code));
+          if (hit) {
+            const errPayload = {
+              method: "answerCallbackQuery",
+              callback_query_id: cq.id,
+              text: hit[1],
+              show_alert: true,
+            };
+            await finalizeWebhookLog(logId, {
+              workspace_id: workspaceIdForLog,
+              response: errPayload,
+              error: hit[0],
+            });
+            return Response.json(errPayload);
+          }
+          throw new Error(reqErr.message);
+        }
+
+        const rRow = Array.isArray(reqRows) ? reqRows[0] : reqRows;
+        if (rRow?.duplicate) {
+          const dupPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: { ...dupPayload, duplicate: true },
+          });
+          return Response.json(dupPayload);
+        }
+        if (rRow?.already_open) {
+          const openPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text: "Jo'natma allaqachon ochilmoqda yoki faol",
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: openPayload,
+          });
+          return Response.json(openPayload);
+        }
+
+        scheduleAfter(() => runOrderOutboxFastPath(orderId));
+        const okPayload = {
+          method: "answerCallbackQuery",
+          callback_query_id: cq.id,
+          text: rRow?.is_test
+            ? "📮 Sinov jo'natmasi navbatga qo'yildi"
+            : "📮 Jo'natma navbatga qo'yildi",
+        };
+        await finalizeWebhookLog(logId, {
+          workspace_id: workspaceIdForLog,
+          response: okPayload,
+        });
+        return Response.json(okPayload);
+      }
+
+      if (action === "pcancel") {
+        const { data: cancelRows, error: cancelErr } = await db.rpc(
+          "request_pochta_cancel",
+          {
+            p_workspace_id: ws.id,
+            p_order_id: orderId,
+            p_actor: actor,
+            p_update_id: update.update_id,
+          },
+        );
+        if (cancelErr) {
+          if (cancelErr.message.includes("SHIPMENT_NOT_CANCELLABLE")) {
+            const ncPayload = {
+              method: "answerCallbackQuery",
+              callback_query_id: cq.id,
+              text: "Bu jo'natmani bekor qilib bo'lmaydi",
+              show_alert: true,
+            };
+            await finalizeWebhookLog(logId, {
+              workspace_id: workspaceIdForLog,
+              response: ncPayload,
+              error: "SHIPMENT_NOT_CANCELLABLE",
+            });
+            return Response.json(ncPayload);
+          }
+          throw new Error(cancelErr.message);
+        }
+
+        const cRow = Array.isArray(cancelRows) ? cancelRows[0] : cancelRows;
+        if (cRow?.duplicate) {
+          const dupPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: { ...dupPayload, duplicate: true },
+          });
+          return Response.json(dupPayload);
+        }
+        if (cRow?.already_cancelling) {
+          const pendingPayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text: "Bekor qilish so'rovi allaqachon yuborilgan, kuting",
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: pendingPayload,
+          });
+          return Response.json(pendingPayload);
+        }
+
+        scheduleAfter(() => runOrderOutboxFastPath(orderId));
+        const okPayload = {
+          method: "answerCallbackQuery",
+          callback_query_id: cq.id,
+          text: "↩️ Pochtadan bekor qilish yuborildi",
+        };
+        await finalizeWebhookLog(logId, {
+          workspace_id: workspaceIdForLog,
+          response: okPayload,
+        });
+        return Response.json(okPayload);
+      }
+
       if (isFulfillmentAction) {
         const { data: fulfillRows, error: fulfillErr } = await db.rpc(
           "apply_fulfillment_action",
@@ -576,6 +844,20 @@ export async function POST(request: Request): Promise<Response> {
               callbackQueryId: cq.id,
               logId,
             });
+          }
+          if (fulfillErr.message.includes("SHIPMENT_ACTIVE")) {
+            const activePayload = {
+              method: "answerCallbackQuery",
+              callback_query_id: cq.id,
+              text: POCHTA_SHIPMENT_ACTIVE_ERROR,
+              show_alert: true,
+            };
+            await finalizeWebhookLog(logId, {
+              workspace_id: workspaceIdForLog,
+              response: activePayload,
+              error: "SHIPMENT_ACTIVE",
+            });
+            return Response.json(activePayload);
           }
           if (fulfillErr.message.includes("INVALID_TRANSITION")) {
             const invalidPayload = {
@@ -728,6 +1010,20 @@ export async function POST(request: Request): Promise<Response> {
             error: "INVALID_CANCEL_REASON",
           });
           return Response.json(invalidReasonPayload);
+        }
+        if (actionErr.message.includes("SHIPMENT_ACTIVE")) {
+          const activePayload = {
+            method: "answerCallbackQuery",
+            callback_query_id: cq.id,
+            text: POCHTA_SHIPMENT_ACTIVE_ERROR,
+            show_alert: true,
+          };
+          await finalizeWebhookLog(logId, {
+            workspace_id: workspaceIdForLog,
+            response: activePayload,
+            error: "SHIPMENT_ACTIVE",
+          });
+          return Response.json(activePayload);
         }
         if (actionErr.message.includes("INVALID_TRANSITION")) {
           const invalidPayload = {

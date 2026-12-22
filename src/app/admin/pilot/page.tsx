@@ -487,6 +487,40 @@ async function PilotContent({ searchParams }: AdminPilotPageProps) {
               </Card>
             ) : null}
 
+            <Card className="bg-white">
+              <CardHeader>
+                <CardTitle className="text-base">
+                  {tAdmin("admin.pilot.pochtaStats.title")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-3 gap-3 text-sm">
+                <div>
+                  <div className="text-xs text-slate-500">
+                    {tAdmin("admin.pilot.pochtaStats.total")}
+                  </div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums">
+                    {report.pochtaStats.total}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-500">
+                    {tAdmin("admin.pilot.pochtaStats.delivered")}
+                  </div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums text-emerald-700">
+                    {report.pochtaStats.delivered}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-500">
+                    {tAdmin("admin.pilot.pochtaStats.returned")}
+                  </div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums text-rose-700">
+                    {report.pochtaStats.returned}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
             {report.cancelReasons ? (
               <Card className="bg-white">
                 <CardHeader>
