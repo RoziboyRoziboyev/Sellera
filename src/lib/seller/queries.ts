@@ -1045,7 +1045,7 @@ export async function getSellerConnections(
       .limit(20),
     db
       .from("outbox")
-      .select("id, status, last_error, done_at, created_at, orders(number)")
+      .select("id, order_id, status, last_error, done_at, created_at")
       .eq("workspace_id", workspaceId)
       .in("topic", ["crm.upsert", "crm.update"])
       .order("id", { ascending: false })
@@ -1089,6 +1089,29 @@ export async function getSellerConnections(
 
   const ws = wsRes.data;
   if (!ws) return null;
+
+  // outbox.order_id da tashqi kalit yo'q: `orders(number)` join qilinmaydi (PGRST200)
+  const crmOrderIds = [
+    ...new Set(
+      (crmRecentRes.data ?? []).flatMap((row) =>
+        row.order_id ? [String(row.order_id)] : [],
+      ),
+    ),
+  ];
+  const crmOrderNumbers = new Map<string, number>();
+  if (crmOrderIds.length > 0) {
+    const { data: orderRows, error: ordersError } = await db
+      .from("orders")
+      .select("id, number")
+      .eq("workspace_id", workspaceId)
+      .in("id", crmOrderIds);
+    if (ordersError) {
+      throw new Error(`Seller ulanishlar crm orders xatosi: ${ordersError.message}`);
+    }
+    for (const row of orderRows ?? []) {
+      crmOrderNumbers.set(String(row.id), Number(row.number));
+    }
+  }
 
   const allInts = intRes.data ?? [];
   const metaInt = allInts.find((i) => i.provider === "meta_capi") ?? null;
@@ -1220,11 +1243,9 @@ export async function getSellerConnections(
           ? String(crmLastRes.data.done_at ?? crmLastRes.data.created_at)
           : null,
         recentDeliveries: (crmRecentRes.data ?? []).map((row) => {
-          const ordRel = Array.isArray(row.orders) ? row.orders[0] : row.orders;
           return {
             id: String(row.id),
-            orderNumber:
-              ordRel && typeof ordRel.number === "number" ? ordRel.number : null,
+            orderNumber: crmOrderNumbers.get(String(row.order_id)) ?? null,
             status: String(row.status),
             statusText: formatCrmErr(row.last_error),
             createdAt: String(row.done_at ?? row.created_at),
