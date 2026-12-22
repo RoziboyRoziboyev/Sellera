@@ -282,7 +282,7 @@ async function OrderDetailContent({
                 <span className="text-slate-500">
                   {tSeller("seller.orderDetail.unitPrice")}
                 </span>
-                <span>{formatMoney(parseDbTiyin(order.unitPriceTiyin))}</span>
+                <span>{formatMoney(parseDbTiyin(order.subtotalTiyin))}</span>
               </div>
               <div className="flex justify-between gap-2">
                 <span className="text-slate-500">
