@@ -21,7 +21,7 @@
     "telegram:set-webhook": "tsx --env-file=.env.local scripts/telegram-set-webhook.ts"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@sentry/nextjs": "^11.28.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
