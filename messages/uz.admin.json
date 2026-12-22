@@ -609,6 +609,13 @@
         "webhooksDeleted": "Webhook loglar: {count}",
         "visitsDeleted": "Tashriflar: {count}"
       },
+      "leadGuard": {
+        "title": "Lid to'siqlari",
+        "subtitle": "Robot tekshiruvi yoki cheklov sabab to'xtagan lid urinishlari",
+        "rejected": "Rad etilgan: 24 soatda {day}, 7 kunda {week}",
+        "accepted": "Tekshiruvsiz qabul qilingan: 24 soatda {day}, 7 kunda {week}",
+        "loadError": "Ma'lumotni o'qib bo'lmadi"
+      },
       "pochtaDistricts": {
         "title": "Oson Pochtada topilmagan tumanlar",
         "subtitle": "Sellera viloyat va tumanlarining Oson Pochta ro'yxati bilan mosligi",

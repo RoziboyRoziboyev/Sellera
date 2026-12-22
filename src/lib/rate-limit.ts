@@ -96,6 +96,15 @@ export function orderIpRateLimitKey(ip: string): string {
   return `ord:ip:${ip}`;
 }
 
+/** Robot tekshiruvidan o'tmagan urinishlar uchun alohida, qattiqroq hisoblagichlar. */
+export function orderUnverifiedIpRateLimitKey(ip: string): string {
+  return `ord:unv:ip:${ip}`;
+}
+
+export function orderUnverifiedFunnelRateLimitKey(funnelId: string): string {
+  return `ord:unv:fn:${funnelId}`;
+}
+
 export function orderPhoneRateLimitKey(phone: string): string {
   return `ord:ph:${phone}`;
 }

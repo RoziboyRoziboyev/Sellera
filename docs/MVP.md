@@ -215,7 +215,9 @@ Body: `{ funnelId, visitorId, utm?: {...}, fbAdId? }` → `204`. Rate limit: IP 
 ```
 → `{ orderToken, orderNumber, eventId }` (`eventId = "<order_id>:Lead"`).
 
-Server: Turnstile → rate limit (IP 5/daq, telefon 3/soat) → Zod → telefon normalizatsiya → **dublikat**: shu workspace'da shu telefondan oxirgi 30 daqiqada `stage != placed` buyurtma bo'lsa, o'shani qaytaradi → bitta tranzaksiyada `customers` upsert + `orders` insert + `order_events` + outbox. Bir xil `idempotencyKey` → avvalgi javob.
+Server: Turnstile → rate limit (IP 30/daq, telefon 3/soat) → Zod → telefon normalizatsiya → **dublikat**: shu workspace'da shu telefondan oxirgi 30 daqiqada `stage != placed` buyurtma bo'lsa, o'shani qaytaradi → bitta tranzaksiyada `customers` upsert + `orders` insert + `order_events` + outbox. Bir xil `idempotencyKey` → avvalgi javob.
+
+Turnstile ishlamasa (token yo'q yoki yaroqsiz) lid **yo'qotilmaydi**: qattiqroq chegara bilan qabul qilinadi (IP 5/daq, voronkada 30/soat), undan oshsa `403 TURNSTILE_FAILED`. Tekshiruvsiz qabul qilingan va rad etilgan har urinish `webhook_logs` ga yoziladi (`provider = 'lead_guard'`, ism/telefon/IP'siz), soni `/admin/health` → "Lid to'siqlari".
 
 ### `POST /api/v1/orders/{token}/checkout-opened` → `{ eventId }` (`<id>:InitiateCheckout`)
 

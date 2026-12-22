@@ -11,6 +11,7 @@ import {
   isE2EFixturesEnabled,
 } from "@/lib/funnel/fixtures";
 import { t } from "@/lib/i18n";
+import { recordLeadGuard, type LeadGuardCode } from "@/lib/orders/lead-guard";
 import { normalize as normalizePhone } from "@/lib/phone";
 import {
   checkRateLimit,
@@ -18,10 +19,17 @@ import {
   hitPostgresRateLimit,
   orderIpRateLimitKey,
   orderPhoneRateLimitKey,
+  orderUnverifiedFunnelRateLimitKey,
+  orderUnverifiedIpRateLimitKey,
 } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 
-const ORDER_IP_LIMIT = 5;
+// Mobil operatorda ko'p xaridor bitta IP'dan chiqadi, shuning uchun tekshiruvdan o'tganlarga keng.
+const ORDER_IP_LIMIT = 30;
+// Turnstile tokenisiz (yoki yaroqsiz token bilan) qabul qilinadigan lidlar chegarasi.
+const ORDER_UNVERIFIED_IP_LIMIT = 5;
+const ORDER_UNVERIFIED_FUNNEL_LIMIT = 30;
+const ORDER_UNVERIFIED_FUNNEL_WINDOW_SEC = 3600;
 const ORDER_IP_WINDOW_SEC = 60;
 const ORDER_PHONE_LIMIT = 3;
 const ORDER_PHONE_WINDOW_SEC = 3600;
@@ -102,8 +110,8 @@ export async function parseOrderRequestJson(
 
 /**
  * docs/MVP.md 6-bo'lim "POST /api/v1/orders":
- * Turnstile → rate limit (IP 5/daq, telefon 3/soat) → Zod → telefon normalizatsiya →
- * funnel tekshiruvi → create_lead_order RPC (bitta tranzaksiyada dublikat/idempotency/outbox).
+ * Turnstile → rate limit (IP 30/daq, tekshiruvsiz 5/daq; telefon 3/soat) → Zod → telefon
+ * normalizatsiya → funnel tekshiruvi (tekshiruvsiz lid: voronkada 30/soat) → create_lead_order RPC (bitta tranzaksiyada dublikat/idempotency/outbox).
  */
 export async function createLeadOrder(
   request: Request,
@@ -122,7 +130,17 @@ export async function createLeadOrder(
     typeof rawObj?.turnstileToken === "string"
       ? rawObj.turnstileToken
       : undefined;
-  await verifyTurnstileToken(rawTurnstileToken, clientIp);
+  // Facebook ichki brauzeri yoki reklama bloklagich Turnstile'ni ishlatmasligi mumkin.
+  // Bunday xaridor yo'qotilmaydi: lid qattiqroq chegara bilan qabul qilinadi va jurnalga yoziladi.
+  let unverified: LeadGuardCode | null = null;
+  try {
+    await verifyTurnstileToken(rawTurnstileToken, clientIp);
+  } catch (err) {
+    if (!(err instanceof AppError) || err.code !== "TURNSTILE_FAILED") throw err;
+    unverified = rawTurnstileToken?.trim()
+      ? "accepted:verify_failed"
+      : "accepted:no_token";
+  }
 
   const useFixture =
     isE2EFixturesEnabled() &&
@@ -131,14 +149,24 @@ export async function createLeadOrder(
       rawObj?.funnelId === E2E_FIXTURE_USD_FUNNEL_ID ||
       rawObj?.funnelId === E2E_FIXTURE_TURNSTILE_FUNNEL_ID);
 
-  // 2. IP rate limit (5/daq) — IP aniqlanmasa (null) o'tkazib yuboriladi, umumiy unknown bucket ishlatilmaydi
+  // 2. IP rate limit — IP aniqlanmasa (null) o'tkazib yuboriladi, umumiy unknown bucket ishlatilmaydi
   if (clientIp !== null) {
-    const ipKey = orderIpRateLimitKey(clientIp);
+    const ipKey = unverified
+      ? orderUnverifiedIpRateLimitKey(clientIp)
+      : orderIpRateLimitKey(clientIp);
     const ipAllowed = useFixture
       ? checkRateLimit(ipKey, 100, ORDER_IP_WINDOW_SEC * 1000).allowed
-      : await hitPostgresRateLimit(ipKey, ORDER_IP_WINDOW_SEC, ORDER_IP_LIMIT);
+      : await hitPostgresRateLimit(
+          ipKey,
+          ORDER_IP_WINDOW_SEC,
+          unverified ? ORDER_UNVERIFIED_IP_LIMIT : ORDER_IP_LIMIT,
+        );
 
     if (!ipAllowed) {
+      await recordLeadGuard(
+        unverified ? "rejected:unverified_ip_limit" : "rejected:ip_limit",
+        { funnelId: rawObj?.funnelId },
+      );
       throw new RateLimitError(t("errors.rateLimited"), ORDER_IP_WINDOW_SEC);
     }
   }
@@ -183,6 +211,7 @@ export async function createLeadOrder(
       );
 
   if (!phoneAllowed) {
+    await recordLeadGuard("rejected:phone_limit", { funnelId: parsed.funnelId });
     throw new RateLimitError(t("errors.rateLimited"), ORDER_PHONE_WINDOW_SEC);
   }
 
@@ -207,11 +236,31 @@ export async function createLeadOrder(
     .maybeSingle();
 
   if (funnelError) {
+    await recordLeadGuard("rejected:internal", { funnelId: parsed.funnelId });
     throw new AppError("INTERNAL", t("errors.generic"), funnelError.message);
   }
 
   if (!funnel) {
+    await recordLeadGuard("rejected:funnel_inactive", {
+      funnelId: parsed.funnelId,
+    });
     throw new AppError("FUNNEL_INACTIVE", t("errors.notFound"));
+  }
+
+  // Tekshiruvsiz lidlar soni bitta voronkada cheklanadi (tarqoq bot hujumiga qarshi)
+  if (
+    unverified &&
+    !(await hitPostgresRateLimit(
+      orderUnverifiedFunnelRateLimitKey(funnel.id),
+      ORDER_UNVERIFIED_FUNNEL_WINDOW_SEC,
+      ORDER_UNVERIFIED_FUNNEL_LIMIT,
+    ))
+  ) {
+    await recordLeadGuard("rejected:unverified_funnel_limit", {
+      funnelId: funnel.id,
+      workspaceId: funnel.workspace_id,
+    });
+    throw new AppError("TURNSTILE_FAILED", t("errors.turnstile"));
   }
 
   // 7. 32 bayt base64url public_token yaratish
@@ -246,6 +295,14 @@ export async function createLeadOrder(
   );
 
   if (rpcError) {
+    await recordLeadGuard(
+      rpcError.message.includes("FUNNEL_INACTIVE")
+        ? "rejected:funnel_inactive"
+        : rpcError.message.includes("OFFER_NOT_FOUND")
+          ? "rejected:offer_not_found"
+          : "rejected:internal",
+      { funnelId: funnel.id, workspaceId: funnel.workspace_id },
+    );
     if (rpcError.message.includes("FUNNEL_INACTIVE")) {
       throw new AppError("FUNNEL_INACTIVE", t("errors.notFound"));
     }
@@ -261,6 +318,15 @@ export async function createLeadOrder(
 
   if (!row?.order_id || !row?.public_token) {
     throw new AppError("INTERNAL", t("errors.generic"));
+  }
+
+  // Takroriy so'rov (is_new = false) ikkinchi marta sanalmaydi
+  if (unverified && row.is_new) {
+    await recordLeadGuard(unverified, {
+      funnelId: funnel.id,
+      workspaceId: funnel.workspace_id,
+      orderId: row.order_id,
+    });
   }
 
   return {

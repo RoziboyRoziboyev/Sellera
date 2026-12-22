@@ -135,4 +135,41 @@ test.describe("M2 — Lead creation (/shop/[slug] -> checkout)", () => {
     expect(capturedTurnstileToken).toBe("e2e-turnstile-token-ok");
     await page.waitForURL(/\/shop\/test-turnstile\/checkout\?t=.+/);
   });
+
+  for (const mode of ["blocked", "silent"] as const) {
+    test(`Turnstile ${mode}: lead is still sent without token`, async ({
+      page,
+    }) => {
+      await page.route(
+        "https://challenges.cloudflare.com/turnstile/v0/api.js*",
+        (route) =>
+          mode === "blocked"
+            ? route.abort()
+            : route.fulfill({
+                status: 200,
+                contentType: "application/javascript",
+                // Vidjet chiziladi, lekin hech qachon token bermaydi
+                body: `window.turnstile = { render: function () { return "w-1"; }, reset: function () {}, remove: function () {} };`,
+              }),
+      );
+      await page.goto("/shop/test-turnstile");
+      await expect(page.locator("#order-form")).toHaveAttribute(
+        "data-hydrated",
+        "true",
+      );
+      await page.getByLabel("Ismingiz").fill("Token Yoq");
+      await page
+        .getByLabel("Telefon raqamingiz")
+        .fill(mode === "blocked" ? "901119977" : "901119966");
+
+      const requestPromise = page.waitForRequest(
+        (req) =>
+          req.url().includes("/api/v1/orders") && req.method() === "POST",
+      );
+      await page.locator('#order-form button[type="submit"]').click();
+      const body = JSON.parse((await requestPromise).postData() ?? "{}");
+      expect(body.turnstileToken).toBeUndefined();
+      await page.waitForURL(/\/shop\/test-turnstile\/checkout\?t=.+/);
+    });
+  }
 });
