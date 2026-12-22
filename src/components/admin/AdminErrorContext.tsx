@@ -7,6 +7,7 @@ export interface AdminErrorLabels {
   forbidden: string;
   generic: string;
   backToLogin: string;
+  goToKabinet: string;
 }
 
 const AdminErrorContext = createContext<AdminErrorLabels | null>(null);
@@ -33,5 +34,6 @@ export function useAdminErrorLabels(): AdminErrorLabels {
     forbidden: "Bu sahifaga kirish huquqingiz yo'q.",
     generic: "Ma'lumotlarni yuklashda xatolik yuz berdi.",
     backToLogin: "Kirish sahifasiga qaytish",
+    goToKabinet: "Sotuvchi kabinetiga o'tish",
   };
 }

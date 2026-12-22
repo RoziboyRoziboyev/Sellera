@@ -106,11 +106,6 @@ export async function evaluateAdminAccess(
       : process.env.ADMIN_EMAILS;
 
   if (!isAllowedAdminEmail(user.email, rawEmails)) {
-    try {
-      await deps.signOut();
-    } catch {
-      // Server Component kontekstida cookie yozish cheklangan bo'lsa ham 403 qaytariladi
-    }
     return { status: "forbidden" };
   }
 

@@ -385,9 +385,9 @@ ADMIN_EMAILS=
 
 ---
 
-## 12.2. Sotuvchi kabineti (M12 — faqat ko'rish)
+## 12.2. Sotuvchi kabineti (M12 — ko'rish, M29 — ulanishlar va manzil)
 
-- **Maqsad:** pilot sotuvchi `sellera.uz/kabinet` orqali **faqat o'z do'konining** buyurtmalari, lidlari, voronka statistikasi va integratsiya holatini ko'radi. Buyurtma holatini o'zgartirish, voronkani tahrirlash va ommaviy ro'yxatdan o'tish **yo'q** (buyurtma bilan ishlash Telegram guruhda qoladi).
+- **Maqsad:** pilot sotuvchi `sellera.uz/kabinet` orqali **faqat o'z do'konining** buyurtmalari, lidlari, voronka statistikasini ko'radi, **ulanishlarini** (`/kabinet/ulanishlar`: Telegram guruh, Meta Pixel/CAPI + 60 daqiqalik sinov kodi, reklama havolalari) o'zi sozlaydi va ochiq `placed` buyurtmalarning **manzilini** kiritadi/tahrirlaydi. Mahsulot, narx, voronka va buyurtma holati kabinetda faqat ko'rish bo'lib qoladi (buyurtma bilan ishlash Telegram guruhda).
 - **A'zolik (`0010_m12_seller_members.sql`):** `workspace_members` jadvali (`user_id` unikal — MVP'da 1 foydalanuvchi = 1 do'kon; `role = 'viewer'`, `must_change_password`, `email`, `created_by_email`). 0001 dan qolgan `is_member()` va RLS `select` siyosatlari hamda `anon`/`authenticated` jadval grantlari olib tashlanadi — barcha o'qish server tomonda `adminDb()` orqali.
 - **Izolyatsiya:** har bir sotuvchi so'rovi `workspaceId` ni faqat `requireSeller()` dan oladi; barcha query funksiyalari `.eq("workspace_id", workspaceId)` bilan cheklanadi; boshqa do'kon buyurtmasi → `404` (`notFound()`). Akkaunt yaratish, parolni tiklash va kirishni o'chirish faqat `/admin/sellers/[slug]` orqali.
 
@@ -678,3 +678,10 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Operator bekor qilgan buyurtmani xaridor COD bilan rasmiylashtirsa yoki to'lasa, `fulfillment_status` shu tranzaksiyada `cancelled → new` bo'ladi, `cancel_reason` tozalanadi, guruhga 🔄 javob boradi. Allaqachon `placed` bo'lib bekor qilingan buyurtmani takroriy COD so'rovi ochmaydi.
 - [ ] Telegram va Atmos webhook'lari tanasi hajm bilan cheklanadi (`src/lib/webhooks/body.ts`): imzosiz Telegram so'rovi 4 KB, Atmos 16 KB, imzoli Telegram 256 KB. Oshsa `webhook_logs` ga faqat boshlanishi va hajmi yoziladi.
 - [ ] `0022_m28_1_revive_cancelled.sql` va `smoke_m28_1.sql` CI'da o'tadi; `EXPECTED_SCHEMA_VERSION = 22`.
+
+### M29 (PR-A) — Kabinetda "Ulanishlar" va manzil tahriri
+
+- [ ] `/kabinet/ulanishlar`: sotuvchi Telegram guruhni (`/start <kod>`, sinov xabari, tasdiqli uzish), Meta Pixel + CAPI (valyuta/USD kursi, 60 daqiqalik Test event code, oxirgi 5 CAPI hodisa sanitizatsiyalangan xato bilan) va reklama UTM/FB havolalarini o'zi sozlaydi; CRM kartasi "Tez orada".
+- [ ] `/kabinet/buyurtmalar/[number]` da `OrderAddressCard` orqali sotuvchi `placed` + `new/confirmed` buyurtma manzilini kiritadi/tahrirlaydi (`p_actor = 'seller:<email>'`, `STALE_ORDER` va `shipped` himoyasi).
+- [ ] Sotuvchi `/admin` ga kirsa sessiyasiga tegmasdan `403` oladi (`/kabinet` va `/admin/login` havolalari bilan), `/kabinet` sessiyasi saqlanadi.
+- [ ] Barcha seller action'lar `requireSeller()` orqali `workspace_id` ni faqat sessiyadan oladi; token HTML/prop/log/audit'ga tushmaydi; migratsiya va yangi paket yo'q.

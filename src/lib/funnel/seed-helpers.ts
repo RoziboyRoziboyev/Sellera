@@ -306,6 +306,21 @@ export type SyncMetaCapiResult =
  * - Token berilmasa, lekin META_CURRENCY/META_USD_RATE_UZS berilsa:
  *   mavjud integratsiyada faqat config ni yangilaydi (Vault/secret_id ga tegmaydi).
  */
+function preserveMetaTestEventFields(
+  next: MetaCurrencySeedConfig,
+  existingRaw: Record<string, unknown> | null | undefined,
+): MetaCurrencySeedConfig {
+  if (!existingRaw) return next;
+  const extra: Record<string, unknown> = {};
+  if (typeof existingRaw.test_event_code === "string" && existingRaw.test_event_code) {
+    extra.test_event_code = existingRaw.test_event_code;
+  }
+  if (typeof existingRaw.test_event_until === "string" && existingRaw.test_event_until) {
+    extra.test_event_until = existingRaw.test_event_until;
+  }
+  return Object.keys(extra).length > 0 ? { ...next, ...extra } : next;
+}
+
 export async function syncMetaCapiIntegration(
   store: MetaCapiSeedStore,
   input: {
@@ -333,10 +348,9 @@ export async function syncMetaCapiIntegration(
     const preservedConfig = !hasExplicitConfig
       ? extractExistingMetaCurrencyConfig(existing?.config)
       : null;
-    const effectiveConfig = stampUsdRateSetAt(
-      preservedConfig ?? config,
+    const effectiveConfig = preserveMetaTestEventFields(
+      stampUsdRateSetAt(preservedConfig ?? config, existing?.config, nowIso),
       existing?.config,
-      nowIso,
     );
     await store.upsertWithSecret(input.workspaceId, effectiveConfig, secretId);
     return {
@@ -348,7 +362,10 @@ export async function syncMetaCapiIntegration(
 
   const existing = await store.getExisting(input.workspaceId);
   if (existing) {
-    const stamped = stampUsdRateSetAt(config, existing.config, nowIso);
+    const stamped = preserveMetaTestEventFields(
+      stampUsdRateSetAt(config, existing.config, nowIso),
+      existing.config,
+    );
     await store.updateConfigOnly(input.workspaceId, stamped);
     return { mode: "config_updated", config: stamped };
   }

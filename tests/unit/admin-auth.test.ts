@@ -68,7 +68,7 @@ describe("requireAdmin & evaluateAdminAccess", () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it("signs out and throws 403 when logged-in user is not in ADMIN_EMAILS", async () => {
+  it("throws 403 without signing out when logged-in user is not in ADMIN_EMAILS", async () => {
     const signOut = vi.fn().mockResolvedValue(undefined);
     const redirectFn = vi.fn((path: string): never => {
       throw new Error(`REDIRECT:${path}`);
@@ -85,11 +85,11 @@ describe("requireAdmin & evaluateAdminAccess", () => {
       }),
     ).rejects.toBeInstanceOf(AdminForbiddenError);
 
-    expect(signOut).toHaveBeenCalledOnce();
+    expect(signOut).not.toHaveBeenCalled();
     expect(redirectFn).not.toHaveBeenCalled();
   });
 
-  it("signs out and throws 403 when ADMIN_EMAILS is empty", async () => {
+  it("returns forbidden without signing out when ADMIN_EMAILS is empty", async () => {
     const signOut = vi.fn().mockResolvedValue(undefined);
 
     const decision = await evaluateAdminAccess({
@@ -98,7 +98,7 @@ describe("requireAdmin & evaluateAdminAccess", () => {
       adminEmailsEnv: "",
     });
     expect(decision).toEqual({ status: "forbidden" });
-    expect(signOut).toHaveBeenCalledOnce();
+    expect(signOut).not.toHaveBeenCalled();
   });
 
   it("returns normalized admin user on case-insensitive match", async () => {

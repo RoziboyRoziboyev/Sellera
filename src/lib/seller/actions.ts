@@ -1,10 +1,29 @@
 "use server";
 
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminDb } from "@/lib/db/admin";
 import { createAdminAuthServerClient } from "@/lib/admin/supabase-auth";
+import { sanitizeAdminError } from "@/lib/admin/sanitize";
+import type { MetaConnectFormInput } from "@/lib/admin/validation";
+import { funnelCacheTag } from "@/lib/funnel/queries";
 import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
+import {
+  saveMetaTestEventCode,
+  saveSellerMetaIntegration,
+} from "@/lib/integrations/meta-connect-service";
+import type { MutationFailure } from "@/lib/integrations/mutation-types";
+import {
+  disconnectTelegramGroup,
+  enqueueTelegramTestMessage,
+  regenerateTelegramCode,
+} from "@/lib/integrations/telegram-connect";
+import {
+  updateOrderAddress,
+  type OrderAddressField,
+} from "@/lib/orders/address";
+import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
 import { checkRateLimit, hitPostgresRateLimit } from "@/lib/rate-limit";
 import { sellerPasswordRateLimitKey } from "./auth";
 import { tSeller } from "./i18n";
@@ -13,6 +32,10 @@ import { requireSeller } from "./require-seller";
 export interface ChangePasswordState {
   error?: string;
 }
+
+export type SellerActionResult<T> =
+  | ({ ok: true } & T)
+  | MutationFailure;
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(200),
@@ -29,6 +52,21 @@ async function hitPasswordRateLimit(key: string): Promise<boolean> {
     return checkRateLimit(key, 10, 900 * 1000).allowed;
   }
   return hitPostgresRateLimit(key, 900, 10);
+}
+
+function handleSellerMutationFailure(
+  scope: string,
+  failure: MutationFailure,
+): MutationFailure {
+  if (failure.code === "DB_ERROR") {
+    console.error(`[seller:${scope}] DB_ERROR:`, sanitizeAdminError(failure.error));
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: tSeller("seller.connections.dbError"),
+    };
+  }
+  return failure;
 }
 
 export async function changeSellerPasswordAction(
@@ -95,4 +133,208 @@ export async function changeSellerPasswordAction(
   }
 
   redirect("/kabinet");
+}
+
+export async function regenerateSellerTelegramCodeAction(): Promise<
+  SellerActionResult<{ slug: string; connectCode: string; updatedAt: string }>
+> {
+  const session = await requireSeller();
+  const allowed = await hitPostgresRateLimit(
+    `seller:tg:regen:${session.workspaceId}`,
+    3600,
+    20,
+  );
+  if (!allowed) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: tSeller("seller.connections.rateLimited"),
+    };
+  }
+
+  const result = await regenerateTelegramCode(
+    adminDb(),
+    `seller:${session.email}`,
+    session.workspaceId,
+  );
+  if (!result.ok) {
+    return handleSellerMutationFailure("tg.regen", result);
+  }
+
+  revalidatePath("/kabinet/ulanishlar");
+  revalidatePath("/kabinet/sozlamalar");
+  revalidatePath("/kabinet");
+  return result;
+}
+
+export async function disconnectSellerTelegramAction(): Promise<
+  SellerActionResult<{ slug: string; connectCode: string; updatedAt: string }>
+> {
+  const session = await requireSeller();
+  const result = await disconnectTelegramGroup(
+    adminDb(),
+    `seller:${session.email}`,
+    session.workspaceId,
+  );
+  if (!result.ok) {
+    return handleSellerMutationFailure("tg.disconnect", result);
+  }
+
+  revalidatePath("/kabinet/ulanishlar");
+  revalidatePath("/kabinet/sozlamalar");
+  revalidatePath("/kabinet");
+  return result;
+}
+
+export async function sendSellerTelegramTestAction(): Promise<
+  SellerActionResult<{ dedupeKey: string }>
+> {
+  const session = await requireSeller();
+  const result = await enqueueTelegramTestMessage(
+    adminDb(),
+    `seller:${session.email}`,
+    session.workspaceId,
+  );
+  if (!result.ok) {
+    return handleSellerMutationFailure("tg.test", result);
+  }
+
+  revalidatePath("/kabinet/ulanishlar");
+  return result;
+}
+
+export async function saveSellerMetaFromKabinetAction(input: {
+  meta: MetaConnectFormInput;
+}): Promise<
+  SellerActionResult<{
+    slug: string;
+    pixelId: string | null;
+    hasSecret: boolean;
+    currency: "UZS" | "USD" | null;
+    usdRateUzs: number | null;
+  }>
+> {
+  const session = await requireSeller();
+  const allowed = await hitPostgresRateLimit(
+    `seller:meta:save:${session.workspaceId}`,
+    3600,
+    20,
+  );
+  if (!allowed) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: tSeller("seller.connections.rateLimited"),
+    };
+  }
+
+  const result = await saveSellerMetaIntegration(
+    adminDb(),
+    `seller:${session.email}`,
+    {
+      workspaceId: session.workspaceId,
+      input: input.meta,
+      auditMode: "seller",
+    },
+  );
+  if (!result.ok) {
+    return handleSellerMutationFailure("meta.save", result);
+  }
+
+  for (const fSlug of result.funnelSlugs) {
+    updateTag(funnelCacheTag(fSlug));
+  }
+  revalidatePath("/kabinet/ulanishlar");
+  revalidatePath("/kabinet/sozlamalar");
+  revalidatePath(`/admin/sellers/${result.slug}`);
+
+  return {
+    ok: true,
+    slug: result.slug,
+    pixelId: result.pixelId,
+    hasSecret: result.hasSecret,
+    currency: result.currency,
+    usdRateUzs: result.usdRateUzs,
+  };
+}
+
+export async function saveSellerMetaTestCodeAction(input: {
+  testEventCode: string;
+}): Promise<
+  SellerActionResult<{
+    testEventCode: string | null;
+    testEventUntil: string | null;
+  }>
+> {
+  const session = await requireSeller();
+  const allowed = await hitPostgresRateLimit(
+    `seller:meta:test:${session.workspaceId}`,
+    3600,
+    20,
+  );
+  if (!allowed) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: tSeller("seller.connections.rateLimited"),
+    };
+  }
+
+  const result = await saveMetaTestEventCode(
+    adminDb(),
+    `seller:${session.email}`,
+    {
+      workspaceId: session.workspaceId,
+      testEventCode: input.testEventCode,
+    },
+  );
+  if (!result.ok) {
+    return handleSellerMutationFailure("meta.test_code", result);
+  }
+
+  revalidatePath("/kabinet/ulanishlar");
+  return result;
+}
+
+export async function updateSellerOrderAddressAction(input: {
+  orderId: string;
+  orderNumber: number;
+  region: string;
+  district: string;
+  address?: string | null;
+  comment?: string | null;
+  expectedUpdatedAt: string;
+}): Promise<
+  SellerActionResult<{
+    changed: boolean;
+    fields: OrderAddressField[];
+    updatedAt: string;
+  }>
+> {
+  const session = await requireSeller();
+  const result = await updateOrderAddress(adminDb(), {
+    workspaceId: session.workspaceId,
+    orderId: input.orderId,
+    region: input.region,
+    district: input.district,
+    address: input.address,
+    comment: input.comment,
+    expectedUpdatedAt: input.expectedUpdatedAt,
+    actor: `seller:${session.email}`,
+    auditActorEmail: `seller:${session.email}`,
+  });
+
+  if (!result.ok) {
+    return handleSellerMutationFailure("order.address", result);
+  }
+
+  if (result.changed) {
+    scheduleAfter(() => runOrderOutboxFastPath(input.orderId));
+    revalidatePath(`/admin/orders/${input.orderNumber}`);
+    revalidatePath("/admin/orders");
+    revalidatePath("/kabinet/buyurtmalar");
+    revalidatePath(`/kabinet/buyurtmalar/${input.orderNumber}`);
+  }
+
+  return result;
 }

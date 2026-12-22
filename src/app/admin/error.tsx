@@ -21,12 +21,22 @@ export default function AdminError({
         <p className="mt-2 text-sm text-slate-600">
           {isForbidden ? labels.forbidden : labels.generic}
         </p>
-        <Link
-          href="/admin/login"
-          className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-medium text-white hover:bg-emerald-700"
-        >
-          {labels.backToLogin}
-        </Link>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          {isForbidden ? (
+            <Link
+              href="/kabinet"
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              {labels.goToKabinet}
+            </Link>
+          ) : null}
+          <Link
+            href="/admin/login"
+            className="inline-flex h-9 items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-medium text-white hover:bg-emerald-700"
+          >
+            {labels.backToLogin}
+          </Link>
+        </div>
       </div>
     </main>
   );

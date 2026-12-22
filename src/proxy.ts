@@ -147,8 +147,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   }
 
   if (!isAllowedAdminEmail(data.user.email)) {
-    await supabase.auth.signOut();
-    const html = `<!DOCTYPE html><html lang="uz"><head><meta charset="utf-8"/><meta name="robots" content="noindex, nofollow"/><title>403 — ${tAdmin("admin.errors.forbiddenTitle")}</title></head><body style="font-family:system-ui,sans-serif;padding:2rem;max-width:32rem;margin:4rem auto"><h1>403 — ${tAdmin("admin.errors.forbiddenTitle")}</h1><p>${tAdmin("admin.errors.forbidden")}</p><p><a href="/admin/login">${tAdmin("admin.errors.backToLogin")}</a></p></body></html>`;
+    const html = `<!DOCTYPE html><html lang="uz"><head><meta charset="utf-8"/><meta name="robots" content="noindex, nofollow"/><title>403 — ${tAdmin("admin.errors.forbiddenTitle")}</title></head><body style="font-family:system-ui,sans-serif;padding:2rem;max-width:32rem;margin:4rem auto"><h1>403 — ${tAdmin("admin.errors.forbiddenTitle")}</h1><p>${tAdmin("admin.errors.forbidden")}</p><p style="display:flex;gap:1rem;flex-wrap:wrap"><a href="/kabinet">${tAdmin("admin.errors.goToKabinet")}</a><a href="/admin/login">${tAdmin("admin.errors.backToLogin")}</a></p></body></html>`;
     const forbidden = new NextResponse(html, {
       status: 403,
       headers: { "Content-Type": "text/html; charset=utf-8" },
