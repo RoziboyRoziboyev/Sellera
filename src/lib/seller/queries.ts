@@ -865,6 +865,14 @@ export interface SellerCapiEventSummary {
   error: string | null;
 }
 
+export interface SellerCrmDeliverySummary {
+  id: string;
+  orderNumber: number | null;
+  status: string;
+  statusText: string | null;
+  createdAt: string;
+}
+
 export interface SellerConnectionsData {
   workspaceName: string;
   workspaceSlug: string;
@@ -886,6 +894,14 @@ export interface SellerConnectionsData {
     testEventActive: boolean;
     lastSuccessAt: string | null;
     recentEvents: SellerCapiEventSummary[];
+  };
+  crm: {
+    status: "connected" | "disconnected" | "error";
+    url: string | null;
+    hasSecret: boolean;
+    lastError: string | null;
+    lastSuccessAt: string | null;
+    recentDeliveries: SellerCrmDeliverySummary[];
   };
   activeFunnels: {
     id: string;
@@ -933,6 +949,14 @@ export async function getSellerConnections(
         lastSuccessAt: null,
         recentEvents: [],
       },
+      crm: {
+        status: "disconnected",
+        url: null,
+        hasSecret: false,
+        lastError: null,
+        lastSuccessAt: null,
+        recentDeliveries: [],
+      },
       activeFunnels: [
         {
           id: "funnel-e2e-1",
@@ -944,49 +968,73 @@ export async function getSellerConnections(
   }
 
   const db = dbOverride ?? adminDb();
-  const [wsRes, intRes, funnelsRes, tgLastRes, capiEventsRes, capiOutboxRes] =
-    await Promise.all([
-      db
-        .from("workspaces")
-        .select("name, slug, telegram_chat_id, telegram_connect_code, meta_pixel_id")
-        .eq("id", workspaceId)
-        .maybeSingle(),
-      db
-        .from("integrations")
-        .select("status, config, secret_id, last_error")
-        .eq("workspace_id", workspaceId)
-        .eq("provider", "meta_capi")
-        .maybeSingle(),
-      db
-        .from("funnels")
-        .select("id, slug, products(name)")
-        .eq("workspace_id", workspaceId)
-        .eq("status", "active")
-        .order("created_at", { ascending: false }),
-      db
-        .from("outbox")
-        .select("done_at, created_at")
-        .eq("workspace_id", workspaceId)
-        .in("topic", ["telegram.send", "telegram.edit", "telegram.reply"])
-        .eq("status", "done")
-        .order("id", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      db
-        .from("capi_events")
-        .select("id, order_id, event_name, status, sent_at, event_time, orders(number)")
-        .eq("workspace_id", workspaceId)
-        .order("event_time", { ascending: false })
-        .limit(5),
-      db
-        .from("outbox")
-        .select("order_id, payload, last_error")
-        .eq("workspace_id", workspaceId)
-        .eq("topic", "capi.send")
-        .not("last_error", "is", null)
-        .order("id", { ascending: false })
-        .limit(20),
-    ]);
+  const [
+    wsRes,
+    intRes,
+    funnelsRes,
+    tgLastRes,
+    capiEventsRes,
+    capiOutboxRes,
+    crmRecentRes,
+    crmLastRes,
+  ] = await Promise.all([
+    db
+      .from("workspaces")
+      .select("name, slug, telegram_chat_id, telegram_connect_code, meta_pixel_id")
+      .eq("id", workspaceId)
+      .maybeSingle(),
+    db
+      .from("integrations")
+      .select("provider, status, config, secret_id, last_error")
+      .eq("workspace_id", workspaceId)
+      .in("provider", ["meta_capi", "crm_webhook"]),
+    db
+      .from("funnels")
+      .select("id, slug, products(name)")
+      .eq("workspace_id", workspaceId)
+      .eq("status", "active")
+      .order("created_at", { ascending: false }),
+    db
+      .from("outbox")
+      .select("done_at, created_at")
+      .eq("workspace_id", workspaceId)
+      .in("topic", ["telegram.send", "telegram.edit", "telegram.reply"])
+      .eq("status", "done")
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    db
+      .from("capi_events")
+      .select("id, order_id, event_name, status, sent_at, event_time, orders(number)")
+      .eq("workspace_id", workspaceId)
+      .order("event_time", { ascending: false })
+      .limit(5),
+    db
+      .from("outbox")
+      .select("order_id, payload, last_error")
+      .eq("workspace_id", workspaceId)
+      .eq("topic", "capi.send")
+      .not("last_error", "is", null)
+      .order("id", { ascending: false })
+      .limit(20),
+    db
+      .from("outbox")
+      .select("id, status, last_error, done_at, created_at, orders(number)")
+      .eq("workspace_id", workspaceId)
+      .in("topic", ["crm.upsert", "crm.update"])
+      .order("id", { ascending: false })
+      .limit(5),
+    db
+      .from("outbox")
+      .select("done_at, created_at")
+      .eq("workspace_id", workspaceId)
+      .in("topic", ["crm.upsert", "crm.update"])
+      .eq("status", "done")
+      .is("last_error", null)
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
   if (wsRes.error) {
     throw new Error(`Seller ulanishlar workspaces xatosi: ${wsRes.error.message}`);
@@ -1006,11 +1054,19 @@ export async function getSellerConnections(
   if (capiOutboxRes.error) {
     throw new Error(`Seller ulanishlar capi outbox xatosi: ${capiOutboxRes.error.message}`);
   }
+  if (crmRecentRes.error) {
+    throw new Error(`Seller ulanishlar crm outbox xatosi: ${crmRecentRes.error.message}`);
+  }
+  if (crmLastRes.error) {
+    throw new Error(`Seller ulanishlar crm last xatosi: ${crmLastRes.error.message}`);
+  }
 
   const ws = wsRes.data;
   if (!ws) return null;
 
-  const metaInt = intRes.data;
+  const allInts = intRes.data ?? [];
+  const metaInt = allInts.find((i) => i.provider === "meta_capi") ?? null;
+  const crmInt = allInts.find((i) => i.provider === "crm_webhook") ?? null;
   const metaConfig =
     metaInt?.config && typeof metaInt.config === "object"
       ? (metaInt.config as Record<string, unknown>)
@@ -1106,6 +1162,49 @@ export async function getSellerConnections(
       lastSuccessAt: lastSent?.createdAt ?? null,
       recentEvents,
     },
+    crm: (() => {
+      const crmCfg =
+        crmInt?.config && typeof crmInt.config === "object"
+          ? (crmInt.config as Record<string, unknown>)
+          : {};
+      const crmUrl = typeof crmCfg.url === "string" && crmCfg.url ? crmCfg.url : null;
+      const crmHasSecret = Boolean(crmInt?.secret_id);
+      const crmStatus: "connected" | "disconnected" | "error" =
+        !crmInt || crmInt.status === "disabled" || !crmUrl || !crmHasSecret
+          ? "disconnected"
+          : crmInt.status === "error"
+            ? "error"
+            : "connected";
+
+      function formatCrmErr(raw: unknown): string | null {
+        if (typeof raw !== "string" || !raw.trim()) return null;
+        if (raw.includes("message_id kutish muddati tugadi")) {
+          return "CRM 24 soat javob bermadi";
+        }
+        return sanitizeAdminError(raw) ?? null;
+      }
+
+      return {
+        status: crmStatus,
+        url: crmUrl,
+        hasSecret: crmHasSecret,
+        lastError: formatCrmErr(crmInt?.last_error),
+        lastSuccessAt: crmLastRes.data
+          ? String(crmLastRes.data.done_at ?? crmLastRes.data.created_at)
+          : null,
+        recentDeliveries: (crmRecentRes.data ?? []).map((row) => {
+          const ordRel = Array.isArray(row.orders) ? row.orders[0] : row.orders;
+          return {
+            id: String(row.id),
+            orderNumber:
+              ordRel && typeof ordRel.number === "number" ? ordRel.number : null,
+            status: String(row.status),
+            statusText: formatCrmErr(row.last_error),
+            createdAt: String(row.done_at ?? row.created_at),
+          };
+        }),
+      };
+    })(),
     activeFunnels: (funnelsRes.data ?? []).map((f) => {
       const prod = Array.isArray(f.products) ? f.products[0] : f.products;
       return {

@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { EXPECTED_SCHEMA_VERSION } from "@/config/schema";
 import { adminDb } from "@/lib/db/admin";
+import { maskCrmUrlDomain } from "@/lib/integrations/crm-webhook";
 import { getHealthStatus, type HealthPayload } from "@/lib/health";
 import {
   evaluateHeartbeatStatus,
@@ -1511,6 +1512,10 @@ export interface AdminSellerDetailData {
     testMode: boolean;
     storeIdLast4: string | null;
   };
+  crmWebhook: {
+    status: string;
+    domain: string | null;
+  };
   products: {
     id: string;
     name: string;
@@ -1580,6 +1585,10 @@ export async function getAdminSellerDetail(
             status: "not_connected",
             testMode: false,
             storeIdLast4: null,
+          },
+          crmWebhook: {
+            status: "not_connected",
+            domain: null,
           },
           products: [
             {
@@ -1706,6 +1715,10 @@ export async function getAdminSellerDetail(
     status: string;
     config: Record<string, unknown>;
   } | null = null;
+  let crmWebhookRow: {
+    status: string;
+    config: Record<string, unknown>;
+  } | null = null;
 
   for (const row of intRes.data ?? []) {
     const cfg =
@@ -1720,6 +1733,11 @@ export async function getAdminSellerDetail(
       };
     } else if (row.provider === "atmos") {
       atmosRow = {
+        status: String(row.status),
+        config: cfg,
+      };
+    } else if (row.provider === "crm_webhook") {
+      crmWebhookRow = {
         status: String(row.status),
         config: cfg,
       };
@@ -1807,6 +1825,14 @@ export async function getAdminSellerDetail(
       status: atmosRow?.status ?? "not_connected",
       testMode: Boolean(atmosRow?.config.test_mode),
       storeIdLast4,
+    },
+    crmWebhook: {
+      status: crmWebhookRow?.status ?? "not_connected",
+      domain: maskCrmUrlDomain(
+        typeof crmWebhookRow?.config.url === "string"
+          ? crmWebhookRow.config.url
+          : null,
+      ),
     },
     products: (productsRes.data ?? []).map((p) => ({
       id: String(p.id),

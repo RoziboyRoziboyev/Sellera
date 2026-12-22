@@ -22,6 +22,10 @@ async function ConnectionsContent() {
   for (const ev of data?.meta.recentEvents ?? []) {
     eventDates[ev.id] = formatTashkentDateTime(ev.createdAt);
   }
+  const crmDates: Record<string, string> = {};
+  for (const d of data?.crm.recentDeliveries ?? []) {
+    crmDates[d.id] = formatTashkentDateTime(d.createdAt);
+  }
 
   return (
     <SellerShell
@@ -59,8 +63,12 @@ async function ConnectionsContent() {
               metaLastSuccess: data.meta.lastSuccessAt
                 ? formatTashkentDateTime(data.meta.lastSuccessAt)
                 : null,
+              crmLastSuccess: data.crm.lastSuccessAt
+                ? formatTashkentDateTime(data.crm.lastSuccessAt)
+                : null,
               testUntilFormatted,
               eventDates,
+              crmDates,
             }}
             labels={{
               statusConnected: tSeller("seller.connections.statusConnected"),
@@ -152,8 +160,38 @@ async function ConnectionsContent() {
               },
               crm: {
                 title: tSeller("seller.connections.crm.title"),
-                soonBadge: tSeller("seller.connections.crm.soonBadge"),
-                description: tSeller("seller.connections.crm.description"),
+                urlLabel: tSeller("seller.connections.crm.urlLabel"),
+                urlPlaceholder: tSeller("seller.connections.crm.urlPlaceholder"),
+                save: tSeller("seller.connections.crm.save"),
+                saving: tSeller("seller.connections.crm.saving"),
+                savedMsg: tSeller("seller.connections.crm.savedMsg"),
+                rotateSecret: tSeller("seller.connections.crm.rotateSecret"),
+                rotatingSecret: tSeller("seller.connections.crm.rotatingSecret"),
+                sendTest: tSeller("seller.connections.crm.sendTest"),
+                sendingTest: tSeller("seller.connections.crm.sendingTest"),
+                testSent: tSeller("seller.connections.crm.testSent"),
+                disconnect: tSeller("seller.connections.crm.disconnect"),
+                disconnectConfirm: tSeller(
+                  "seller.connections.crm.disconnectConfirm",
+                ),
+                confirmDisconnect: tSeller(
+                  "seller.connections.crm.confirmDisconnect",
+                ),
+                cancel: tSeller("seller.connections.crm.cancel"),
+                disconnectedMsg: tSeller(
+                  "seller.connections.crm.disconnectedMsg",
+                ),
+                secretOnceTitle: tSeller(
+                  "seller.connections.crm.secretOnceTitle",
+                ),
+                secretOnceHint: tSeller("seller.connections.crm.secretOnceHint"),
+                errorBanner: tSeller("seller.connections.crm.errorBanner"),
+                recentTitle: tSeller("seller.connections.crm.recentTitle"),
+                recentEmpty: tSeller("seller.connections.crm.recentEmpty"),
+                testOrderLabel: tSeller("seller.connections.crm.testOrderLabel"),
+                orderPrefix: tSeller("seller.connections.meta.orderPrefix", {
+                  number: "{number}",
+                }),
               },
             }}
           />

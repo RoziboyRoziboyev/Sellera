@@ -65,6 +65,7 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
     pendingTelegramCount,
     meta,
     atmos,
+    crmWebhook,
     products,
     funnels,
     auditLog,
@@ -244,6 +245,41 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
             note: tAdmin("admin.sellers.detail.atmos.note"),
           }}
         />
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900">
+              {tAdmin("admin.sellers.detail.crmWebhook.title")}
+            </h2>
+            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+              {tAdmin("admin.sellers.detail.crmWebhook.readOnlyTag")}
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">
+                {tAdmin("admin.sellers.detail.crmWebhook.statusLabel")}
+              </span>
+              <span className="font-medium">
+                {crmWebhook.status === "connected"
+                  ? tAdmin("admin.sellers.detail.crmWebhook.statusConnected")
+                  : crmWebhook.status === "error"
+                    ? tAdmin("admin.sellers.detail.crmWebhook.statusError")
+                    : crmWebhook.status === "disabled"
+                      ? tAdmin("admin.sellers.detail.crmWebhook.statusDisabled")
+                      : tAdmin("admin.sellers.detail.crmWebhook.statusNotConnected")}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">
+                {tAdmin("admin.sellers.detail.crmWebhook.domainLabel")}
+              </span>
+              <span className="font-mono text-xs">
+                {crmWebhook.domain ?? "—"}
+              </span>
+            </div>
+          </div>
+        </div>
 
         <SellerMembersCard
           workspaceId={workspace.id}

@@ -26,7 +26,7 @@ test.describe("Seller connections & address edit (M29 PR-A)", () => {
     await expect(page.getByText("Facebook (Meta) Pixel va CAPI")).toBeVisible();
     await expect(page.getByText("Reklama havolasi")).toBeVisible();
     await expect(page.getByText("CRM integratsiyasi")).toBeVisible();
-    await expect(page.getByText("Tez orada", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Webhook manzili (HTTPS)")).toBeVisible();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
