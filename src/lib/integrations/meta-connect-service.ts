@@ -124,10 +124,19 @@ export async function saveSellerMetaIntegration(
     );
   } catch (err) {
     const rawMsg = err instanceof Error ? err.message : String(err);
+    const redacted = redactSecretFromError(rawMsg, parsed.data.capiToken);
+    if (options.auditMode === "seller") {
+      console.error("[seller:meta.connect] error:", redacted);
+      return {
+        ok: false,
+        code: "DB_ERROR",
+        error: redacted,
+      };
+    }
     return {
       ok: false,
       code: "VALIDATION",
-      error: redactSecretFromError(rawMsg, parsed.data.capiToken),
+      error: redacted,
     };
   }
 
@@ -227,7 +236,7 @@ export async function saveMetaTestEventCode(
 
   const { data: existingInt, error: intErr } = await db
     .from("integrations")
-    .select("id, status, config")
+    .select("id, status, config, secret_id")
     .eq("workspace_id", options.workspaceId)
     .eq("provider", "meta_capi")
     .maybeSingle();
@@ -240,7 +249,7 @@ export async function saveMetaTestEventCode(
     };
   }
 
-  if (!existingInt || existingInt.status !== "connected") {
+  if (!existingInt || existingInt.status !== "connected" || !existingInt.secret_id) {
     return {
       ok: false,
       code: "VALIDATION",

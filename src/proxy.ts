@@ -32,7 +32,7 @@ function redirectTo(request: NextRequest, path: string): NextResponse {
 /**
  * Next.js 16 proxy — /admin/* so'rovlarini tekshiradi:
  * - sessiyasiz foydalanuvchini /admin/login ga yo'naltiradi;
- * - ruxsat ro'yxatida bo'lmagan foydalanuvchini signOut qilib 403 qaytaradi.
+ * - ruxsat ro'yxatida bo'lmagan foydalanuvchiga sessiyasiga tegmasdan 403 qaytaradi.
  * Eslatma: bu birinchi qatlam; har bir sahifa ichida requireAdmin() ham chaqiriladi.
  */
 export async function proxy(request: NextRequest): Promise<NextResponse> {

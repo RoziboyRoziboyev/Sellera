@@ -275,7 +275,8 @@
       "networkError": "Tarmoq xatosi, qayta urinib ko'ring",
       "telegram": {
         "title": "Telegram guruh",
-        "step1": "1. Telegram guruhingizga @Sellera_uzbot ni qo'shing va admin qiling.",
+        "step1": "1. Telegram guruhingizga @{bot} ni qo'shing va admin qiling.",
+        "step1Fallback": "1. Telegram guruhingizga Sellera botini qo'shing va admin qiling.",
         "step2": "2. \"Kod olish\" tugmasini bosing (yoki quyidagi tayyor buyruqni nusxalang).",
         "step3": "3. Guruhga shu buyruqni yuboring — guruh avtomatik ulanadi.",
         "getCode": "Kod olish",

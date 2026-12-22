@@ -872,6 +872,7 @@ export interface SellerConnectionsData {
   telegram: {
     connected: boolean;
     connectCode: string | null;
+    botUsername: string | null;
     lastSuccessAt: string | null;
   };
   meta: {
@@ -901,6 +902,8 @@ export async function getSellerConnections(
     process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://sellera.uz"
   ).replace(/\/+$/, "");
 
+  const botUsername = process.env.TELEGRAM_BOT_USERNAME?.trim() || null;
+
   if (
     !dbOverride &&
     isE2EFixturesEnabled() &&
@@ -915,6 +918,7 @@ export async function getSellerConnections(
       telegram: {
         connected: false,
         connectCode: "E2E-1234",
+        botUsername,
         lastSuccessAt: null,
       },
       meta: {
@@ -993,6 +997,15 @@ export async function getSellerConnections(
   if (funnelsRes.error) {
     throw new Error(`Seller ulanishlar funnels xatosi: ${funnelsRes.error.message}`);
   }
+  if (tgLastRes.error) {
+    throw new Error(`Seller ulanishlar telegram outbox xatosi: ${tgLastRes.error.message}`);
+  }
+  if (capiEventsRes.error) {
+    throw new Error(`Seller ulanishlar capi_events xatosi: ${capiEventsRes.error.message}`);
+  }
+  if (capiOutboxRes.error) {
+    throw new Error(`Seller ulanishlar capi outbox xatosi: ${capiOutboxRes.error.message}`);
+  }
 
   const ws = wsRes.data;
   if (!ws) return null;
@@ -1065,6 +1078,7 @@ export async function getSellerConnections(
       connectCode: ws.telegram_connect_code
         ? String(ws.telegram_connect_code)
         : null,
+      botUsername,
       lastSuccessAt: tgLastRes.data
         ? String(tgLastRes.data.done_at ?? tgLastRes.data.created_at)
         : null,

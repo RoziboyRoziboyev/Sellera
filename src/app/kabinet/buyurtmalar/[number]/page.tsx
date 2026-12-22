@@ -161,34 +161,6 @@ async function OrderDetailContent({
                   <span>—</span>
                 )}
               </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-500">
-                  {tSeller("seller.orderDetail.region")}
-                </span>
-                <span>{order.region ?? "—"}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-500">
-                  {tSeller("seller.orderDetail.district")}
-                </span>
-                <span>{order.district ?? "—"}</span>
-              </div>
-              {order.address && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate-500">
-                    {tSeller("seller.orderDetail.address")}
-                  </span>
-                  <span className="text-right">{order.address}</span>
-                </div>
-              )}
-              {order.comment && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate-500">
-                    {tSeller("seller.orderDetail.comment")}
-                  </span>
-                  <span className="text-right">{order.comment}</span>
-                </div>
-              )}
               {order.cancelReason && (
                 <div className="flex justify-between gap-2">
                   <span className="text-slate-500">

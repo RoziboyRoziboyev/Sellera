@@ -17,6 +17,7 @@ async function ConnectionsContent() {
       ? formatTashkentDateTime(data.meta.testEventUntil)
       : null;
 
+  const rawBot = data?.telegram.botUsername?.replace(/^@/, "");
   const eventDates: Record<string, string> = {};
   for (const ev of data?.meta.recentEvents ?? []) {
     eventDates[ev.id] = formatTashkentDateTime(ev.createdAt);
@@ -74,7 +75,9 @@ async function ConnectionsContent() {
               networkError: tSeller("seller.connections.networkError"),
               telegram: {
                 title: tSeller("seller.connections.telegram.title"),
-                step1: tSeller("seller.connections.telegram.step1"),
+                step1: rawBot
+                  ? tSeller("seller.connections.telegram.step1", { bot: rawBot })
+                  : tSeller("seller.connections.telegram.step1Fallback"),
                 step2: tSeller("seller.connections.telegram.step2"),
                 step3: tSeller("seller.connections.telegram.step3"),
                 getCode: tSeller("seller.connections.telegram.getCode"),

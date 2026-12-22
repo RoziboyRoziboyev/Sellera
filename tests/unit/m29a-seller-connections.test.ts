@@ -5,6 +5,7 @@ import {
   saveMetaTestEventCode,
   saveSellerMetaIntegration,
 } from "@/lib/integrations/meta-connect-service";
+import { getSellerConnections } from "@/lib/seller/queries";
 import { updateOrderAddress } from "@/lib/orders/address";
 import { syncMetaCapiIntegration, type MetaCapiSeedStore } from "@/lib/funnel/seed-helpers";
 import { handleCapiOutbox, type CapiHandlerStore } from "@/lib/outbox/handlers/capi";
@@ -108,6 +109,34 @@ describe("M29 PR-A: Seller connections & security", () => {
     );
     expect(failRes.ok).toBe(false);
     expect(notConnected.integrationUpdates).toHaveLength(0);
+
+    const noSecret = makeFakeSellerMetaDb({ status: "connected", secretId: null });
+    // Force secret_id to null on the row
+    const noSecretDb = {
+      from: (table: string) => {
+        if (table === "integrations") {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: { id: "int-1", status: "connected", config: {}, secret_id: null },
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        return (noSecret.db as { from: (t: string) => unknown }).from(table);
+      },
+    };
+    const noSecretRes = await saveMetaTestEventCode(
+      noSecretDb as never,
+      "seller:sotuvchi@shop.uz",
+      { workspaceId: WS_A, testEventCode: "TEST123" },
+    );
+    expect(noSecretRes.ok).toBe(false);
 
     const connected = makeFakeSellerMetaDb({
       status: "connected",
@@ -390,6 +419,208 @@ describe("M29 PR-A: Seller connections & security", () => {
     });
     expect(ok).toMatchObject({ ok: true, changed: true });
     expect(rpcCalls[1]?.args.p_actor).toBe("seller:sotuvchi@shop.uz");
+  });
+
+  it("successful seller meta save writes changedFields-only audit without token/pixel/rate values, and vault error returns DB_ERROR", async () => {
+    const secretToken = "EAAB_SUCCESS_SECRET_98765";
+    const auditInserts: Record<string, unknown>[] = [];
+    const rpcCalls: string[] = [];
+
+    const db = {
+      rpc: vi.fn(async (fn: string) => {
+        rpcCalls.push(fn);
+        if (fn === "app_create_secret") return { data: "sec-new-1", error: null };
+        if (fn === "app_secret_exists") return { data: true, error: null };
+        return { data: null, error: null };
+      }),
+      from(table: string) {
+        if (table === "workspaces") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: { id: WS_A, slug: "test-shop", meta_pixel_id: null },
+                  error: null,
+                }),
+              }),
+            }),
+            update: () => ({
+              eq: async () => ({ error: null }),
+            }),
+          };
+        }
+        if (table === "funnels") {
+          return {
+            select: () => ({
+              eq: async () => ({ data: [{ slug: "f-1" }], error: null }),
+            }),
+          };
+        }
+        if (table === "integrations") {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
+            }),
+            upsert: async () => ({ error: null }),
+          };
+        }
+        if (table === "admin_audit_log") {
+          return {
+            insert: async (entry: Record<string, unknown>) => {
+              auditInserts.push(entry);
+              return { error: null };
+            },
+          };
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      },
+    };
+
+    const okRes = await saveSellerMetaIntegration(db as never, "seller:s@shop.uz", {
+      workspaceId: WS_A,
+      input: {
+        pixelId: "123456789012345",
+        currency: "USD",
+        usdRateUzs: 12850,
+        capiToken: secretToken,
+      },
+      supabaseUrl: "https://example.supabase.co",
+      auditMode: "seller",
+    });
+
+    expect(okRes.ok).toBe(true);
+    expect(rpcCalls).toContain("app_create_secret");
+    expect(auditInserts).toHaveLength(1);
+    expect(auditInserts[0]).toMatchObject({
+      actor_email: "seller:s@shop.uz",
+      action: "meta.updated",
+      before: null,
+      after: {
+        changedFields: ["pixelId", "currency", "usdRateUzs", "capiToken"],
+      },
+    });
+    const serializedAudit = JSON.stringify(auditInserts);
+    expect(serializedAudit).not.toContain(secretToken);
+    expect(serializedAudit).not.toContain("123456789012345");
+    expect(serializedAudit).not.toContain("12850");
+    expect(JSON.stringify(okRes)).not.toContain(secretToken);
+
+    // Vault/DB error in auditMode="seller" returns DB_ERROR and logs redacted error
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failingVaultDb = {
+      ...db,
+      rpc: vi.fn(async () => ({
+        data: null,
+        error: { message: `vault failure with ${secretToken}` },
+      })),
+    };
+    const errRes = await saveSellerMetaIntegration(
+      failingVaultDb as never,
+      "seller:s@shop.uz",
+      {
+        workspaceId: WS_A,
+        input: {
+          pixelId: "123456789012345",
+          currency: "UZS",
+          capiToken: secretToken,
+        },
+        supabaseUrl: "https://example.supabase.co",
+        auditMode: "seller",
+      },
+    );
+    expect(errRes.ok).toBe(false);
+    if (!errRes.ok) {
+      expect(errRes.code).toBe("DB_ERROR");
+      expect(errRes.error).not.toContain(secretToken);
+    }
+    expect(errSpy).toHaveBeenCalled();
+    expect(JSON.stringify(errSpy.mock.calls)).not.toContain(secretToken);
+    errSpy.mockRestore();
+  });
+
+  it("getSellerConnections throws on capiEventsRes / outbox errors", async () => {
+    const db = {
+      from(table: string) {
+        if (table === "workspaces") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: { name: "Shop", slug: "shop", telegram_chat_id: null, telegram_connect_code: "A", meta_pixel_id: null },
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "integrations") {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "funnels") {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  order: async () => ({ data: [], error: null }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "outbox") {
+          return {
+            select: () => ({
+              eq: () => ({
+                in: () => ({
+                  eq: () => ({
+                    order: () => ({
+                      limit: () => ({
+                        maybeSingle: async () => ({ data: null, error: null }),
+                      }),
+                    }),
+                  }),
+                }),
+                eq: () => ({
+                  not: () => ({
+                    order: () => ({
+                      limit: async () => ({ data: null, error: { message: "outbox_fail" } }),
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "capi_events") {
+          return {
+            select: () => ({
+              eq: () => ({
+                order: () => ({
+                  limit: async () => ({ data: null, error: { message: "capi_events_fail" } }),
+                }),
+              }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      },
+    };
+
+    await expect(getSellerConnections(WS_A, db as never)).rejects.toThrow(
+      "Seller ulanishlar capi_events xatosi: capi_events_fail",
+    );
   });
 
   it("ensures src/lib/seller/* never imports @/lib/admin/queries", () => {
