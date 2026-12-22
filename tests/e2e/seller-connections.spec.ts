@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("Seller connections & address edit (M29 PR-A)", () => {
-  test("390px mobile layout has no horizontal scroll on /kabinet/ulanishlar and renders all 4 cards", async ({
+test.describe("Seller connections & address edit (M29 PR-A + M30 PR-A)", () => {
+  test("390px mobile layout has no horizontal scroll on /kabinet/ulanishlar and renders all 5 cards", async ({
     context,
     page,
     baseURL,
@@ -27,6 +27,11 @@ test.describe("Seller connections & address edit (M29 PR-A)", () => {
     await expect(page.getByText("Reklama havolasi")).toBeVisible();
     await expect(page.getByText("CRM integratsiyasi")).toBeVisible();
     await expect(page.getByLabel("Webhook manzili (HTTPS)")).toBeVisible();
+    await expect(page.getByText("Oson Pochta", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("API kalit")).toBeVisible();
+    await expect(
+      page.getByLabel("1 dona mahsulot og'irligi (gramm)"),
+    ).toBeVisible();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,

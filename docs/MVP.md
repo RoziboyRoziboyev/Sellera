@@ -693,3 +693,11 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] SSRF himoyasi (`node:net` `BlockList`, `0.0.0.0/8`, `192.0.0.0/24`, `198.18.0.0/15`, `240.0.0.0/4`, `64:ff9b::/96`, `2002::/16`, IPv4-mapped IPv6, `localhost`/nuqtali host rad, pinned-IP `node:https` `lookup` `all:true` hamda `servername` saqlanishi, redirect taqiqlangan, 5 s umumiy timeout, max 4 KB javob).
 - [ ] Outbox worker CRM'ni Telegram/CAPI tugagach alohida claim qiladi (`min(15 s, 55 s - elapsed)`, `< 6 s` da skip, `countAttempt: false` keyinga qoldirishda, `crm.*` dead Sentry va `ops_alert` ga bormaydi).
 - [ ] `0001`…`0023` + `smoke_m29.sql` o'tadi; `EXPECTED_SCHEMA_VERSION = 23`; yangi npm paket yo'q.
+
+### M30 (PR-A) — Oson Pochta ulanishi (`0024_m30a_pochta_connect.sql`)
+
+- [ ] Sotuvchi `/kabinet/ulanishlar` dagi 5-karta orqali `op_live_` API kalit va 1 dona mahsulot og'irligini (1–100 000 g) saqlaydi, webhook manzilini nusxalaydi va webhook sirini kiritadi (`auto_deliver` kabinetda ko'rinmaydi).
+- [ ] `pochta.geo` outbox handler (`https://osonpochta.uz/api/v1` o'zgarmas, 6 s timeout, 1 MB javob chegarasi, `redirect: "manual"`) `/geo/regions` va `/geo/districts` ni yuklaydi, to'liqlik tekshiruvidan keyin `sync_pochta_districts` orqali sinxronlaydi (yo'qolgan tumanlar `active = false`) va `key_version` bo'yicha `apply_pochta_geo_result` bilan holatni yangilaydi.
+- [ ] `POST /api/webhooks/osonpochta/[integrationId]`: 4 KB/16 KB `readWebhookBody`, `X-Oson-Signature` (`HMAC-SHA256`, 300 s replay, timing-safe, xom tana), `patch_integration_config` orqali atomik `last_webhook_at`; PR-A da buyurtmalarga tegmaydi.
+- [ ] `src/lib/integrations/pochta-districts.ts`: apostrof/bo'shliq/registr farqsiz, faqat `active = true` va mos viloyat nomi bilan, `shahri` va `tumani` farqlanadi (`kind` dan yasalmaydi), noaniq/topilmagan → `null`; `/admin/health` da topilmagan tumanlar ro'yxati.
+- [ ] `0001`…`0024` + `smoke_m30a.sql` o'tadi; `EXPECTED_SCHEMA_VERSION = 24`; `pochta_districts` va yangi RPC'lar `anon`/`authenticated` ga yopiq; yangi npm paket yo'q.

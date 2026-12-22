@@ -6,23 +6,26 @@
 const PHONE_REGEX = /\+?998(?:[\s\-()]*\d){9}/g;
 const BEARER_REGEX = /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi;
 const TELEGRAM_BOT_TOKEN_REGEX = /bot\d+:[A-Za-z0-9_-]+/g;
+const OSON_POCHTA_KEY_REGEX = /\bop_(?:live|test|intg)_[A-Za-z0-9_-]+/g;
 const QUERY_SECRET_REGEX =
   /([?&](?:access_token|api_key|token|secret|key)=)[^&\s#]+/gi;
 
 const SENSITIVE_KEY_PATTERN =
-  /^(phone|customer_?phone|customer_?name|name|full_?name|first_?name|last_?name|token|public_?token|api_?key|access_?token|secret|password|authorization|cookie|set-cookie|x-telegram-bot-api-secret-token|consumer_?key|consumer_?secret|cron_?secret|turnstile_?secret_?key)$/i;
+  /^(phone|customer_?phone|customer_?name|name|full_?name|first_?name|last_?name|token|public_?token|api_?key|access_?token|secret|webhook_?secret|password|authorization|cookie|set-cookie|x-telegram-bot-api-secret-token|x-oson-signature|consumer_?key|consumer_?secret|cron_?secret|turnstile_?secret_?key)$/i;
 
 const SENSITIVE_HEADER_KEYS = new Set([
   "authorization",
   "cookie",
   "set-cookie",
   "x-telegram-bot-api-secret-token",
+  "x-oson-signature",
   "x-api-key",
 ]);
 
 export function sanitizeSentryString(input: string): string {
   return input
     .replace(TELEGRAM_BOT_TOKEN_REGEX, "bot[REDACTED]")
+    .replace(OSON_POCHTA_KEY_REGEX, "op_[REDACTED]")
     .replace(QUERY_SECRET_REGEX, "$1[REDACTED]")
     .replace(BEARER_REGEX, "Bearer [REDACTED]")
     .replace(PHONE_REGEX, "[REDACTED_PHONE]");

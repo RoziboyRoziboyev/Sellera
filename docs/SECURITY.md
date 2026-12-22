@@ -56,7 +56,7 @@ Bu hujjat pilotdan oldingi xavfsizlik tekshiruvida qayerga birinchi qarash kerak
 
 | Joy | Nima saqlanadi |
 | --- | --- |
-| Supabase Vault (`public.integrations.secret_id`, `src/lib/secrets/vault.ts`) | Meta CAPI token, Atmos (`consumer_key`, `consumer_secret`, `api_key`); pg_cron uchun `sellera_site_url`, `sellera_cron_secret` |
+| Supabase Vault (`public.integrations.secret_id`, `src/lib/secrets/vault.ts`) | Meta CAPI token, Atmos (`consumer_key`, `consumer_secret`, `api_key`), CRM webhook imzo siri (`webhook_secret`), Oson Pochta (`api_key`, `webhook_secret` JSON); pg_cron uchun `sellera_site_url`, `sellera_cron_secret` |
 | Vercel Production env (**Secret**) | `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `OPS_HEARTBEAT_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TURNSTILE_SECRET_KEY`, `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `ADMIN_EMAILS` |
 | Vercel Public env (`NEXT_PUBLIC_*`) | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_LEGAL_DRAFT` |
 | GitHub Actions Secrets | `SUPABASE_DB_URL`, `BACKUP_GPG_PASSPHRASE`, `OPS_HEARTBEAT_SECRET` (repo public — logga sir yoki PII chiqarish taqiqlangan) |
@@ -81,3 +81,7 @@ Bu hujjat pilotdan oldingi xavfsizlik tekshiruvida qayerga birinchi qarash kerak
 8. **CRM webhook (M29 PR-B):**
    - `src/lib/integrations/crm-webhook.ts` dagi SSRF himoyasi: faqat `https:` (port 443), `BlockList` (loopback, private, link-local, CGNAT, multicast, reserved, `64:ff9b::/96`, `2002::/16`, IPv4-mapped IPv6), pinned-IP `node:https` `lookup` (DNS rebinding'ga qarshi), `servername` + `Host` saqlanishi, redirect taqiqlangan, umumiy 5 s timeout, javobdan ko'pi bilan 4 KB o'qish.
    - CRM webhook imzo siri faqat Supabase Vault'da (`secret_id`), yaratish/yangilashda faqat bir marta ko'rsatiladi; log, audit va `last_error` da sir, telefon va URL query yo'q.
+9. **Oson Pochta ulanishi (M30 PR-A):**
+   - `POST /api/webhooks/osonpochta/[integrationId]`: `readWebhookBody` (imzodan oldin `webhook_logs` ga max 4 KB, imzoli tana max 16 KB, `> 16 KB` → `413`), `x-oson-signature`/`authorization`/`cookie` sarlavhalari logdan olib tashlanadi, noto'g'ri UUID/yo'q/`disabled`/sirsiz → `404`, `X-Oson-Signature` (`HMAC-SHA256`, xom tana, `|now - t| <= 300s`, `timingSafeEqual`), imzosi to'g'ri buzuq JSON → `400`, `webhook_logs` yozish xatosi → `500`.
+   - `integrations.config` qisman yangilanishlari atomik `patch_integration_config` RPC orqali; `pochta.geo` natijalari `key_version` bo'yicha shartli `apply_pochta_geo_result` RPC orqali. API kalit va webhook siri faqat Vault JSON'da; `src/lib/sentry/sanitize.ts` `op_(live|test|intg)_*`, `webhook_secret`, `x-oson-signature` larni tozalaydi.
+   - `pochta.geo` faqat o'zgarmas `https://osonpochta.uz/api/v1` manziliga `redirect: "manual"`, 6 s timeout va 1 MB javob chegarasi bilan murojaat qiladi. `public.pochta_districts` RLS bilan va `anon`/`authenticated` ga yopiq.

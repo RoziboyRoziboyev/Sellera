@@ -10,14 +10,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   disconnectSellerCrmAction,
+  disconnectSellerOsonPochtaAction,
   disconnectSellerTelegramAction,
   regenerateSellerTelegramCodeAction,
   rotateSellerCrmSecretAction,
   saveSellerCrmWebhookAction,
   saveSellerMetaFromKabinetAction,
   saveSellerMetaTestCodeAction,
+  saveSellerOsonPochtaKeyAction,
+  saveSellerOsonPochtaWebhookSecretAction,
   sendSellerCrmTestAction,
   sendSellerTelegramTestAction,
+  setSellerOsonPochtaTestModeAction,
 } from "@/lib/seller/actions";
 import type { SellerConnectionsData } from "@/lib/seller/queries";
 
@@ -109,6 +113,50 @@ export interface ConnectionsLabels {
     testOrderLabel: string;
     orderPrefix: string;
   };
+  osonPochta: {
+    title: string;
+    statusDisconnected: string;
+    statusVerifying: string;
+    statusWaitingSecret: string;
+    statusConnected: string;
+    statusError: string;
+    testModeBadge: string;
+    lastWebhookTemplate: string;
+    noWebhookYet: string;
+    step1Title: string;
+    apiKeyLabel: string;
+    apiKeySavedBadge: string;
+    apiKeyReplace: string;
+    apiKeyPlaceholder: string;
+    weightLabel: string;
+    weightPlaceholder: string;
+    saveKey: string;
+    savingKey: string;
+    keySavedVerifying: string;
+    weightSaved: string;
+    step2Title: string;
+    webhookUrlLabel: string;
+    webhookGuide: string;
+    webhookSecretLabel: string;
+    webhookSecretSavedBadge: string;
+    webhookSecretReplace: string;
+    webhookSecretPlaceholder: string;
+    saveSecret: string;
+    savingSecret: string;
+    secretSaved: string;
+    disableTestMode: string;
+    enableTestMode: string;
+    disableTestConfirm: string;
+    enableTestConfirm: string;
+    confirmYes: string;
+    testModeDisabledMsg: string;
+    testModeEnabledMsg: string;
+    disconnect: string;
+    disconnectConfirm: string;
+    confirmDisconnect: string;
+    cancel: string;
+    disconnectedMsg: string;
+  };
 }
 
 function CopyButton({
@@ -162,6 +210,7 @@ export function ConnectionsClient({
     tgLastSuccess: string | null;
     metaLastSuccess: string | null;
     crmLastSuccess: string | null;
+    pochtaLastWebhook: string | null;
     testUntilFormatted: string | null;
     eventDates: Record<string, string>;
     crmDates: Record<string, string>;
@@ -206,6 +255,26 @@ export function ConnectionsClient({
   const [crmConfirmDisconnect, setCrmConfirmDisconnect] = useState(false);
   const [crmBusy, setCrmBusy] = useState(false);
   const [crmMsg, setCrmMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Oson Pochta state
+  const [opApiKey, setOpApiKey] = useState("");
+  const [opHasApiKey, setOpHasApiKey] = useState(initial.osonPochta.hasApiKey);
+  const [opReplacingKey, setOpReplacingKey] = useState(!initial.osonPochta.hasApiKey);
+  const [opWeight, setOpWeight] = useState(
+    initial.osonPochta.unitWeightG ? String(initial.osonPochta.unitWeightG) : "",
+  );
+  const [opWebhookSecret, setOpWebhookSecret] = useState("");
+  const [opHasWebhookSecret, setOpHasWebhookSecret] = useState(
+    initial.osonPochta.hasWebhookSecret,
+  );
+  const [opReplacingSecret, setOpReplacingSecret] = useState(
+    !initial.osonPochta.hasWebhookSecret,
+  );
+  const [opTestMode, setOpTestMode] = useState(initial.osonPochta.testMode);
+  const [opConfirmTestMode, setOpConfirmTestMode] = useState(false);
+  const [opConfirmDisconnect, setOpConfirmDisconnect] = useState(false);
+  const [opBusy, setOpBusy] = useState(false);
+  const [opMsg, setOpMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function handleRegenerateTg() {
     setTgBusy(true);
@@ -405,12 +474,140 @@ export function ConnectionsClient({
     }
   }
 
+  async function handleSaveOsonPochtaKey(e: React.FormEvent) {
+    e.preventDefault();
+    setOpBusy(true);
+    setOpMsg(null);
+    try {
+      const parsedWeight = Number(opWeight);
+      const res = await saveSellerOsonPochtaKeyAction({
+        apiKey: opReplacingKey ? opApiKey : undefined,
+        unitWeightG: parsedWeight,
+      });
+      if (!res.ok) {
+        setOpMsg({ ok: false, text: res.error });
+        return;
+      }
+      setOpApiKey("");
+      setOpHasApiKey(true);
+      setOpReplacingKey(false);
+      setOpMsg({
+        ok: true,
+        text: res.keyChanged
+          ? labels.osonPochta.keySavedVerifying
+          : labels.osonPochta.weightSaved,
+      });
+      router.refresh();
+    } catch {
+      setOpMsg({ ok: false, text: labels.networkError });
+    } finally {
+      setOpBusy(false);
+    }
+  }
+
+  async function handleSaveOsonPochtaWebhookSecret(e: React.FormEvent) {
+    e.preventDefault();
+    setOpBusy(true);
+    setOpMsg(null);
+    try {
+      const res = await saveSellerOsonPochtaWebhookSecretAction({
+        webhookSecret: opWebhookSecret,
+      });
+      if (!res.ok) {
+        setOpMsg({ ok: false, text: res.error });
+        return;
+      }
+      setOpWebhookSecret("");
+      setOpHasWebhookSecret(true);
+      setOpReplacingSecret(false);
+      setOpMsg({ ok: true, text: labels.osonPochta.secretSaved });
+      router.refresh();
+    } catch {
+      setOpMsg({ ok: false, text: labels.networkError });
+    } finally {
+      setOpBusy(false);
+    }
+  }
+
+  async function handleToggleOsonPochtaTestMode() {
+    setOpBusy(true);
+    setOpMsg(null);
+    try {
+      const nextMode = !opTestMode;
+      const res = await setSellerOsonPochtaTestModeAction({
+        testMode: nextMode,
+      });
+      if (!res.ok) {
+        setOpMsg({ ok: false, text: res.error });
+        return;
+      }
+      setOpTestMode(res.testMode);
+      setOpConfirmTestMode(false);
+      setOpMsg({
+        ok: true,
+        text: res.testMode
+          ? labels.osonPochta.testModeEnabledMsg
+          : labels.osonPochta.testModeDisabledMsg,
+      });
+      router.refresh();
+    } catch {
+      setOpMsg({ ok: false, text: labels.networkError });
+    } finally {
+      setOpBusy(false);
+    }
+  }
+
+  async function handleDisconnectOsonPochta() {
+    setOpBusy(true);
+    setOpMsg(null);
+    try {
+      const res = await disconnectSellerOsonPochtaAction();
+      if (!res.ok) {
+        setOpMsg({ ok: false, text: res.error });
+        return;
+      }
+      setOpApiKey("");
+      setOpHasApiKey(false);
+      setOpReplacingKey(true);
+      setOpWebhookSecret("");
+      setOpHasWebhookSecret(false);
+      setOpReplacingSecret(true);
+      setOpTestMode(true);
+      setOpConfirmDisconnect(false);
+      setOpConfirmTestMode(false);
+      setOpMsg({ ok: true, text: labels.osonPochta.disconnectedMsg });
+      router.refresh();
+    } catch {
+      setOpMsg({ ok: false, text: labels.networkError });
+    } finally {
+      setOpBusy(false);
+    }
+  }
+
   const metaStatusBadge =
     initial.meta.status === "connected"
       ? { label: labels.statusConnected, tone: "emerald" as const }
       : initial.meta.status === "error"
         ? { label: labels.statusError, tone: "red" as const }
         : { label: labels.statusDisconnected, tone: "amber" as const };
+
+  const opVisibleState = initial.osonPochta.visibleState;
+  const opStatusBadge =
+    opVisibleState === "connected"
+      ? { label: labels.osonPochta.statusConnected, tone: "emerald" as const }
+      : opVisibleState === "verifying_key"
+        ? { label: labels.osonPochta.statusVerifying, tone: "blue" as const }
+        : opVisibleState === "waiting_webhook_secret"
+          ? {
+              label: labels.osonPochta.statusWaitingSecret,
+              tone: "amber" as const,
+            }
+          : opVisibleState === "error"
+            ? { label: labels.osonPochta.statusError, tone: "red" as const }
+            : {
+                label: labels.osonPochta.statusDisconnected,
+                tone: "amber" as const,
+              };
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -956,6 +1153,256 @@ export function ConnectionsClient({
               </ul>
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      {/* 5. Oson Pochta */}
+      <Card className="lg:col-span-2">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle className="text-base">{labels.osonPochta.title}</CardTitle>
+            {opVisibleState !== "disconnected" && opTestMode ? (
+              <StatusBadge
+                label={labels.osonPochta.testModeBadge}
+                tone="blue"
+              />
+            ) : null}
+          </div>
+          <StatusBadge label={opStatusBadge.label} tone={opStatusBadge.tone} />
+        </CardHeader>
+        <CardContent className="space-y-4 text-sm">
+          <p className="text-xs text-slate-500">
+            {formattedDates.pochtaLastWebhook
+              ? labels.osonPochta.lastWebhookTemplate.replace(
+                  "{date}",
+                  formattedDates.pochtaLastWebhook,
+                )
+              : labels.osonPochta.noWebhookYet}
+          </p>
+
+          {initial.osonPochta.lastError &&
+          (opVisibleState === "error" || opVisibleState === "verifying_key") ? (
+            <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+              {initial.osonPochta.lastError}
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {/* 1-qadam */}
+            <form onSubmit={handleSaveOsonPochtaKey} className="space-y-3">
+              <h3 className="text-xs font-semibold text-slate-700">
+                {labels.osonPochta.step1Title}
+              </h3>
+
+              <div>
+                <Label htmlFor="op-api-key">{labels.osonPochta.apiKeyLabel}</Label>
+                {opHasApiKey && !opReplacingKey ? (
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs">
+                    <span className="font-medium text-emerald-800">
+                      {labels.osonPochta.apiKeySavedBadge}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setOpReplacingKey(true)}
+                    >
+                      {labels.osonPochta.apiKeyReplace}
+                    </Button>
+                  </div>
+                ) : (
+                  <Input
+                    id="op-api-key"
+                    type="password"
+                    autoComplete="off"
+                    value={opApiKey}
+                    onChange={(e) => setOpApiKey(e.target.value)}
+                    placeholder={labels.osonPochta.apiKeyPlaceholder}
+                  />
+                )}
+              </div>
+
+              <div>
+                <Label htmlFor="op-unit-weight">
+                  {labels.osonPochta.weightLabel}
+                </Label>
+                <Input
+                  id="op-unit-weight"
+                  type="number"
+                  min={1}
+                  max={100000}
+                  step={1}
+                  inputMode="numeric"
+                  value={opWeight}
+                  onChange={(e) => setOpWeight(e.target.value)}
+                  placeholder={labels.osonPochta.weightPlaceholder}
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" size="sm" disabled={opBusy}>
+                  {opBusy ? labels.osonPochta.savingKey : labels.osonPochta.saveKey}
+                </Button>
+                {opVisibleState !== "disconnected" ? (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setOpConfirmTestMode(true)}
+                      disabled={opBusy}
+                    >
+                      {opTestMode
+                        ? labels.osonPochta.disableTestMode
+                        : labels.osonPochta.enableTestMode}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setOpConfirmDisconnect(true)}
+                      disabled={opBusy}
+                    >
+                      {labels.osonPochta.disconnect}
+                    </Button>
+                  </>
+                ) : null}
+              </div>
+
+              {opConfirmTestMode ? (
+                <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <p>
+                    {opTestMode
+                      ? labels.osonPochta.disableTestConfirm
+                      : labels.osonPochta.enableTestConfirm}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleToggleOsonPochtaTestMode}
+                      disabled={opBusy}
+                    >
+                      {labels.osonPochta.confirmYes}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setOpConfirmTestMode(false)}
+                      disabled={opBusy}
+                    >
+                      {labels.osonPochta.cancel}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
+              {opConfirmDisconnect ? (
+                <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <p>{labels.osonPochta.disconnectConfirm}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      onClick={handleDisconnectOsonPochta}
+                      disabled={opBusy}
+                    >
+                      {labels.osonPochta.confirmDisconnect}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setOpConfirmDisconnect(false)}
+                      disabled={opBusy}
+                    >
+                      {labels.osonPochta.cancel}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </form>
+
+            {/* 2-qadam */}
+            {initial.osonPochta.webhookUrl ? (
+              <form
+                onSubmit={handleSaveOsonPochtaWebhookSecret}
+                className="space-y-3 border-t border-slate-200 pt-3 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0"
+              >
+                <h3 className="text-xs font-semibold text-slate-700">
+                  {labels.osonPochta.step2Title}
+                </h3>
+
+                <div className="space-y-1">
+                  <Label className="text-xs">
+                    {labels.osonPochta.webhookUrlLabel}
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      readOnly
+                      value={initial.osonPochta.webhookUrl}
+                      className="min-w-0 flex-1 font-mono text-xs"
+                    />
+                    <CopyButton
+                      value={initial.osonPochta.webhookUrl}
+                      copyLabel={labels.copy}
+                      copiedLabel={labels.copied}
+                    />
+                  </div>
+                </div>
+
+                <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                  {labels.osonPochta.webhookGuide}
+                </p>
+
+                <div>
+                  <Label htmlFor="op-webhook-secret">
+                    {labels.osonPochta.webhookSecretLabel}
+                  </Label>
+                  {opHasWebhookSecret && !opReplacingSecret ? (
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs">
+                      <span className="font-medium text-emerald-800">
+                        {labels.osonPochta.webhookSecretSavedBadge}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setOpReplacingSecret(true)}
+                      >
+                        {labels.osonPochta.webhookSecretReplace}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Input
+                      id="op-webhook-secret"
+                      type="password"
+                      autoComplete="off"
+                      value={opWebhookSecret}
+                      onChange={(e) => setOpWebhookSecret(e.target.value)}
+                      placeholder={labels.osonPochta.webhookSecretPlaceholder}
+                    />
+                  )}
+                </div>
+
+                {(!opHasWebhookSecret || opReplacingSecret) ? (
+                  <Button type="submit" size="sm" disabled={opBusy}>
+                    {opBusy
+                      ? labels.osonPochta.savingSecret
+                      : labels.osonPochta.saveSecret}
+                  </Button>
+                ) : null}
+              </form>
+            ) : null}
+          </div>
+
+          {opMsg ? (
+            <p className={`text-xs ${opMsg.ok ? "text-emerald-700" : "text-rose-700"}`}>
+              {opMsg.text}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
     </div>

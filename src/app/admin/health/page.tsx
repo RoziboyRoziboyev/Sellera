@@ -284,6 +284,65 @@ async function HealthContent() {
         </CardContent>
       </Card>
 
+      <Card className="mt-4 bg-white">
+        <CardHeader>
+          <CardTitle className="text-base">
+            {tAdmin("admin.health.pochtaDistricts.title")}
+          </CardTitle>
+          <p className="text-xs text-slate-500">
+            {tAdmin("admin.health.pochtaDistricts.subtitle")}
+          </p>
+        </CardHeader>
+        <CardContent>
+          {data.pochtaDistricts.syncedTotal === 0 ? (
+            <p className="text-sm text-slate-500">
+              {tAdmin("admin.health.pochtaDistricts.notSynced")}
+            </p>
+          ) : data.pochtaDistricts.unmatched.length === 0 ? (
+            <p className="text-sm font-medium text-emerald-700">
+              {tAdmin("admin.health.pochtaDistricts.allMatched", {
+                total: data.pochtaDistricts.syncedTotal,
+              })}
+            </p>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-amber-800">
+                {tAdmin("admin.health.pochtaDistricts.unmatchedCount", {
+                  count: data.pochtaDistricts.unmatched.length,
+                  total: data.pochtaDistricts.syncedTotal,
+                })}
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[360px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500">
+                      <th className="py-1.5 pr-2">
+                        {tAdmin("admin.health.pochtaDistricts.colRegion")}
+                      </th>
+                      <th className="py-1.5 pl-2">
+                        {tAdmin("admin.health.pochtaDistricts.colDistrict")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {data.pochtaDistricts.unmatched.map((item) => (
+                      <tr key={`${item.region}::${item.district}`}>
+                        <td className="py-1.5 pr-2 text-slate-700">
+                          {item.region}
+                        </td>
+                        <td className="py-1.5 pl-2 font-medium text-slate-900">
+                          {item.district}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="bg-white">
           <CardHeader>

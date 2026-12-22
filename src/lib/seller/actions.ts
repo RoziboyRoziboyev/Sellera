@@ -16,6 +16,12 @@ import {
   saveCrmWebhookUrl,
 } from "@/lib/integrations/crm-webhook-service";
 import {
+  disconnectOsonPochta,
+  saveOsonPochtaKeyAndWeight,
+  saveOsonPochtaWebhookSecret,
+  setOsonPochtaTestMode,
+} from "@/lib/integrations/oson-pochta-service";
+import {
   saveMetaTestEventCode,
   saveSellerMetaIntegration,
 } from "@/lib/integrations/meta-connect-service";
@@ -411,6 +417,147 @@ export async function disconnectSellerCrmAction(): Promise<
   }
 
   revalidatePath("/kabinet/ulanishlar");
+  return { ok: true };
+}
+
+export async function saveSellerOsonPochtaKeyAction(input: {
+  apiKey?: string;
+  unitWeightG: number;
+}): Promise<
+  SellerActionResult<{
+    integrationId: string;
+    unitWeightG: number;
+    keyChanged: boolean;
+  }>
+> {
+  const session = await requireSeller();
+  const allowed = await hitPostgresRateLimit(
+    `seller:pochta:key:${session.workspaceId}`,
+    3600,
+    20,
+  );
+  if (!allowed) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: tSeller("seller.connections.rateLimited"),
+    };
+  }
+
+  const result = await saveOsonPochtaKeyAndWeight(
+    adminDb(),
+    `seller:${session.email}`,
+    {
+      workspaceId: session.workspaceId,
+      apiKey: input.apiKey,
+      unitWeightG: input.unitWeightG,
+    },
+  );
+  if (!result.ok) {
+    return handleSellerMutationFailure("pochta.key", result);
+  }
+
+  revalidatePath("/kabinet/ulanishlar");
+  revalidatePath(`/admin/sellers/${session.workspaceSlug}`);
+  return result;
+}
+
+export async function saveSellerOsonPochtaWebhookSecretAction(input: {
+  webhookSecret: string;
+}): Promise<{ ok: true } | MutationFailure> {
+  const session = await requireSeller();
+  const allowed = await hitPostgresRateLimit(
+    `seller:pochta:whsec:${session.workspaceId}`,
+    3600,
+    20,
+  );
+  if (!allowed) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: tSeller("seller.connections.rateLimited"),
+    };
+  }
+
+  const result = await saveOsonPochtaWebhookSecret(
+    adminDb(),
+    `seller:${session.email}`,
+    {
+      workspaceId: session.workspaceId,
+      webhookSecret: input.webhookSecret,
+    },
+  );
+  if (!result.ok) {
+    return handleSellerMutationFailure("pochta.webhook_secret", result);
+  }
+
+  revalidatePath("/kabinet/ulanishlar");
+  revalidatePath(`/admin/sellers/${session.workspaceSlug}`);
+  return { ok: true };
+}
+
+export async function setSellerOsonPochtaTestModeAction(input: {
+  testMode: boolean;
+}): Promise<SellerActionResult<{ testMode: boolean }>> {
+  const session = await requireSeller();
+  const allowed = await hitPostgresRateLimit(
+    `seller:pochta:mode:${session.workspaceId}`,
+    3600,
+    20,
+  );
+  if (!allowed) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: tSeller("seller.connections.rateLimited"),
+    };
+  }
+
+  const result = await setOsonPochtaTestMode(
+    adminDb(),
+    `seller:${session.email}`,
+    {
+      workspaceId: session.workspaceId,
+      testMode: input.testMode,
+    },
+  );
+  if (!result.ok) {
+    return handleSellerMutationFailure("pochta.test_mode", result);
+  }
+
+  revalidatePath("/kabinet/ulanishlar");
+  revalidatePath(`/admin/sellers/${session.workspaceSlug}`);
+  return result;
+}
+
+export async function disconnectSellerOsonPochtaAction(): Promise<
+  { ok: true } | MutationFailure
+> {
+  const session = await requireSeller();
+  const allowed = await hitPostgresRateLimit(
+    `seller:pochta:disc:${session.workspaceId}`,
+    3600,
+    20,
+  );
+  if (!allowed) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: tSeller("seller.connections.rateLimited"),
+    };
+  }
+
+  const result = await disconnectOsonPochta(
+    adminDb(),
+    `seller:${session.email}`,
+    session.workspaceId,
+  );
+  if (!result.ok) {
+    return handleSellerMutationFailure("pochta.disconnect", result);
+  }
+
+  revalidatePath("/kabinet/ulanishlar");
+  revalidatePath(`/admin/sellers/${session.workspaceSlug}`);
   return { ok: true };
 }
 
