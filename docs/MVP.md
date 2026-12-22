@@ -641,6 +641,13 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `order_events`, `admin_audit_log`, outbox va loglarda manzil/izoh matni yo'q — faqat maydon nomlari (`region`, `district`, `address`, `comment`).
 - [ ] Telegram kartasi yangilanadi; manzilsiz ochiq `placed` buyurtmada `📍 Manzil kiritilmagan`; `/admin/orders` da `📍 yo'q`; `address` hodisasi panel va kabinetda `"Manzil yangilandi"`.
 
+### M28 — Panel dizayni
+**Qabul mezonlari:**
+- [ ] Asoschi paneli va sotuvchi kabineti umumiy karkasda (`src/components/panel/*`): keng ekranda yon menyu, telefonda gorizontal menyu, sahifa yon tomonga siljimaydi.
+- [ ] `/admin` va `/kabinet` da asosiy raqamlar, kunlik lidlar grafigi (Toshkent kuni bo'yicha) va voronka; holatlar rangli belgi bilan.
+- [ ] Grafik `src/lib/orders/daily-stats.ts`: kabinetda `workspace_id` filtri majburiy; 10 000 qatordan oshsa yoki baza xatosida grafik o'rniga xabar chiqadi, qolgan raqamlar ishlaydi.
+- [ ] Migratsiya va yangi npm paket yo'q; xaridor sahifalari o'zgarmagan (`.panel-theme` faqat panelda).
+
 ---
 
 ## 14. Ish jarayoni: Antigravity yozadi, Claude tekshiradi

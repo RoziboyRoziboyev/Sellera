@@ -4,6 +4,12 @@ import { connection } from "next/server";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  FULFILLMENT_TONE,
+  PAYMENT_TONE,
+  STAGE_TONE,
+  StatusBadge,
+} from "@/components/panel/StatusBadge";
 import { SellerShell } from "@/components/seller/SellerShell";
 import {
   FULFILLMENT_STATUSES,
@@ -56,12 +62,12 @@ async function OrdersContent({
       }}
     >
       <div className="space-y-4">
-        <h1 className="text-xl font-bold text-slate-900">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
           {tSeller("seller.orders.title")}
         </h1>
 
         <Card>
-          <CardContent className="p-4">
+          <CardContent>
             <form
               method="GET"
               action="/kabinet/buyurtmalar"
@@ -137,7 +143,7 @@ async function OrdersContent({
         </Card>
 
         <Card>
-          <CardContent className="p-4">
+          <CardContent>
             {data.items.length === 0 ? (
               <p className="py-6 text-center text-sm text-slate-500">
                 {tSeller("seller.orders.empty")}
@@ -151,22 +157,22 @@ async function OrdersContent({
                         <th className="py-2 pr-3">
                           {tSeller("seller.orders.columns.number")}
                         </th>
-                        <th className="py-2 pr-3">
+                        <th className="hidden md:table-cell py-2 pr-3">
                           {tSeller("seller.orders.columns.date")}
                         </th>
                         <th className="py-2 pr-3">
                           {tSeller("seller.orders.columns.customer")}
                         </th>
-                        <th className="py-2 pr-3">
+                        <th className="hidden lg:table-cell py-2 pr-3">
                           {tSeller("seller.orders.columns.product")}
                         </th>
                         <th className="py-2 pr-3">
                           {tSeller("seller.orders.columns.amount")}
                         </th>
-                        <th className="py-2 pr-3">
+                        <th className="hidden md:table-cell py-2 pr-3">
                           {tSeller("seller.orders.columns.stage")}
                         </th>
-                        <th className="py-2 pr-3">
+                        <th className="hidden md:table-cell py-2 pr-3">
                           {tSeller("seller.orders.columns.payment")}
                         </th>
                         <th className="py-2">
@@ -188,7 +194,7 @@ async function OrdersContent({
                               #{order.number}
                             </Link>
                           </td>
-                          <td className="py-2.5 pr-3 text-slate-600 whitespace-nowrap">
+                          <td className="hidden py-2.5 pr-3 text-slate-600 whitespace-nowrap md:table-cell">
                             {formatTashkentDateTime(order.createdAt)}
                           </td>
                           <td className="py-2.5 pr-3">
@@ -201,24 +207,29 @@ async function OrdersContent({
                               </div>
                             )}
                           </td>
-                          <td className="py-2.5 pr-3 text-slate-700">
+                          <td className="hidden py-2.5 pr-3 text-slate-700 lg:table-cell">
                             {order.productTitle}
                           </td>
                           <td className="py-2.5 pr-3 font-medium whitespace-nowrap">
                             {formatMoney(parseDbTiyin(order.totalTiyin))}
                           </td>
-                          <td className="py-2.5 pr-3 text-xs">
-                            {tSellerDynamic(`seller.stages.${order.stage}`)}
+                          <td className="hidden py-2.5 pr-3 text-xs md:table-cell">
+                            <StatusBadge
+                              label={tSellerDynamic(`seller.stages.${order.stage}`)}
+                              tone={STAGE_TONE[order.stage]}
+                            />
                           </td>
-                          <td className="py-2.5 pr-3 text-xs">
-                            {tSellerDynamic(
-                              `seller.paymentStatuses.${order.paymentStatus}`,
-                            )}
+                          <td className="hidden py-2.5 pr-3 text-xs md:table-cell">
+                            <StatusBadge
+                              label={tSellerDynamic(`seller.paymentStatuses.${order.paymentStatus}`)}
+                              tone={PAYMENT_TONE[order.paymentStatus]}
+                            />
                           </td>
                           <td className="py-2.5 text-xs">
-                            {tSellerDynamic(
-                              `seller.fulfillmentStatuses.${order.fulfillmentStatus}`,
-                            )}
+                            <StatusBadge
+                              label={tSellerDynamic(`seller.fulfillmentStatuses.${order.fulfillmentStatus}`)}
+                              tone={FULFILLMENT_TONE[order.fulfillmentStatus]}
+                            />
                           </td>
                         </tr>
                       ))}

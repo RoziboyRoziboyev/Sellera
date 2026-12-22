@@ -11,6 +11,11 @@ import {
 } from "@/lib/orders/cancel-reason-stats";
 import { isVisibleOrderEvent } from "@/lib/orders/events";
 import {
+  buildDailyPoints,
+  getDailyOrderStats,
+  type DailyOrderPoint,
+} from "@/lib/orders/daily-stats";
+import {
   getCustomerHistorySafe,
   type CustomerOrderHistory,
 } from "@/lib/orders/history";
@@ -388,6 +393,29 @@ export async function getSellerOverview(
     cancelReasons,
     recentOrders: (recentRes.data ?? []).map(toOrderSummary),
   };
+}
+
+/** Kabinet grafigi. null — qatorlar juda ko'p, chala grafik ko'rsatilmaydi. */
+export async function getSellerDailyStats(
+  workspaceId: string,
+  days: number,
+  dbOverride?: SupabaseClient,
+): Promise<DailyOrderPoint[] | null> {
+  if (
+    !dbOverride &&
+    isE2EFixturesEnabled() &&
+    workspaceId === E2E_SELLER_WORKSPACE_ID &&
+    (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+      !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  ) {
+    const now = Date.now();
+    const rows = [5, 3, 3, 1, 1, 1, 0].map((daysAgo, i) => ({
+      created_at: new Date(now - daysAgo * 86_400_000).toISOString(),
+      stage: i % 2 === 0 ? "placed" : "abandoned",
+    }));
+    return buildDailyPoints(rows, days, new Date(now));
+  }
+  return getDailyOrderStats(dbOverride ?? adminDb(), { workspaceId, days });
 }
 
 export async function getSellerOrders(

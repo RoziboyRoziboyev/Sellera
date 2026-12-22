@@ -30,7 +30,7 @@ async function SettingsContent() {
     >
       <div className="space-y-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             {tSeller("seller.settings.title")}
           </h1>
           <p className="text-sm text-slate-500">

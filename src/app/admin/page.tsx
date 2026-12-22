@@ -2,11 +2,25 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  CircleCheck,
+  Eye,
+  MessageSquare,
+  Package,
+} from "lucide-react";
+import {
+  DailyOrdersChart,
+  FunnelBars,
+  PageHeader,
+  Panel,
+  PeriodTabs,
+  StatGrid,
+} from "@/components/panel/PanelParts";
 import { ADMIN_PERIODS, parseAdminPeriod } from "@/lib/admin/filters";
 import { sanitizeAdminError } from "@/lib/admin/sanitize";
 import { getAdminLostLeads24hCount } from "@/lib/admin/pilot";
-import { getAdminOverview } from "@/lib/admin/queries";
+import { getAdminDailyStats, getAdminOverview } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { tAdmin } from "@/lib/admin/i18n";
 
@@ -20,11 +34,12 @@ function formatPctAdmin(pct: number | null): string {
 
 async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
   await connection();
-  const admin = await requireAdmin();
+  const admin = await requireAdmin({ allowE2EFixtureReadOnly: true });
   const query = await searchParams;
   const rawPeriod = Array.isArray(query.period) ? query.period[0] : query.period;
   const period = parseAdminPeriod(rawPeriod);
-  const [data, lostLeads24h] = await Promise.all([
+  const chartDays = period === "30d" ? 30 : 7;
+  const [data, lostLeads24h, daily] = await Promise.all([
     getAdminOverview(period),
     getAdminLostLeads24hCount().catch((err) => {
       console.error(
@@ -33,39 +48,30 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
       );
       return null;
     }),
+    getAdminDailyStats(chartDays).catch((err) => {
+      console.error(
+        "[admin] kunlik grafik xatosi:",
+        sanitizeAdminError(err instanceof Error ? err.message : String(err)),
+      );
+      return null;
+    }),
   ]);
 
   return (
     <AdminShell activeNav="overview" adminEmail={admin.email}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">
-            {tAdmin("admin.overview.title")}
-          </h1>
-          <p className="text-sm text-slate-500">
-            {tAdmin("admin.overview.subtitle")}
-          </p>
-        </div>
-
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1">
-          {ADMIN_PERIODS.map((p) => {
-            const active = p === data.period;
-            return (
-              <Link
-                key={p}
-                href={`/admin?period=${p}`}
-                className={
-                  active
-                    ? "rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white"
-                    : "rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
-                }
-              >
-                {tAdmin(`admin.overview.periods.${p}`)}
-              </Link>
-            );
-          })}
-        </div>
-      </div>
+      <PageHeader
+        title={tAdmin("admin.overview.title")}
+        description={tAdmin("admin.overview.subtitle")}
+      >
+        <PeriodTabs
+          items={ADMIN_PERIODS.map((p) => ({
+            key: p,
+            href: `/admin?period=${p}`,
+            label: tAdmin(`admin.overview.periods.${p}`),
+            active: p === data.period,
+          }))}
+        />
+      </PageHeader>
 
       <Card
         className={`mt-4 ${
@@ -111,13 +117,76 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
         </CardContent>
       </Card>
 
-      <Card className="mt-4 bg-white">
-        <CardHeader>
-          <CardTitle className="text-base">
-            {tAdmin(`admin.overview.periods.${data.period}`)}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+      <div className="mt-4">
+        <StatGrid
+          items={[
+            {
+              label: tAdmin("admin.overview.columns.visits"),
+              value: String(data.totals.visits),
+              icon: Eye,
+            },
+            {
+              label: tAdmin("admin.overview.columns.leads"),
+              value: String(data.totals.leads),
+              icon: MessageSquare,
+              hint: `${tAdmin("admin.overview.columns.leadConv")}: ${formatPctAdmin(data.totals.leadToVisitPct)}`,
+            },
+            {
+              label: tAdmin("admin.overview.columns.cod"),
+              value: String(data.totals.cod),
+              icon: Package,
+              hint: `${tAdmin("admin.overview.columns.codConv")}: ${formatPctAdmin(data.totals.codToLeadPct)}`,
+            },
+            {
+              label: tAdmin("admin.overview.columns.paid"),
+              value: String(data.totals.paid),
+              icon: CircleCheck,
+            },
+          ]}
+        />
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:mt-6 lg:grid-cols-3 lg:gap-6">
+        <Panel
+          className="lg:col-span-2"
+          title={tAdmin("admin.overview.chartTitle")}
+          description={tAdmin("admin.overview.chartDescription", {
+            days: chartDays,
+          })}
+        >
+          {daily ? (
+            <DailyOrdersChart
+              points={daily}
+              leadsLabel={tAdmin("admin.overview.chartLeads")}
+              placedLabel={tAdmin("admin.overview.chartPlaced")}
+            />
+          ) : (
+            <p className="py-10 text-center text-sm text-slate-500">
+              {tAdmin("admin.overview.chartUnavailable")}
+            </p>
+          )}
+        </Panel>
+        <Panel
+          title={tAdmin("admin.overview.funnelTitle")}
+          description={tAdmin("admin.overview.funnelDescription")}
+        >
+          <FunnelBars
+            steps={[
+              { label: tAdmin("admin.overview.columns.visits"), value: data.totals.visits },
+              { label: tAdmin("admin.overview.columns.leads"), value: data.totals.leads },
+              { label: tAdmin("admin.overview.columns.checkout"), value: data.totals.checkoutOpened },
+              { label: tAdmin("admin.overview.columns.cod"), value: data.totals.cod },
+              { label: tAdmin("admin.overview.columns.paid"), value: data.totals.paid },
+            ]}
+          />
+        </Panel>
+      </div>
+
+      <Panel
+        className="mt-4 lg:mt-6"
+        title={tAdmin("admin.overview.sellersTitle")}
+        description={tAdmin(`admin.overview.periods.${data.period}`)}
+      >
           {data.rows.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">
               {tAdmin("admin.overview.empty")}
@@ -189,8 +258,7 @@ async function OverviewContent({ searchParams }: AdminOverviewPageProps) {
               </table>
             </div>
           )}
-        </CardContent>
-      </Card>
+      </Panel>
     </AdminShell>
   );
 }

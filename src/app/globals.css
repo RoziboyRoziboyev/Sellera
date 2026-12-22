@@ -134,3 +134,9 @@ body {
     @apply font-sans;
   }
 }
+/* Asoschi paneli va sotuvchi kabineti: xaridor sahifalariga ta'sir qilmaydi. */
+.panel-theme {
+  --primary: var(--color-emerald-700);
+  --primary-foreground: oklch(1 0 0);
+  --ring: var(--color-emerald-600);
+}

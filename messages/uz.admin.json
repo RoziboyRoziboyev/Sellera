@@ -10,7 +10,10 @@
       "pilot": "Pilot",
       "health": "Tizim holati",
       "privacy": "Maxfiylik",
-      "logout": "Chiqish"
+      "logout": "Chiqish",
+      "ariaLabel": "Panel menyusi",
+      "groupSales": "Savdo",
+      "groupControl": "Nazorat"
     },
     "login": {
       "title": "Asoschi paneliga kirish",
@@ -55,7 +58,15 @@
         "codConv": "COD / Lid"
       },
       "totalRow": "Jami",
-      "empty": "Hozircha sotuvchilar topilmadi."
+      "empty": "Hozircha sotuvchilar topilmadi.",
+      "chartTitle": "Kunlik lidlar",
+      "chartDescription": "Oxirgi {days} kun, lid kelgan kun bo'yicha",
+      "chartLeads": "Lidlar",
+      "chartPlaced": "Rasmiylashgan",
+      "chartUnavailable": "Grafikni yuklab bo'lmadi. Qolgan raqamlar to'g'ri.",
+      "funnelTitle": "Voronka",
+      "funnelDescription": "Tanlangan davr",
+      "sellersTitle": "Sotuvchilar"
     },
     "orders": {
       "title": "Buyurtmalar",

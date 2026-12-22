@@ -56,7 +56,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
   return (
     <AdminShell activeNav="orders" adminEmail={admin.email}>
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-bold text-slate-900">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
           {tAdmin("admin.orders.title")}
         </h1>
         <p className="text-sm text-slate-500">
@@ -65,7 +65,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
       </div>
 
       <Card className="mt-4 bg-white">
-        <CardContent className="pt-4">
+        <CardContent>
           <form
             method="GET"
             action="/admin/orders"
@@ -229,7 +229,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
       </Card>
 
       <Card className="mt-4 bg-white">
-        <CardContent className="pt-4">
+        <CardContent>
           {data.items.length === 0 ? (
             <p className="py-8 text-center text-sm text-slate-500">
               {tAdmin("admin.orders.empty")}

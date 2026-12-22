@@ -3,6 +3,10 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { ExternalLink } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  GENERIC_STATUS_TONE,
+  StatusBadge,
+} from "@/components/panel/StatusBadge";
 import { SellerShell } from "@/components/seller/SellerShell";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
@@ -31,7 +35,7 @@ async function FunnelsContent() {
     >
       <div className="space-y-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             {tSeller("seller.funnels.title")}
           </h1>
           <p className="text-sm text-slate-500">
@@ -40,7 +44,7 @@ async function FunnelsContent() {
         </div>
 
         <Card>
-          <CardContent className="p-4">
+          <CardContent>
             {funnels.length === 0 ? (
               <p className="py-6 text-center text-sm text-slate-500">
                 {tSeller("seller.funnels.empty")}
@@ -83,7 +87,10 @@ async function FunnelsContent() {
                           /shop/{f.slug}
                         </td>
                         <td className="py-2.5 pr-3 text-xs">
-                          {tSellerDynamic(`seller.funnelStatuses.${f.status}`)}
+                          <StatusBadge
+                            label={tSellerDynamic(`seller.funnelStatuses.${f.status}`)}
+                            tone={GENERIC_STATUS_TONE[f.status]}
+                          />
                         </td>
                         <td className="py-2.5 pr-3 whitespace-nowrap">
                           {formatMoney(parseDbTiyin(f.priceTiyin))}
