@@ -125,6 +125,19 @@ describe("POST /api/webhooks/telegram", () => {
     expect(rpcCalls).toHaveLength(0);
   });
 
+  it("imzosiz katta tanani to'liq yozmaydi va 401 qaytaradi", async () => {
+    const res = await webhookPost(
+      new Request("http://localhost/api/webhooks/telegram", {
+        method: "POST",
+        body: JSON.stringify({ update_id: 1, junk: "x".repeat(1_000_000) }),
+      }),
+    );
+    expect(res.status).toBe(401);
+    expect(insertedWebhookLogs[0]?.body).toMatchObject({ truncated: true });
+    expect(JSON.stringify(insertedWebhookLogs[0]).length).toBeLessThan(5000);
+    expect(rpcCalls).toHaveLength(0);
+  });
+
   it("connects workspace group on /start <code> atomically with update_id", async () => {
     rpcResponseByFn.telegram_connect = [
       {

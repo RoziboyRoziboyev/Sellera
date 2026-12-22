@@ -71,7 +71,8 @@ export const ALLOWED_FULFILLMENT_TRANSITIONS: Readonly<
   shipped: ["delivered", "returned"],
   delivered: [],
   returned: [],
-  cancelled: [],
+  // Faqat xaridor o'zi rasmiylashtirsa yoki to'lasa (0022 trigger), operator emas.
+  cancelled: ["new"],
 };
 
 export function canTransition(
