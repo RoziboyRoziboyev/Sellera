@@ -596,3 +596,19 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 1. Guruhda 🔄 xabari: operator bekor qilgan lidni xaridor saytda o'zi rasmiylashtirgan (yoki to'lagan). Buyurtma yana `new` — odatdagidek tasdiqlang yoki yana bekor qiling.
 2. Qo'llash tartibi 23-bo'limdagidek: SQL Editor (SHA-256) → `db:prod-applied` → merge → `/api/health` (`expected 22, db 22`). Migratsiya faqat ikkita trigger qo'shadi, eski kod bilan ham ishlaydi.
 3. Eski qotib qolganlarni topish: `select number from orders where stage='placed' and fulfillment_status='cancelled' and placed_at > (select max(created_at) from order_events e where e.order_id=orders.id and e.type='fulfillment' and e.to_value='cancelled');`
+
+## 25. CRM webhook (M29 PR-B, `0023_m29_crm_webhook.sql`)
+
+1. **Migratsiya (`0023`):** `integrations.provider` ga `crm_webhook` qo'shadi, eski `pending` `crm.*` yozuvlarni `done` (`crm_not_connected`) qiladi va `enqueue_ops_alerts` dagi `outbox_dead` dan `crm.*` ni chiqaradi.
+2. **CRM tomonida imzoni tekshirish (Node.js namunasi):**
+   ```js
+   import { createHmac, timingSafeEqual } from "node:crypto";
+
+   function verifySelleraWebhook(secret, headers, rawBody) {
+     const ts = headers["x-sellera-timestamp"];
+     const sig = headers["x-sellera-signature"] || "";
+     const expected = "v1=" + createHmac("sha256", secret).update(`${ts}.${rawBody}`).digest("hex");
+     return sig.length === expected.length && timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+   }
+   ```
+   - `X-Sellera-Event-Id` (`outbox.id`) bo'yicha takror va eskirgan xabarlarni ajrating; `order.created` / `order.updated` / `test` da tana joriy holatni olib boradi.

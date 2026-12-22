@@ -78,3 +78,6 @@ Bu hujjat pilotdan oldingi xavfsizlik tekshiruvida qayerga birinchi qarash kerak
 5. `src/app/api/webhooks/telegram/route.ts`, `src/app/api/cron/[job]/route.ts` va `src/app/api/ops/heartbeat/route.ts` da timing, replay yoki auth zaifligi bormi?
 6. `PixelScript.tsx` (`serializeJsonForScript`), `FunnelContentForm.tsx` va `src/lib/telegram/render.ts` da `'unsafe-inline'` CSP ostida XSS/HTML inyeksiya xavfi bormi?
 7. `erase_customer_data` va `/admin/privacy` orqali telefon, ism yoki boshqa shaxsiy ma'lumot log/audit/Sentry/javobga sizib chiqish ehtimoli bormi?
+8. **CRM webhook (M29 PR-B):**
+   - `src/lib/integrations/crm-webhook.ts` dagi SSRF himoyasi: faqat `https:` (port 443), `BlockList` (loopback, private, link-local, CGNAT, multicast, reserved, `64:ff9b::/96`, `2002::/16`, IPv4-mapped IPv6), pinned-IP `node:https` `lookup` (DNS rebinding'ga qarshi), `servername` + `Host` saqlanishi, redirect taqiqlangan, umumiy 5 s timeout, javobdan ko'pi bilan 4 KB o'qish.
+   - CRM webhook imzo siri faqat Supabase Vault'da (`secret_id`), yaratish/yangilashda faqat bir marta ko'rsatiladi; log, audit va `last_error` da sir, telefon va URL query yo'q.

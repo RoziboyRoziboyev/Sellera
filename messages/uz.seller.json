@@ -327,8 +327,27 @@
       },
       "crm": {
         "title": "CRM integratsiyasi",
-        "soonBadge": "Tez orada",
-        "description": "Buyurtmalarni istalgan CRM tizimingizga webhook orqali yuborish imkoniyati tez orada qo'shiladi."
+        "urlLabel": "Webhook manzili (HTTPS)",
+        "urlPlaceholder": "https://crm.misol.uz/webhook",
+        "save": "Saqlash",
+        "saving": "Saqlanmoqda...",
+        "savedMsg": "CRM webhook manzili saqlandi",
+        "rotateSecret": "Sirni yangilash",
+        "rotatingSecret": "Yangilanmoqda...",
+        "sendTest": "Sinov yuborish",
+        "sendingTest": "Yuborilmoqda...",
+        "testSent": "Sinov xabari navbatga qo'yildi",
+        "disconnect": "Uzish",
+        "disconnectConfirm": "CRM webhook uziladi va yangi buyurtmalar yuborilmaydi. Davom etasizmi?",
+        "confirmDisconnect": "Ha, uzish",
+        "cancel": "Bekor qilish",
+        "disconnectedMsg": "CRM webhook uzildi",
+        "secretOnceTitle": "Webhook imzo siri (faqat bir marta ko'rsatiladi)",
+        "secretOnceHint": "Bu sirni hoziroq nusxalab saqlab oling — sahifa yangilangach qayta ko'rsatilmaydi.",
+        "errorBanner": "CRM javob bermayapti",
+        "recentTitle": "Oxirgi 5 yuborish",
+        "recentEmpty": "Hozircha CRM ga so'rov yuborilmagan",
+        "testOrderLabel": "Sinov"
       }
     }
   }

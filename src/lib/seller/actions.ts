@@ -10,6 +10,12 @@ import type { MetaConnectFormInput } from "@/lib/admin/validation";
 import { funnelCacheTag } from "@/lib/funnel/queries";
 import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
 import {
+  disconnectCrmWebhook,
+  enqueueCrmWebhookTest,
+  rotateCrmWebhookSecret,
+  saveCrmWebhookUrl,
+} from "@/lib/integrations/crm-webhook-service";
+import {
   saveMetaTestEventCode,
   saveSellerMetaIntegration,
 } from "@/lib/integrations/meta-connect-service";
@@ -294,6 +300,118 @@ export async function saveSellerMetaTestCodeAction(input: {
 
   revalidatePath("/kabinet/ulanishlar");
   return result;
+}
+
+export async function saveSellerCrmWebhookAction(input: {
+  url: string;
+}): Promise<
+  SellerActionResult<{ url: string; secretOnce: string | null; connectedAt: string }>
+> {
+  const session = await requireSeller();
+  const allowed = await hitPostgresRateLimit(
+    `seller:crm:save:${session.workspaceId}`,
+    3600,
+    20,
+  );
+  if (!allowed) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: tSeller("seller.connections.rateLimited"),
+    };
+  }
+
+  const result = await saveCrmWebhookUrl(
+    adminDb(),
+    `seller:${session.email}`,
+    {
+      workspaceId: session.workspaceId,
+      url: input.url,
+    },
+  );
+  if (!result.ok) {
+    return handleSellerMutationFailure("crm.save", result);
+  }
+
+  revalidatePath("/kabinet/ulanishlar");
+  return result;
+}
+
+export async function rotateSellerCrmSecretAction(): Promise<
+  SellerActionResult<{ secretOnce: string }>
+> {
+  const session = await requireSeller();
+  const allowed = await hitPostgresRateLimit(
+    `seller:crm:rotate:${session.workspaceId}`,
+    3600,
+    20,
+  );
+  if (!allowed) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: tSeller("seller.connections.rateLimited"),
+    };
+  }
+
+  const result = await rotateCrmWebhookSecret(
+    adminDb(),
+    `seller:${session.email}`,
+    session.workspaceId,
+  );
+  if (!result.ok) {
+    return handleSellerMutationFailure("crm.rotate", result);
+  }
+
+  revalidatePath("/kabinet/ulanishlar");
+  return result;
+}
+
+export async function sendSellerCrmTestAction(): Promise<
+  SellerActionResult<{ dedupeKey: string }>
+> {
+  const session = await requireSeller();
+  const allowed = await hitPostgresRateLimit(
+    `seller:crm:test:${session.workspaceId}`,
+    3600,
+    20,
+  );
+  if (!allowed) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: tSeller("seller.connections.rateLimited"),
+    };
+  }
+
+  const result = await enqueueCrmWebhookTest(
+    adminDb(),
+    `seller:${session.email}`,
+    session.workspaceId,
+  );
+  if (!result.ok) {
+    return handleSellerMutationFailure("crm.test", result);
+  }
+
+  revalidatePath("/kabinet/ulanishlar");
+  return result;
+}
+
+export async function disconnectSellerCrmAction(): Promise<
+  { ok: true } | MutationFailure
+> {
+  const session = await requireSeller();
+  const result = await disconnectCrmWebhook(
+    adminDb(),
+    `seller:${session.email}`,
+    session.workspaceId,
+  );
+  if (!result.ok) {
+    return handleSellerMutationFailure("crm.disconnect", result);
+  }
+
+  revalidatePath("/kabinet/ulanishlar");
+  return { ok: true };
 }
 
 export async function updateSellerOrderAddressAction(input: {

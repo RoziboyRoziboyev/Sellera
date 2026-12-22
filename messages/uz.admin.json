@@ -345,6 +345,16 @@
           "statusError": "Xato",
           "storeIdLabel": "Store ID",
           "note": "Atmos shartnomadan keyin ulanadi."
+        },
+        "crmWebhook": {
+          "title": "CRM webhook",
+          "readOnlyTag": "Faqat ko'rish",
+          "statusLabel": "Holat",
+          "statusConnected": "Ulangan",
+          "statusNotConnected": "Ulanmagan",
+          "statusDisabled": "O'chirilgan",
+          "statusError": "Xato",
+          "domainLabel": "Domen"
         }
       }
     },

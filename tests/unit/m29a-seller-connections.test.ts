@@ -343,9 +343,7 @@ describe("M29 PR-A: Seller connections & security", () => {
           return {
             select: () => ({
               eq: () => ({
-                eq: () => ({
-                  maybeSingle: async () => ({ data: null, error: null }),
-                }),
+                in: async () => ({ data: [], error: null }),
               }),
             }),
           };
@@ -561,9 +559,7 @@ describe("M29 PR-A: Seller connections & security", () => {
           return {
             select: () => ({
               eq: () => ({
-                eq: () => ({
-                  maybeSingle: async () => ({ data: null, error: null }),
-                }),
+                in: async () => ({ data: [], error: null }),
               }),
             }),
           };
@@ -590,6 +586,16 @@ describe("M29 PR-A: Seller connections & security", () => {
                         maybeSingle: async () => ({ data: null, error: null }),
                       }),
                     }),
+                    like: () => ({
+                      order: () => ({
+                        limit: () => ({
+                          maybeSingle: async () => ({ data: null, error: null }),
+                        }),
+                      }),
+                    }),
+                  }),
+                  order: () => ({
+                    limit: async () => ({ data: [], error: null }),
                   }),
                 }),
                 eq: () => ({

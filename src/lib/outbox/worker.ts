@@ -18,6 +18,12 @@ import {
   type CapiHandlerStore,
 } from "@/lib/outbox/handlers/capi";
 import {
+  CRM_OUTBOX_TOPICS,
+  createSupabaseCrmStore,
+  handleCrmOutbox,
+  type CrmHandlerDeps,
+} from "@/lib/outbox/handlers/crm";
+import {
   handleTelegramOutbox,
   SUPPORTED_OUTBOX_TOPICS,
   type OutboxHandlerResult,
@@ -279,6 +285,7 @@ async function processSingleRow(
   telegram?: TelegramClient,
   now?: () => number,
   capiStore?: CapiHandlerStore,
+  crmDeps?: CrmHandlerDeps,
 ): Promise<"done" | "retried" | "dead"> {
   let res: OutboxHandlerResult;
   if (
@@ -291,6 +298,14 @@ async function processSingleRow(
     res = await handleCapiOutbox(row, {
       store: capiStore ?? createSupabaseCapiStore(),
       now,
+    });
+  } else if (row.topic === "crm.upsert" || row.topic === "crm.update") {
+    res = await handleCrmOutbox(row, {
+      store: crmDeps?.store ?? createSupabaseCrmStore(),
+      now,
+      timeoutMs: crmDeps?.timeoutMs,
+      lookupImpl: crmDeps?.lookupImpl,
+      requestImpl: crmDeps?.requestImpl,
     });
   } else {
     res = {
@@ -311,14 +326,21 @@ async function processSingleRow(
     forceDead: res.forceDead,
   });
   if (failRes?.status === "dead") {
-    captureServerException(new Error(`Outbox dead: ${row.topic}`), {
-      tags: { source: "outbox", topic: row.topic },
-      extra: { outboxId: row.id, orderId: row.order_id },
-    });
+    if (!row.topic.startsWith("crm.")) {
+      captureServerException(new Error(`Outbox dead: ${row.topic}`), {
+        tags: { source: "outbox", topic: row.topic },
+        extra: { outboxId: row.id, orderId: row.order_id },
+      });
+    }
     return "dead";
   }
   return "retried";
 }
+
+const CRON_HARD_BUDGET_MS = 55_000;
+const CRM_MAX_SLICE_MS = 15_000;
+const CRM_MIN_CLAIM_BUDGET_MS = 6_000;
+const CRM_MIN_REQUEST_BUDGET_MS = 5_500;
 
 export async function runOutboxWorker(options?: {
   maxDurationMs?: number;
@@ -327,6 +349,9 @@ export async function runOutboxWorker(options?: {
   store?: OutboxWorkerStore;
   telegram?: TelegramClient;
   now?: () => number;
+  capiStore?: CapiHandlerStore;
+  crmDeps?: CrmHandlerDeps;
+  runCrm?: boolean;
 }): Promise<OutboxRunStats> {
   const maxDurationMs = options?.maxDurationMs ?? 50_000;
   const batchSize = options?.batchSize ?? 20;
@@ -356,10 +381,82 @@ export async function runOutboxWorker(options?: {
       if (now() - startedAt >= maxDurationMs) {
         break;
       }
-      const outcome = await processSingleRow(row, store, options?.telegram, now);
+      const outcome = await processSingleRow(
+        row,
+        store,
+        options?.telegram,
+        now,
+        options?.capiStore,
+      );
       if (outcome === "done") done += 1;
       else if (outcome === "dead") dead += 1;
       else retried += 1;
+    }
+  }
+
+  // CRM qatorlari Telegram/CAPI tugagandan keyin alohida claim qilinadi (kechiktirmaslik uchun)
+  const elapsedBeforeCrm = now() - startedAt;
+  const crmBudgetMs = Math.min(
+    CRM_MAX_SLICE_MS,
+    CRON_HARD_BUDGET_MS - elapsedBeforeCrm,
+  );
+  if (options?.runCrm !== false && crmBudgetMs >= CRM_MIN_CLAIM_BUDGET_MS) {
+    const crmDeadlineMs = startedAt + elapsedBeforeCrm + crmBudgetMs;
+    const crmRows = await store.claim(
+      [...CRM_OUTBOX_TOPICS],
+      10,
+      lockSec,
+      null,
+    );
+    claimed += crmRows.length;
+    const failedWorkspaces = new Set<string>();
+
+    for (const row of crmRows) {
+      const remainingForReq = Math.min(
+        crmDeadlineMs - now(),
+        CRON_HARD_BUDGET_MS - (now() - startedAt),
+      );
+      if (
+        failedWorkspaces.has(row.workspace_id) ||
+        remainingForReq <= CRM_MIN_REQUEST_BUDGET_MS
+      ) {
+        const failRes = await store.fail(
+          row.id,
+          "CRM navbatda keyinga qoldirildi",
+          { countAttempt: false, retryAfterSec: 60 },
+        );
+        if (failRes?.status === "dead") dead += 1;
+        else retried += 1;
+        continue;
+      }
+
+      let outcome: "done" | "retried" | "dead";
+      try {
+        outcome = await processSingleRow(
+          row,
+          store,
+          options?.telegram,
+          now,
+          options?.capiStore,
+          options?.crmDeps,
+        );
+      } catch (err) {
+        // Bitta do'kondagi ichki xato (Vault, baza) boshqa do'konlar navbatini to'xtatmasin
+        captureServerException(err, {
+          tags: { source: "outbox", topic: row.topic },
+          extra: { outboxId: row.id, orderId: row.order_id },
+        });
+        const failRes = await store.fail(row.id, "internal_error", {
+          countAttempt: true,
+        });
+        outcome = failRes?.status === "dead" ? "dead" : "retried";
+      }
+      if (outcome === "done") done += 1;
+      else if (outcome === "dead") dead += 1;
+      else {
+        retried += 1;
+        failedWorkspaces.add(row.workspace_id);
+      }
     }
   }
 

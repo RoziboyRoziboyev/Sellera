@@ -685,3 +685,11 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `/kabinet/buyurtmalar/[number]` da `OrderAddressCard` orqali sotuvchi `placed` + `new/confirmed` buyurtma manzilini kiritadi/tahrirlaydi (`p_actor = 'seller:<email>'`, `STALE_ORDER` va `shipped` himoyasi).
 - [ ] Sotuvchi `/admin` ga kirsa sessiyasiga tegmasdan `403` oladi (`/kabinet` va `/admin/login` havolalari bilan), `/kabinet` sessiyasi saqlanadi.
 - [ ] Barcha seller action'lar `requireSeller()` orqali `workspace_id` ni faqat sessiyadan oladi; token HTML/prop/log/audit'ga tushmaydi; migratsiya va yangi paket yo'q.
+
+### M29 (PR-B) — Istalgan CRM'ga webhook (`0023_m29_crm_webhook.sql`)
+
+- [ ] Sotuvchi `/kabinet/ulanishlar` da HTTPS CRM webhook manzilini kiritadi, bir marta ko'rsatiladigan HMAC imzo sirini oladi (`Vault`), sinov xabari yuboradi (`crm.update` + `payload.kind='test'`) va uzadi (`status='disabled'`).
+- [ ] `crm.upsert` (`order.created`), `crm.update` (`order.updated`) — tana yuborish paytidagi joriy holatdan, pul `money.ts` orqali satrda, sarlavhalar `X-Sellera-Event-Id`, `X-Sellera-Timestamp`, `X-Sellera-Signature: v1=...`.
+- [ ] SSRF himoyasi (`node:net` `BlockList`, `0.0.0.0/8`, `192.0.0.0/24`, `198.18.0.0/15`, `240.0.0.0/4`, `64:ff9b::/96`, `2002::/16`, IPv4-mapped IPv6, `localhost`/nuqtali host rad, pinned-IP `node:https` `lookup` `all:true` hamda `servername` saqlanishi, redirect taqiqlangan, 5 s umumiy timeout, max 4 KB javob).
+- [ ] Outbox worker CRM'ni Telegram/CAPI tugagach alohida claim qiladi (`min(15 s, 55 s - elapsed)`, `< 6 s` da skip, `countAttempt: false` keyinga qoldirishda, `crm.*` dead Sentry va `ops_alert` ga bormaydi).
+- [ ] `0001`…`0023` + `smoke_m29.sql` o'tadi; `EXPECTED_SCHEMA_VERSION = 23`; yangi npm paket yo'q.
