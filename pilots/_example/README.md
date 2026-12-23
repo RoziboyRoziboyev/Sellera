@@ -26,6 +26,7 @@ pilots/
   - `enabled`: `true` yoki `false`.
   - `endsAt`: ISO-8601 sana (`"2027-06-30T23:59:00+05:00"`).
   - **Eslatma:** `countdown.endsAt` muddati o'tsa taymer sahifada avtomatik yashirinadi — aksiya davom etayotgan bo'lsa sanani yangilab, `funnel:content` ni qayta ishga tushiring.
+- `content.seller`: sotuvchi rekvizitlari (`legalName`, `phone`, `address`, `email`) va `returnPolicy`. `/shop/<slug>/shartlar` sahifasida xaridorga ko'rinadi. Bo'sh qolsa tayyorlik kartasi ❌ ko'rsatadi. JSHSHIR va pasport raqami yozilmaydi.
 - `content.stockBadge.enabled`: `true` bo'lsa va `products.stock_qty` to'ldirilgan bo'lsa ombor qoldig'i ko'rsatiladi.
 
 ## Ishga tushirish tartibi

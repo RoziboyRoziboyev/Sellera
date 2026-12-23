@@ -156,6 +156,13 @@ export interface FunnelContentFormPayload {
   ctaText: string;
   deliveryInfo: string;
   privacyUrl: string;
+  seller: {
+    legalName: string;
+    phone: string;
+    address: string;
+    email: string;
+    returnPolicy: string;
+  };
 }
 
 export async function updateFunnelContentAction(input: {
@@ -209,6 +216,13 @@ export async function updateFunnelContentAction(input: {
     ctaText: input.content.ctaText,
     deliveryInfo: input.content.deliveryInfo,
     privacyUrl: input.content.privacyUrl.trim() || "/maxfiylik",
+    seller: {
+      legalName: input.content.seller.legalName,
+      phone: input.content.seller.phone,
+      address: input.content.seller.address,
+      email: input.content.seller.email.trim(),
+      returnPolicy: input.content.seller.returnPolicy,
+    },
   };
 
   const result = await updateFunnelContent(adminDb(), admin.email, {

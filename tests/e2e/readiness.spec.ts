@@ -8,7 +8,7 @@ test.describe("M18 — Pilotga tayyorlik kartasi (/admin/sellers)", () => {
     await expect(page).toHaveURL(/\/admin\/login/);
   });
 
-  test("authenticated admin sees 9 readiness checks and matching problem badge on /admin/sellers", async ({
+  test("authenticated admin sees 10 readiness checks and matching problem badge on /admin/sellers", async ({
     context,
     page,
     baseURL,
@@ -28,10 +28,13 @@ test.describe("M18 — Pilotga tayyorlik kartasi (/admin/sellers)", () => {
     await expect(card).toBeVisible();
 
     const rows = card.locator("ol > li");
-    await expect(rows).toHaveCount(9);
+    await expect(rows).toHaveCount(10);
 
     await expect(
       rows.filter({ hasText: "Voronka faol" }),
+    ).toContainText("✅");
+    await expect(
+      rows.filter({ hasText: "Sotuvchi rekvizitlari" }),
     ).toContainText("✅");
     await expect(
       rows.filter({ hasText: "Telegram guruhi ulangan" }),

@@ -6,7 +6,9 @@ import {
   benefitItemSchema,
   countdownSchema,
   faqItemSchema,
+  EMPTY_SELLER_INFO,
   funnelContentSchema,
+  sellerInfoSchema,
   stockBadgeSchema,
   type FunnelContent,
 } from "./schema";
@@ -58,6 +60,7 @@ export const funnelContentInputSchema = z.object({
   ctaText: z.string().trim().min(1).default("Buyurtma berish"),
   deliveryInfo: z.string().trim().optional().default(""),
   privacyUrl: assetRefSchema.optional().default("/maxfiylik"),
+  seller: sellerInfoSchema.default(EMPTY_SELLER_INFO),
 });
 
 export type FunnelContentInput = z.infer<typeof funnelContentInputSchema>;

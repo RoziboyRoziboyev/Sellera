@@ -104,6 +104,13 @@ const TEST_FUNNEL: LandingFunnelData = {
     ctaText: "Buyurtma berish",
     deliveryInfo: "Toshkent bo'ylab bepul, viloyatlarga 25 000 so'm",
     privacyUrl: "/maxfiylik",
+    seller: {
+      legalName: "YaTT Test Sotuvchi",
+      phone: "998901112233",
+      address: "Toshkent shahri, Test ko'chasi, 1-uy",
+      email: "test@example.uz",
+      returnPolicy: "Nuqsonli mahsulot almashtiriladi.\nYetkazish xarajatini sotuvchi to'laydi.",
+    },
   },
   offers: [
     {

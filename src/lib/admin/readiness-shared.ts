@@ -11,6 +11,7 @@ export type ReadinessStatus = "ok" | "warn" | "fail";
 
 export type ReadinessCheckId =
   | "funnelActive"
+  | "sellerInfo"
   | "telegramConnected"
   | "telegramDelivered"
   | "lostLeads"
@@ -23,6 +24,8 @@ export type ReadinessCheckId =
 
 export interface ReadinessInput {
   activeFunnels: number;
+  /** Rekvizitlari yoki qaytarish tartibi to'liq bo'lmagan faol voronkalar */
+  sellerInfoMissing: number;
   telegramConnected: boolean;
   telegramDelivered7d: number;
   lostLeads7d: number;
@@ -61,6 +64,13 @@ export function computeSellerReadiness(
       ? { id: "funnelActive", status: "ok", note: "funnelActiveOk", params: { n: input.activeFunnels } }
       : { id: "funnelActive", status: "fail", note: "funnelActiveNo" },
   );
+  if (input.activeFunnels > 0) {
+    checks.push(
+      input.sellerInfoMissing === 0
+        ? { id: "sellerInfo", status: "ok", note: "ok" }
+        : { id: "sellerInfo", status: "fail", note: "sellerInfoNo", params: { n: input.sellerInfoMissing } },
+    );
+  }
   checks.push(
     input.telegramConnected
       ? { id: "telegramConnected", status: "ok", note: "ok" }

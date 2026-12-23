@@ -70,7 +70,7 @@ npm run funnel:content:prod -- --dir pilots/namuna --prod
 ```
 
 
-**Tayyorlik kartasi (M18):** `/admin/sellers/<slug>` tepasidagi "Pilotga tayyorlik" kartasi hammasi ✅ bo'lguncha real reklamani yoqmang.
+**Tayyorlik kartasi (M18):** `/admin/sellers/<slug>` tepasidagi "Pilotga tayyorlik" kartasi hammasi ✅ bo'lguncha real reklamani yoqmang. "Sotuvchi rekvizitlari" qatori ❌ bo'lsa: voronka mazmuni sahifasida nom, telefon, manzil, email va qaytarish tartibini kiriting (xaridor ularni `/shop/<slug>/shartlar` da ko'radi).
 
 ---
 

@@ -107,7 +107,8 @@ To'liq SQL: `supabase/migrations/0001_mvp_schema.sql`. Asosiy jadvallar:
   "faq": [{ "q": "Yetkazish qancha vaqt?", "a": "Toshkent 1 kun, viloyatlar 1–3 kun" }],
   "ctaText": "Buyurtma berish",
   "deliveryInfo": "Toshkent bo'ylab bepul, viloyatlarga 25 000 so'm",
-  "privacyUrl": "/maxfiylik"
+  "privacyUrl": "/maxfiylik",
+  "seller": { "legalName": "", "phone": "998901234567", "address": "", "email": "", "returnPolicy": "" }
 }
 ```
 
@@ -383,7 +384,7 @@ ADMIN_EMAILS=
   - **M15 (Pilot nazorati):** ulanmagan guruhda lid xabarini kutish (`retryAfterSec: 300`), Telegram'siz voronkani faollashtirish taqiqi, "Sellera ops" ogohlantirish guruhi (`/admin/health`, `/start ops_<kod>`, `enqueue_ops_alerts` cron).
   - **M16 (COD yakuni):** `/admin/orders/[number]` da tasdiq oynali `Jo'natildi` / `Yetkazildi, pul olindi` / `Qaytdi` tugmalari (`admin_audit_log`), `/admin/pilot` da `fulfillment_metrics` ("COD yakuni" va vykup %).
   - **M17 (Xavfsiz chiqarish):** `GET /api/health` javobiga `schema: { expected, db, ok }` qo'shiladi (`db < expected` yoki `null` bo'lsa HTTP `503`), `/admin/health` da "Baza versiyasi" kartochkasi va qizil ogohlantirish; `_arm` hodisalari panel va kabinet tarixida yashiriladi.
-  - **M18 (Pilotga tayyorlik):** `/admin/sellers/[slug]` tepasida 10 qatorli "Pilotga tayyorlik" kartasi (faqat ko'rish: voronka, Telegram ulanishi va 7 kunlik yetkazish, yo'qolgan lid, Pixel, CAPI, USD kursi ≤7 kun, kabinet a'zosi, test lid, osilgan buyurtmalar), `/admin/sellers` ro'yxatida "Tayyor / N muammo" belgisi. Meta config'da `usd_rate_set_at` — faqat kurs o'zgarganda yoziladi.
+  - **M18 (Pilotga tayyorlik):** `/admin/sellers/[slug]` tepasida 11 qatorli "Pilotga tayyorlik" kartasi (faqat ko'rish: voronka, sotuvchi rekvizitlari, Telegram ulanishi va 7 kunlik yetkazish, yo'qolgan lid, Pixel, CAPI, USD kursi ≤7 kun, kabinet a'zosi, test lid, osilgan buyurtmalar), `/admin/sellers` ro'yxatida "Tayyor / N muammo" belgisi. Meta config'da `usd_rate_set_at` — faqat kurs o'zgarganda yoziladi.
 
 ---
 
