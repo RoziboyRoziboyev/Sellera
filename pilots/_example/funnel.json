@@ -43,6 +43,13 @@
     ],
     "ctaText": "Buyurtma berish",
     "deliveryInfo": "Toshkent bo'ylab bepul, viloyatlarga 25 000 so'm",
-    "privacyUrl": "/maxfiylik"
+    "privacyUrl": "/maxfiylik",
+    "seller": {
+      "legalName": "",
+      "phone": "",
+      "address": "",
+      "email": "",
+      "returnPolicy": ""
+    }
   }
 }

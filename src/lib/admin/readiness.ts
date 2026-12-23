@@ -6,6 +6,7 @@ import {
   getE2EFixtureFunnel,
   isE2EFixturesEnabled,
 } from "@/lib/funnel/fixtures";
+import { isSellerInfoComplete, readSellerInfo } from "@/lib/funnel/schema";
 import {
   computeSellerReadiness,
   STALE_CONFIRMED_HOURS,
@@ -62,20 +63,18 @@ export async function loadReadinessInput(
   if (!wsRes.data) return null;
 
   const [
-    activeFunnels,
+    activeFunnelsRes,
     telegramDelivered7d,
     members,
     deliveredLeads,
     staleConfirmed,
     staleShipped,
   ] = await Promise.all([
-    countOf(
-      db
-        .from("funnels")
-        .select("id", { count: "exact", head: true })
-        .eq("workspace_id", workspaceId)
-        .eq("status", "active"),
-    ),
+    db
+      .from("funnels")
+      .select("id, content")
+      .eq("workspace_id", workspaceId)
+      .eq("status", "active"),
     countOf(
       db
         .from("outbox")
@@ -122,6 +121,11 @@ export async function loadReadinessInput(
     ),
   ]);
 
+  if (activeFunnelsRes.error) {
+    throw new Error(`Tayyorlik so'rovida xato: ${activeFunnelsRes.error.message}`);
+  }
+  const activeFunnelRows = activeFunnelsRes.data ?? [];
+
   const metaCfg =
     metaRes.data?.config && typeof metaRes.data.config === "object"
       ? (metaRes.data.config as Record<string, unknown>)
@@ -130,7 +134,10 @@ export async function loadReadinessInput(
   const pilot = (pilotRes.data ?? {}) as Record<string, unknown>;
 
   return {
-    activeFunnels,
+    activeFunnels: activeFunnelRows.length,
+    sellerInfoMissing: activeFunnelRows.filter(
+      (row) => !isSellerInfoComplete(readSellerInfo(row.content)),
+    ).length,
     telegramConnected: wsRes.data.telegram_chat_id != null,
     telegramDelivered7d,
     lostLeads7d: Number(pilot.tg_lost ?? 0) || 0,
@@ -166,6 +173,8 @@ export async function getSellerReadinessSafe(
       const fixture = getE2EFixtureFunnel("test");
       const input: ReadinessInput = {
         activeFunnels: 1,
+        sellerInfoMissing:
+          fixture && isSellerInfoComplete(fixture.content.seller) ? 0 : 1,
         telegramConnected: false,
         telegramDelivered7d: 0,
         lostLeads7d: 0,

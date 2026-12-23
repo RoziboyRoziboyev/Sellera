@@ -29,7 +29,7 @@ test.describe("M9 — Production tayyorgarligi", () => {
     await expect(page.getByText("250 000 so'm / oy")).toBeVisible();
   });
 
-  test("landing footer'dan /maxfiylik va /oferta havolalari ishlaydi", async ({
+  test("landing footer'dan /maxfiylik va xarid shartlari havolalari ishlaydi", async ({
     page,
   }) => {
     await page.goto("/shop/test");
@@ -46,11 +46,23 @@ test.describe("M9 — Production tayyorgarligi", () => {
     await page.goto("/shop/test");
     await page
       .getByRole("contentinfo")
-      .getByRole("link", { name: "Ommaviy oferta" })
+      .getByRole("link", { name: "Xarid shartlari" })
       .click();
-    await expect(page).toHaveURL(/\/oferta$/);
+    await expect(page).toHaveURL(/\/shop\/test\/shartlar$/);
     await expect(
-      page.getByRole("heading", { name: /Ommaviy oferta/i }),
+      page.getByRole("heading", { name: "Xarid shartlari" }),
     ).toBeVisible();
+    await expect(page.getByText("YaTT Test Sotuvchi")).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "+998 90 111 22 33" }),
+    ).toHaveAttribute("href", "tel:+998901112233");
+    await expect(page.getByText("Nuqsonli mahsulot almashtiriladi.")).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+
+    const missing = await page.goto("/shop/bunday-yoq/shartlar");
+    expect(missing?.status()).toBe(404);
   });
 });

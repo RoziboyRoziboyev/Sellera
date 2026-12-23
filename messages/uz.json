@@ -5,7 +5,27 @@
     "builtWith": "Sellera bilan yaratilgan",
     "privacy": "Maxfiylik siyosati",
     "offer": "Ommaviy oferta",
+    "purchaseTerms": "Xarid shartlari",
     "notFoundDescription": "Ushbu mahsulot sahifasi mavjud emas yoki vaqtincha to'xtatilgan."
+  },
+  "terms": {
+    "title": "Xarid shartlari",
+    "back": "Mahsulotga qaytish",
+    "sellerTitle": "Sotuvchi",
+    "legalName": "Nomi",
+    "phone": "Telefon",
+    "address": "Manzil",
+    "email": "Email",
+    "sellerMissing": "Sotuvchi rekvizitlari hali to'liq kiritilmagan.",
+    "priceTitle": "Narx",
+    "deliveryTitle": "Yetkazib berish",
+    "deliveryFee": "Yetkazish narxi: {fee}",
+    "deliveryFree": "Yetkazish bepul",
+    "orderTitle": "Buyurtma qanday beriladi",
+    "orderText": "Sahifadagi formani to'ldirasiz va to'lov usulini tanlaysiz. Yakuniy summa buyurtmani tasdiqlashdan oldin ko'rsatiladi. Buyurtmani o'zgartirish yoki bekor qilish uchun sotuvchiga murojaat qiling.",
+    "returnTitle": "Almashtirish va qaytarish",
+    "returnMissing": "Qaytarish tartibini buyurtma berishdan oldin sotuvchidan so'rang.",
+    "platformNote": "Mahsulotni yuqoridagi sotuvchi sotadi. Sellera faqat sahifa va buyurtma tizimini taqdim etadi."
   },
   "errors": {
     "phone": {
