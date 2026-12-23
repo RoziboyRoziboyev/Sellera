@@ -169,6 +169,7 @@ export default async function ShopLandingPage({ params }: ShopPageProps) {
         <ShopFooter
           shopName={funnel.content.shopName}
           privacyUrl={funnel.content.privacyUrl || "/maxfiylik"}
+          termsUrl={`/shop/${funnel.slug}/shartlar`}
         />
       </div>
     </div>

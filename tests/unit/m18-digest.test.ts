@@ -205,6 +205,7 @@ describe("M18 /api/cron/daily-digest", () => {
 
 const readyInput: ReadinessInput = {
   activeFunnels: 1,
+  sellerInfoMissing: 0,
   telegramConnected: true,
   telegramDelivered7d: 4,
   lostLeads7d: 0,
@@ -219,9 +220,9 @@ const readyInput: ReadinessInput = {
 };
 
 describe("M18 computeSellerReadiness", () => {
-  it("all green => ready with 10 checks", () => {
+  it("all green => ready with 11 checks", () => {
     const r = computeSellerReadiness(readyInput, NOW);
-    expect(r.checks).toHaveLength(10);
+    expect(r.checks).toHaveLength(11);
     expect(r.ready).toBe(true);
     expect(r.problems).toBe(0);
   });
@@ -235,10 +236,17 @@ describe("M18 computeSellerReadiness", () => {
     expect(status({ usdRateUzs: null })).toBe("fail");
   });
 
-  it("UZS => no USD row (9 checks)", () => {
+  it("UZS => no USD row (10 checks)", () => {
     const r = computeSellerReadiness({ ...readyInput, currency: "UZS" }, NOW);
     expect(r.checks.map((c) => c.id)).not.toContain("usdRate");
-    expect(r.checks).toHaveLength(9);
+    expect(r.checks).toHaveLength(10);
+  });
+
+  it("rekvizitsiz faol voronka => fail; faol voronka yo'q bo'lsa qator chiqmaydi", () => {
+    const find = (input: Partial<ReadinessInput>) =>
+      computeSellerReadiness({ ...readyInput, ...input }, NOW).checks.find((c) => c.id === "sellerInfo");
+    expect(find({ sellerInfoMissing: 1 })).toMatchObject({ status: "fail", params: { n: 1 } });
+    expect(find({ activeFunnels: 0 })).toBeUndefined();
   });
 
   it("thresholds per row", () => {

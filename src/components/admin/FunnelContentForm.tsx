@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { updateFunnelContentAction } from "@/lib/admin/actions";
 import type { FunnelContent } from "@/lib/funnel/schema";
+import { display as displayPhone } from "@/lib/phone";
 
 const MAX_CLIENT_UPLOAD_BYTES = 3 * 1024 * 1024;
 
@@ -18,6 +19,14 @@ export interface FunnelContentLabels {
   ctaTextLabel: string;
   deliveryInfoLabel: string;
   privacyUrlLabel: string;
+  sellerSection: string;
+  sellerHint: string;
+  sellerLegalName: string;
+  sellerPhone: string;
+  sellerAddress: string;
+  sellerEmail: string;
+  sellerReturnPolicy: string;
+  sellerReturnPolicyHint: string;
   imagesTitle: string;
   uploadImage: string;
   uploadingImage: string;
@@ -99,6 +108,10 @@ export function FunnelContentForm({
   const [ctaText, setCtaText] = useState(initialContent.ctaText);
   const [deliveryInfo, setDeliveryInfo] = useState(initialContent.deliveryInfo);
   const [privacyUrl, setPrivacyUrl] = useState(initialContent.privacyUrl);
+  const [seller, setSeller] = useState({
+    ...initialContent.seller,
+    phone: displayPhone(initialContent.seller.phone),
+  });
   const [images, setImages] = useState<string[]>(initialContent.images);
   const [manualImageUrl, setManualImageUrl] = useState("");
   const [videoUrl, setVideoUrl] = useState(initialContent.videoUrl ?? "");
@@ -224,6 +237,7 @@ export function FunnelContentForm({
           ctaText,
           deliveryInfo,
           privacyUrl,
+          seller,
         },
       });
 
@@ -333,6 +347,66 @@ export function FunnelContentForm({
               onChange={(e) => setPrivacyUrl(e.target.value)}
             />
           </div>
+        </div>
+      </section>
+
+      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">
+            {labels.sellerSection}
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">{labels.sellerHint}</p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {(
+            [
+              ["legalName", labels.sellerLegalName, "text"],
+              ["phone", labels.sellerPhone, "tel"],
+              ["address", labels.sellerAddress, "text"],
+              ["email", labels.sellerEmail, "email"],
+            ] as const
+          ).map(([key, label, type]) => (
+            <div key={key} className="space-y-1.5">
+              <Label htmlFor={`content-seller-${key}`}>{label}</Label>
+              <Input
+                id={`content-seller-${key}`}
+                type={type}
+                value={seller[key]}
+                onChange={(e) =>
+                  setSeller((prev) => ({ ...prev, [key]: e.target.value }))
+                }
+              />
+              {fieldErrors[`seller.${key}`] ? (
+                <p className="text-xs text-red-600">
+                  {fieldErrors[`seller.${key}`]}
+                </p>
+              ) : null}
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="content-seller-return">
+            {labels.sellerReturnPolicy}
+          </Label>
+          <textarea
+            id="content-seller-return"
+            rows={4}
+            value={seller.returnPolicy}
+            onChange={(e) =>
+              setSeller((prev) => ({ ...prev, returnPolicy: e.target.value }))
+            }
+            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          />
+          <p className="text-xs text-slate-500">
+            {labels.sellerReturnPolicyHint}
+          </p>
+          {fieldErrors["seller.returnPolicy"] ? (
+            <p className="text-xs text-red-600">
+              {fieldErrors["seller.returnPolicy"]}
+            </p>
+          ) : null}
         </div>
       </section>
 

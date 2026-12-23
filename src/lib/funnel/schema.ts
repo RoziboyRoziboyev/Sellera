@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalize as normalizePhone } from "@/lib/phone";
 
 const safeUrlSchema = z
   .string()
@@ -40,6 +41,59 @@ export const faqItemSchema = z.object({
 });
 
 /**
+ * Xaridorga ko'rinadigan sotuvchi rekvizitlari va qaytarish tartibi.
+ * Hammasi ixtiyoriy: to'ldirilmagani o'ylab topilmaydi, tayyorlik kartasida ko'rsatiladi.
+ */
+export const sellerInfoSchema = z.object({
+  legalName: z.string().trim().max(200).default(""),
+  phone: z
+    .string()
+    .trim()
+    .default("")
+    .transform((value, ctx) => {
+      if (!value) return "";
+      const result = normalizePhone(value);
+      if (!result.ok) {
+        ctx.addIssue({
+          code: "custom",
+          message: "O'zbekiston mobil raqamini kiriting: +998 90 123 45 67",
+        });
+        return z.NEVER;
+      }
+      return result.phone;
+    }),
+  address: z.string().trim().max(300).default(""),
+  email: z
+    .union([z.literal(""), z.email("Email noto'g'ri")])
+    .default(""),
+  returnPolicy: z.string().trim().max(3000).default(""),
+});
+
+export type SellerInfo = z.infer<typeof sellerInfoSchema>;
+
+export const EMPTY_SELLER_INFO: SellerInfo = {
+  legalName: "",
+  phone: "",
+  address: "",
+  email: "",
+  returnPolicy: "",
+};
+
+export function isSellerInfoComplete(seller: SellerInfo): boolean {
+  return Object.values(seller).every((value) => value.length > 0);
+}
+
+/** Bazadagi xom `funnels.content` dan rekvizitlarni o'qiydi; buzuq yozuv sahifani yiqitmaydi. */
+export function readSellerInfo(rawContent: unknown): SellerInfo {
+  const raw =
+    rawContent && typeof rawContent === "object"
+      ? (rawContent as Record<string, unknown>).seller
+      : undefined;
+  const parsed = sellerInfoSchema.safeParse(raw ?? {});
+  return parsed.success ? parsed.data : { ...EMPTY_SELLER_INFO };
+}
+
+/**
  * docs/MVP.md 3.1-bo'lim: funnels.content JSON sxemasi
  */
 export const funnelContentSchema = z.object({
@@ -56,6 +110,7 @@ export const funnelContentSchema = z.object({
   ctaText: z.string().trim().min(1).default("Buyurtma berish"),
   deliveryInfo: z.string().trim().optional().default(""),
   privacyUrl: safeUrlSchema.optional().default("/maxfiylik"),
+  seller: sellerInfoSchema.default(EMPTY_SELLER_INFO),
 });
 
 export type FunnelContent = z.infer<typeof funnelContentSchema>;
@@ -94,5 +149,6 @@ export function parseFunnelContent(
     shopName: fallbackShopName,
     headline: fallbackHeadline,
     ...input,
+    seller: readSellerInfo(input),
   });
 }
