@@ -68,7 +68,10 @@ export function OrderPochtaCard({
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const safeTrackingUrl = sanitizeTrackingUrl(shipment.trackingUrl);
-  const errorText = formatPochtaShipmentError(shipment.errorCode);
+  const errorText = formatPochtaShipmentError(
+    shipment.errorCode,
+    shipment.externalRef,
+  );
   const canDetach = Boolean(
     onDetach && detachInput && isOpenPochtaShipmentState(shipment.state),
   );

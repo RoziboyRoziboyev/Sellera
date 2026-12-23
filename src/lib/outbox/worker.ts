@@ -27,6 +27,7 @@ import {
   createSupabasePochtaStore,
   handlePochtaOutbox,
   markPochtaRowDead,
+  POCHTA_CREATE_CANCEL_MAX_ATTEMPTS,
   SUPPORTED_POCHTA_OUTBOX_TOPICS,
   type PochtaHandlerDeps,
 } from "@/lib/outbox/handlers/pochta";
@@ -232,7 +233,7 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
             .maybeSingle(),
           db
             .from("pochta_shipments")
-            .select("id, state, tracking, pochta_status, is_test, error_code")
+            .select("id, external_ref, state, tracking, pochta_status, is_test, error_code")
             .eq("workspace_id", workspaceId)
             .eq("order_id", orderId)
             .order("seq", { ascending: false })
@@ -286,6 +287,7 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
             shipment: shipRes.data
               ? {
                   id: String(shipRes.data.id),
+                  externalRef: String(shipRes.data.external_ref),
                   state: String(shipRes.data.state),
                   tracking: shipRes.data.tracking
                     ? String(shipRes.data.tracking)
@@ -441,10 +443,19 @@ async function processSingleRow(
     return "done";
   }
 
+  // Item 8: pochta.create va pochta.cancel max 5 urinish (~15 daq), 5-sida forceDead
+  const isShortPochtaTopic =
+    row.topic === "pochta.create" || row.topic === "pochta.cancel";
+  const forceDead =
+    Boolean(res.forceDead) ||
+    (isShortPochtaTopic &&
+      res.countAttempt !== false &&
+      row.attempts + 1 >= POCHTA_CREATE_CANCEL_MAX_ATTEMPTS);
+
   const failRes = await store.fail(row.id, res.error, {
     retryAfterSec: res.retryAfterSec,
     countAttempt: res.countAttempt,
-    forceDead: res.forceDead,
+    forceDead,
   });
   if (failRes?.status === "dead") {
     if (row.topic.startsWith("pochta.")) {

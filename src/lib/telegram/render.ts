@@ -41,6 +41,7 @@ export interface TelegramOrderPochtaContext {
   cancelPending: boolean;
   shipment: {
     id: string;
+    externalRef?: string | null;
     state: string;
     tracking: string | null;
     pochtaStatus: string | null;
@@ -167,37 +168,25 @@ export function buildOrderKeyboard(
   );
   const ship = pochta?.shipment ?? null;
 
-  // Fix #10: sinov jo'natmasi created holatida bo'lsa buyurtma qaysi holatda bo'lmasin bekor qilish tugmasi chiqadi
-  if (
-    hasPochtaActiveOrConnected &&
-    ship &&
-    ship.state === "active" &&
-    ship.isTest &&
-    (ship.pochtaStatus ?? "created") === "created"
-  ) {
-    if (pochta?.cancelPending) {
-      if (fulfillmentStatus === "shipped" && !pochta.autoDeliver) {
-        return {
-          inline_keyboard: [
-            [
-              { text: "📬 Yetkazildi", callback_data: `deliver:${orderId}` },
-              { text: "↩️ Qaytdi", callback_data: `return:${orderId}` },
-            ],
-          ],
-        };
-      }
-      return { inline_keyboard: [] };
+  // Item 4: sinov jo'natmasi active bo'lsa pochta_status'dan qat'i nazar "Pochtadan bekor qilish (SINOV)" chiqadi;
+  // buyurtma shipped bo'lsa "Yetkazildi / Qaytdi" ham qoladi (auto_deliver yoniq bo'lsa ham).
+  if (hasPochtaActiveOrConnected && ship && ship.state === "active" && ship.isTest) {
+    const rows: TelegramInlineButton[][] = [];
+    if (!pochta?.cancelPending) {
+      rows.push([
+        {
+          text: "↩️ Pochtadan bekor qilish (SINOV)",
+          callback_data: `pcancel:${orderId}`,
+        },
+      ]);
     }
-    return {
-      inline_keyboard: [
-        [
-          {
-            text: "↩️ Pochtadan bekor qilish (SINOV)",
-            callback_data: `pcancel:${orderId}`,
-          },
-        ],
-      ],
-    };
+    if (fulfillmentStatus === "shipped") {
+      rows.push([
+        { text: "📬 Yetkazildi", callback_data: `deliver:${orderId}` },
+        { text: "↩️ Qaytdi", callback_data: `return:${orderId}` },
+      ]);
+    }
+    return { inline_keyboard: rows };
   }
 
   if (
@@ -435,7 +424,7 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
 
   for (const evt of input.auditEvents ?? []) {
     const time = formatTashkentTime(evt.createdAt);
-    const actorName = escapeHtml(evt.actor.replace(/^telegram:/, ""));
+    const actorName = escapeHtml(evt.actor.replace(/^(telegram|pochta):/, ""));
     if (evt.type === "telegram_action") {
       const action = evt.data?.action;
       if (action === undefined || action === "call") {
@@ -497,7 +486,7 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
         }
       }
       if (s.state === "failed" && s.errorCode) {
-        const errLabel = formatPochtaShipmentError(s.errorCode);
+        const errLabel = formatPochtaShipmentError(s.errorCode, s.externalRef);
         if (errLabel) {
           lines.push(`⚠️ Pochta xatosi: ${escapeHtml(errLabel)}`);
         }

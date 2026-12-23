@@ -19,7 +19,9 @@ import {
 import {
   disconnectOsonPochta,
   detachPochtaShipmentAdmin,
+  setOsonPochtaAutoDeliver,
 } from "@/lib/integrations/oson-pochta-service";
+import { applyAdminFulfillmentAction } from "@/lib/admin/mutations";
 import { runOutboxWorker } from "@/lib/outbox/worker";
 import type { OutboxRow } from "@/lib/outbox/handlers/telegram";
 import {
@@ -1021,9 +1023,26 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
                       region: "Toshkent shahri",
                       district: "Chilonzor tumani",
                       address: "Qatortol 12",
-                      pochta_shipments: [{ state: "active" }],
                     },
                     error: null,
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "pochta_shipments") {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  in: () => ({
+                    limit: () => ({
+                      maybeSingle: async () => ({
+                        data: { id: SHIP_1 },
+                        error: null,
+                      }),
+                    }),
                   }),
                 }),
               }),
@@ -1242,6 +1261,504 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
     expect(bundle?.pochta).toBeNull();
     expect(errSpy).toHaveBeenCalled();
     errSpy.mockRestore();
+  });
+
+  it("handles Items 1, 4, 6, 7, 8, 9, 10, and 11 requirements thoroughly", async () => {
+    // Item 1: handlePochtaCreate fails with order_not_confirmed when state='creating' but order not confirmed;
+    // applyAdminFulfillmentAction maps SHIPMENT_ACTIVE
+    {
+      const { store, calls } = makeStore({
+        getShipmentForHandler: async () =>
+          makeShip({ state: "creating", orderFulfillmentStatus: "shipped" }),
+      });
+      const r = await handlePochtaOutbox(
+        makeOutboxRow("pochta.create", { shipment_id: SHIP_1, attempt_no: 1 }),
+        { store, fetchImpl: vi.fn() },
+      );
+      expect(r.outcome).toBe("done");
+      expect(calls.failShipment).toEqual([
+        { ws: WS_A, id: SHIP_1, code: "order_not_confirmed" },
+      ]);
+
+      const afa = await applyAdminFulfillmentAction(
+        { rpc: async () => ({ data: null, error: { message: "SHIPMENT_ACTIVE" } }) } as never,
+        {
+          workspaceId: WS_A,
+          orderId: ORDER_1,
+          action: "ship",
+          adminEmail: "boss@sellera.uz",
+        },
+      );
+      expect(afa).toEqual({
+        ok: false,
+        code: "CONFLICT",
+        error: "Avval pochtadagi jo'natmani bekor qiling",
+      });
+    }
+
+    // Item 4: active + is_test + in_transit keyboard shows pcancel (SINOV) AND keeps deliver/return when shipped even with autoDeliver=true;
+    // 409 not_cancellable on is_test=true -> cancelled
+    {
+      const kb = buildOrderKeyboard(ORDER_1, "shipped", {
+        pochta: {
+          connected: true,
+          testMode: true,
+          autoDeliver: true,
+          cancelPending: false,
+          shipment: {
+            id: SHIP_1,
+            state: "active",
+            tracking: "12#T1",
+            pochtaStatus: "in_transit",
+            isTest: true,
+            errorCode: null,
+          },
+        },
+      });
+      expect(kb.inline_keyboard).toEqual([
+        [{ text: "↩️ Pochtadan bekor qilish (SINOV)", callback_data: `pcancel:${ORDER_1}` }],
+        [
+          { text: "📬 Yetkazildi", callback_data: `deliver:${ORDER_1}` },
+          { text: "↩️ Qaytdi", callback_data: `return:${ORDER_1}` },
+        ],
+      ]);
+
+      const { store, calls } = makeStore({
+        getShipmentForHandler: async () =>
+          makeShip({ state: "active", tracking: "12#T1", isTest: true }),
+      });
+      await handlePochtaOutbox(
+        makeOutboxRow("pochta.cancel", { shipment_id: SHIP_1 }),
+        {
+          store,
+          fetchImpl: async () =>
+            new Response(JSON.stringify({ code: "not_cancellable" }), { status: 409 }),
+        },
+      );
+      expect(calls.completeCancel).toEqual([
+        { ws: WS_A, id: SHIP_1, outcome: "cancelled" },
+      ]);
+    }
+
+    // Item 6: fetchAndReadPochta aborts hanging response body within timeout
+    {
+      vi.useFakeTimers();
+      const { store } = makeStore({
+        getShipmentForHandler: async () =>
+          makeShip({ state: "active", tracking: "12#HANG" }),
+      });
+      const promise = handlePochtaOutbox(
+        makeOutboxRow("pochta.sync", { shipment_id: SHIP_1 }),
+        {
+          store,
+          fetchImpl: async (_url, init) => {
+            const signal = init?.signal as AbortSignal;
+            return {
+              status: 200,
+              headers: new Headers(),
+              body: new ReadableStream({
+                start(controller) {
+                  signal.addEventListener("abort", () => {
+                    controller.error(new Error("aborted"));
+                  });
+                },
+              }),
+            } as unknown as Response;
+          },
+        },
+      );
+      await vi.advanceTimersByTimeAsync(6_100);
+      const res = await promise;
+      expect(res.outcome).toBe("retry");
+      vi.useRealTimers();
+    }
+
+    // Item 7: ref_mismatch message includes external_ref + cabinet cancel -> 409 -> ref_taken
+    {
+      expect(formatPochtaShipmentError("ref_mismatch", "SEL1001")).toBe(
+        "Oson Pochtada eski ma'lumotli jo'natma bor (SEL1001). Uni pochta kabinetida bekor qiling, keyin qayta urining",
+      );
+      const rendered = renderOrderMessage(
+        baseRender({
+          pochta: {
+            connected: true,
+            testMode: false,
+            autoDeliver: false,
+            cancelPending: false,
+            shipment: {
+              id: SHIP_1,
+              externalRef: "SEL1001",
+              state: "failed",
+              tracking: null,
+              pochtaStatus: null,
+              isTest: false,
+              errorCode: "ref_mismatch",
+            },
+          },
+        }),
+      );
+      expect(rendered.text).toContain("SEL1001");
+      expect(rendered.text).toContain("pochta kabinetida bekor qiling");
+    }
+
+    // Item 8: pochta.create and pochta.cancel forceDead on 5th attempt + updated pochta_unavailable text
+    {
+      expect(formatPochtaShipmentError("pochta_unavailable")).toBe(
+        "Oson Pochta javob bermadi. Jo'natma ochilgan bo'lishi mumkin: pochta kabinetini tekshiring",
+      );
+      const failOpts: Array<{ forceDead?: boolean }> = [];
+      let claimed = false;
+      await runOutboxWorker({
+        runCrm: false,
+        runPochta: true,
+        store: {
+          claim: async (topics) => {
+            if (!claimed && topics.includes("pochta.create")) {
+              claimed = true;
+              return [
+                makeOutboxRow(
+                  "pochta.create",
+                  { shipment_id: SHIP_1, attempt_no: 1 },
+                  { id: 88, attempts: 4 },
+                ),
+              ];
+            }
+            return [];
+          },
+          complete: async () => {},
+          fail: async (_id, _err, opts) => {
+            failOpts.push(opts ?? {});
+            return { status: opts?.forceDead ? "dead" : "pending" };
+          },
+          findPendingIdsForOrder: async () => [],
+          getOrderBundle: async () => null,
+          setTelegramMessageId: async () => {},
+        },
+        pochtaDeps: {
+          store: makeStore().store,
+          fetchImpl: async () => new Response("err", { status: 503 }),
+        },
+      });
+      expect(failOpts[0]?.forceDead).toBe(true);
+    }
+
+    // Item 9: webhook fallback by external_ref, SINOV only for is_test=true, evtId 1..100 check
+    {
+      mockReadJsonSecret.mockResolvedValue({
+        api_key: "op_live_abc",
+        webhook_secret: WH_SECRET,
+      });
+      const upserts: unknown[] = [];
+      let refQueryUsed = false;
+      mockAdminDb.mockReturnValue({
+        from: (table: string) => {
+          if (table === "webhook_logs") {
+            return {
+              insert: () => ({
+                select: () => ({
+                  single: async () => ({ data: { id: 1 }, error: null }),
+                }),
+              }),
+              update: () => ({ eq: async () => ({ error: null }) }),
+            };
+          }
+          if (table === "integrations") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  eq: () => ({
+                    maybeSingle: async () => ({
+                      data: {
+                        id: INT_A,
+                        workspace_id: WS_A,
+                        status: "connected",
+                        secret_id: "sec-1",
+                      },
+                      error: null,
+                    }),
+                  }),
+                }),
+              }),
+            };
+          }
+          if (table === "pochta_shipments") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  eq: (col: string) => {
+                    if (col === "external_ref") {
+                      refQueryUsed = true;
+                      return {
+                        order: () => ({
+                          limit: () => ({
+                            maybeSingle: async () => ({
+                              data: { id: SHIP_1, order_id: ORDER_1, is_test: true },
+                              error: null,
+                            }),
+                          }),
+                        }),
+                      };
+                    }
+                    return {
+                      order: () => ({
+                        limit: () => ({
+                          maybeSingle: async () => ({ data: null, error: null }),
+                        }),
+                      }),
+                    };
+                  },
+                }),
+              }),
+            };
+          }
+          if (table === "outbox") {
+            return {
+              upsert: async (payload: unknown) => {
+                upserts.push(payload);
+                return { error: null };
+              },
+            };
+          }
+          throw new Error(`Unexpected table: ${table}`);
+        },
+        rpc: async () => ({ data: true, error: null }),
+      });
+
+      const { POST } = await import(
+        "@/app/api/webhooks/osonpochta/[integrationId]/route"
+      );
+      const nowSec = Math.floor(Date.now() / 1000);
+
+      // (c) evtId > 100 -> 200 without enqueue
+      const tooLongIdBody = JSON.stringify({
+        id: "e".repeat(101),
+        type: "shipment.status",
+        data: { external_ref: "SEL1001", status: "delivered" },
+      });
+      const rLong = await POST(
+        new Request(`https://sellera.uz/api/webhooks/osonpochta/${INT_A}`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-oson-signature": signOson(WH_SECRET, nowSec, tooLongIdBody),
+          },
+          body: tooLongIdBody,
+        }),
+        { params: Promise.resolve({ integrationId: INT_A }) },
+      );
+      expect(rLong.status).toBe(200);
+      expect(upserts).toHaveLength(0);
+
+      // (a) + (b) test webhook matches is_test=true by external_ref -> enqueues pochta.sync
+      const testBody = JSON.stringify({
+        id: "evt_test_1",
+        type: "shipment.status",
+        data: { tracking: "12#MISS", external_ref: "SEL1001", status: "delivered" },
+      });
+      const rTest = await POST(
+        new Request(`https://sellera.uz/api/webhooks/osonpochta/${INT_A}`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-oson-signature": signOson(WH_SECRET, nowSec, testBody),
+          },
+          body: testBody,
+        }),
+        { params: Promise.resolve({ integrationId: INT_A }) },
+      );
+      expect(rTest.status).toBe(200);
+      expect(refQueryUsed).toBe(true);
+      expect(upserts).toHaveLength(1);
+    }
+
+    // Item 10: Telegram route continues on pochta_shipments query error without blocking ship
+    {
+      vi.stubEnv("TELEGRAM_WEBHOOK_SECRET", "tg-secret-item10");
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const rpcCalls: string[] = [];
+      mockAdminDb.mockReturnValue({
+        from: (table: string) => {
+          if (table === "webhook_logs") {
+            return {
+              insert: () => ({
+                select: () => ({
+                  single: async () => ({ data: { id: 1 }, error: null }),
+                }),
+              }),
+              update: () => ({ eq: async () => ({ error: null }) }),
+            };
+          }
+          if (table === "workspaces") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: { id: WS_A, telegram_chat_id: -1001 },
+                    error: null,
+                  }),
+                }),
+              }),
+            };
+          }
+          if (table === "orders") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  eq: () => ({
+                    maybeSingle: async () => ({
+                      data: {
+                        id: ORDER_1,
+                        stage: "placed",
+                        fulfillment_status: "confirmed",
+                        region: "Toshkent shahri",
+                        district: "Chilonzor tumani",
+                        address: "Qatortol 12",
+                      },
+                      error: null,
+                    }),
+                  }),
+                }),
+              }),
+            };
+          }
+          if (table === "pochta_shipments") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  eq: () => ({
+                    in: () => ({
+                      limit: () => ({
+                        maybeSingle: async () => ({
+                          data: null,
+                          error: { message: "pochta_down" },
+                        }),
+                      }),
+                    }),
+                  }),
+                }),
+              }),
+            };
+          }
+          throw new Error(`Unexpected table: ${table}`);
+        },
+        rpc: async (fn: string) => {
+          rpcCalls.push(fn);
+          return {
+            data: [{ changed: true, duplicate: false, armed: false }],
+            error: null,
+          };
+        },
+      });
+      const { POST } = await import("@/app/api/webhooks/telegram/route");
+      const rShip = await POST(
+        new Request("https://sellera.uz/api/webhooks/telegram", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-telegram-bot-api-secret-token": "tg-secret-item10",
+          },
+          body: JSON.stringify({
+            update_id: 9955,
+            callback_query: {
+              id: "cq-i10",
+              from: { id: 10, first_name: "Op" },
+              message: { message_id: 5, chat: { id: -1001 } },
+              data: `ship:${ORDER_1}`,
+            },
+          }),
+        }),
+      );
+      expect(rShip.status).toBe(200);
+      expect(rpcCalls).toEqual(["apply_fulfillment_action"]);
+      expect(errSpy).toHaveBeenCalled();
+      errSpy.mockRestore();
+    }
+
+    // Item 11: stale attempt_no -> done; auto_deliver enable requires connected; render strips pochta:; X-Lang: uz
+    {
+      const fetchSpy = vi.fn();
+      const rStale = await handlePochtaOutbox(
+        makeOutboxRow("pochta.create", { shipment_id: SHIP_1, attempt_no: 1 }),
+        {
+          store: makeStore({
+            getShipmentForHandler: async () => makeShip({ attemptNo: 2 }),
+          }).store,
+          fetchImpl: fetchSpy,
+        },
+      );
+      expect(rStale).toEqual({ outcome: "done", note: "stale_attempt" });
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      const fakeDbNotConn = {
+        from: () => ({
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: INT_A,
+                    status: "connected",
+                    secret_id: "sec-1",
+                    config: { has_api_key: true, has_webhook_secret: false },
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        }),
+        rpc: async () => ({ data: true, error: null }),
+      };
+      const enableErr = await setOsonPochtaAutoDeliver(
+        fakeDbNotConn as never,
+        "boss@sellera.uz",
+        { workspaceId: WS_A, autoDeliver: true },
+      );
+      expect(enableErr.ok).toBe(false);
+
+      const rendered = renderOrderMessage(
+        baseRender({
+          fulfillmentStatus: "shipped",
+          auditEvents: [
+            {
+              type: "fulfillment",
+              toValue: "shipped",
+              actor: "pochta:Oson Pochta",
+              createdAt: "2026-12-22T06:00:00.000Z",
+            },
+          ],
+        }),
+      );
+      expect(rendered.text).toContain("🚚 Jo'natdi: Oson Pochta");
+      expect(rendered.text).not.toContain("pochta:Oson Pochta");
+
+      const seenXLang: string[] = [];
+      await handlePochtaOutbox(
+        makeOutboxRow("pochta.create", { shipment_id: SHIP_1, attempt_no: 1 }),
+        {
+          store: makeStore().store,
+          fetchImpl: async (_url, init) => {
+            const h = (init?.headers as Record<string, string>) ?? {};
+            seenXLang.push(h["X-Lang"] ?? "");
+            if (init?.method === "GET") {
+              return new Response(JSON.stringify({ shipments: [] }), { status: 200 });
+            }
+            return new Response(
+              JSON.stringify({
+                shipment: {
+                  tracking: "12#XL",
+                  status: "created",
+                  is_test: false,
+                  cod_amount: 150000,
+                },
+              }),
+              { status: 201 },
+            );
+          },
+        },
+      );
+      expect(seenXLang).toEqual(["uz", "uz"]);
+    }
   });
 
   // Task 4a: constants verify 15s / 3m auto-refresh contract

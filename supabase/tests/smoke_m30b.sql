@@ -187,6 +187,17 @@ begin
     raise exception 'SMOKE_M30B_FAIL: unique open index ikkinchi ochiq qatorni bloklamadi';
   end if;
 
+  -- Item 1: creating va pochta_status='created' paytida ship (admin) SHIPMENT_ACTIVE beradi
+  v_err_caught := false;
+  begin
+    perform * from public.apply_fulfillment_action(v_ws, v_o1, 'ship', 'admin:ops@sellera.uz', null, null);
+  exception when others then
+    v_err_caught := sqlerrm like '%SHIPMENT_ACTIVE%';
+  end;
+  if not v_err_caught then
+    raise exception 'SMOKE_M30B_FAIL: Item 1 creating paytida ship SHIPMENT_ACTIVE bermadi';
+  end if;
+
   -- Criterion 9: orders qulf triggeri (creating paytida bekor qilish va manzil tahriri rad)
   v_err_caught := false;
   begin
@@ -254,13 +265,30 @@ begin
     raise exception 'SMOKE_M30B_FAIL: detached dan keyin R3 ochilmadi: %', v_r;
   end if;
 
-  -- complete_pochta_create + Fix #11 (duplicate pending cancel + dead + re-request)
-  if not public.complete_pochta_create(v_ws, v_s1, '12#144', 'http://insecure.example/x', 'created', '2026-12-22T10:10:00Z'::timestamptz) then
+  -- Item 5: complete_pochta_create(..., 'delivered', '2026-12-22T10:10:00Z') -> pochta_status='created',
+  -- remote_updated_at=null yozadi va shu tranzaksiyada pochta.sync navbatga qo'yadi
+  if not public.complete_pochta_create(v_ws, v_s1, '12#144', 'http://insecure.example/x', 'delivered', '2026-12-22T10:10:00Z'::timestamptz) then
     raise exception 'SMOKE_M30B_FAIL: complete_pochta_create failed';
+  end if;
+  if (select pochta_status from public.pochta_shipments where id = v_s1) <> 'created'
+     or (select remote_updated_at from public.pochta_shipments where id = v_s1) is not null
+     or not exists (select 1 from public.outbox where order_id = v_o1 and topic = 'pochta.sync' and dedupe_key = 'pochta:sync:init:' || v_s1::text) then
+    raise exception 'SMOKE_M30B_FAIL: Item 5 complete_pochta_create status/sync noto''g''ri';
   end if;
   -- http:// tracking_url saqlanmasligi kerak
   if (select tracking_url from public.pochta_shipments where id = v_s1) is not null then
     raise exception 'SMOKE_M30B_FAIL: http:// tracking_url rad etilmadi';
+  end if;
+
+  -- Item 1: active + pochta_status='created' paytida ham admin ship SHIPMENT_ACTIVE beradi
+  v_err_caught := false;
+  begin
+    perform * from public.apply_fulfillment_action(v_ws, v_o1, 'ship', 'admin:ops@sellera.uz', null, null);
+  exception when others then
+    v_err_caught := sqlerrm like '%SHIPMENT_ACTIVE%';
+  end;
+  if not v_err_caught then
+    raise exception 'SMOKE_M30B_FAIL: Item 1 active+created paytida ship SHIPMENT_ACTIVE bermadi';
   end if;
 
   select * into v_r from public.request_pochta_cancel(v_ws, v_o1, 'telegram:Op', 80006);
@@ -346,7 +374,7 @@ begin
   ) returning id into v_o3;
   select shipment_id into v_s3 from public.request_pochta_shipment(v_ws, v_o3, 99012, 'Toshkent shahri', 'Chilonzor tumani', 'telegram:Op', null);
   perform public.complete_pochta_create(v_ws, v_s3, '12#300', null, 'created', '2026-12-22T10:00:00Z'::timestamptz);
-  perform * from public.apply_fulfillment_action(v_ws, v_o3, 'ship', 'pochta:Oson Pochta', null, null);
+  perform public.apply_pochta_status(v_ws, v_s3, 'picked_up', false, '2026-12-22T10:30:00Z'::timestamptz, 150000, null, 0, null);
   perform * from public.apply_fulfillment_action(v_ws, v_o3, 'deliver', 'admin:ops@sellera.uz', null, null);
   -- pochta returned -> state = 'returned' (Fix #2!), order stays delivered, conflict alert
   perform public.apply_pochta_status(v_ws, v_s3, 'returned', false, '2026-12-22T12:00:00Z'::timestamptz, 150000, null, 1, null);
@@ -544,16 +572,68 @@ begin
     raise exception 'SMOKE_M30B_FAIL: test_mode_mismatch ishlamadi: %', v_res;
   end if;
 
-  -- Buyurtmani shipped qilsak ham sinov jo'natmasini bekor qilish mumkin (Fix #10)
+  -- Buyurtmani shipped qilsak ham sinov jo'natmasini (hatto in_transit bo'lsa ham) bekor qilish mumkin (Fix #10 + Item 4)
+  perform public.apply_pochta_status(v_ws, v_s10, 'in_transit', true, '2026-12-22T10:40:00Z'::timestamptz, 150000, null, 0, null);
   update public.orders set fulfillment_status = 'shipped' where id = v_o10;
   select * into v_r from public.request_pochta_cancel(v_ws, v_o10, 'telegram:Op', 80010);
   if not v_r.changed then
-    raise exception 'SMOKE_M30B_FAIL: sinov jo''natmasini shipped da bekor qilib bo''lmadi';
+    raise exception 'SMOKE_M30B_FAIL: Item 4 sinov in_transit da pcancel o''tmadi';
   end if;
   perform public.apply_pochta_status(v_ws, v_s10, 'delivered', true, '2026-12-22T11:00:00Z'::timestamptz, 150000, null, 1, null);
   if (select fulfillment_status from public.orders where id = v_o10) <> 'shipped'
      or (select count(*) from public.payments where order_id = v_o10) <> 0 then
     raise exception 'SMOKE_M30B_FAIL: sinov jo''natmasi buyurtma/to''lovga tegdi';
+  end if;
+
+  -- Item 2: failed/detached jo'natmaga sync kelsa buyurtma o'zgarmaydi, state o'zgarmaydi, faqat pochta_status + ops alert
+  perform public.patch_integration_config(v_int_id, v_ws, '{"test_mode":false}'::jsonb);
+  insert into public.orders (
+    workspace_id, funnel_id, product_id, customer_id, public_token, idempotency_key,
+    customer_name, customer_phone, quantity,
+    subtotal_tiyin, delivery_fee_tiyin, lead_delivery_fee_tiyin, total_tiyin,
+    stage, payment_status, fulfillment_status, payment_method,
+    region, district, address
+  ) values (
+    v_ws, v_funnel, v_prod, v_cust, gen_random_uuid()::text, 'm30b:' || gen_random_uuid()::text,
+    'Ali Valiyev', '998901230030', 1,
+    15000000, 0, 0, 15000000,
+    'placed', 'unpaid', 'confirmed', 'cod',
+    'Toshkent shahri', 'Chilonzor tumani', 'Qatortol 12'
+  ) returning id into v_o1;
+  select shipment_id into v_s1 from public.request_pochta_shipment(v_ws, v_o1, 99012, 'Toshkent shahri', 'Chilonzor tumani', 'telegram:Op', null);
+  perform public.detach_pochta_shipment(v_ws, v_o1, 'admin:boss@sellera.uz');
+  v_res := public.apply_pochta_status(v_ws, v_s1, 'delivered', false, '2026-12-22T12:00:00Z'::timestamptz, 150000, null, 1, null);
+  if (select state from public.pochta_shipments where id = v_s1) <> 'failed'
+     or (select pochta_status from public.pochta_shipments where id = v_s1) <> 'delivered'
+     or (select fulfillment_status from public.orders where id = v_o1) <> 'confirmed'
+     or (select count(*) from public.payments where order_id = v_o1) <> 0
+     or (select count(*) from public.outbox where order_id = v_o1 and payload->>'alert' = 'pochta_outcome_conflict') <> 1 then
+    raise exception 'SMOKE_M30B_FAIL: Item 2 detached sync buyurtmani o''zgartirmasligi kerak edi: %', v_res;
+  end if;
+
+  -- Item 3: qo'lda delivered qilingan buyurtmada jo'natma active tursa ham erase_customer_data SHIPMENT_ACTIVE bermaydi
+  insert into public.customers (workspace_id, phone, name)
+  values (v_ws, '998901239933', 'Erase Test')
+  returning id into v_cust;
+  insert into public.orders (
+    workspace_id, funnel_id, product_id, customer_id, public_token, idempotency_key,
+    customer_name, customer_phone, quantity,
+    subtotal_tiyin, delivery_fee_tiyin, lead_delivery_fee_tiyin, total_tiyin,
+    stage, payment_status, fulfillment_status, payment_method,
+    region, district, address
+  ) values (
+    v_ws, v_funnel, v_prod, v_cust, gen_random_uuid()::text, 'm30b:' || gen_random_uuid()::text,
+    'Erase Test', '998901239933', 1,
+    15000000, 0, 0, 15000000,
+    'placed', 'unpaid', 'confirmed', 'cod',
+    'Toshkent shahri', 'Chilonzor tumani', 'Qatortol 12'
+  ) returning id into v_o1;
+  select shipment_id into v_s1 from public.request_pochta_shipment(v_ws, v_o1, 99012, 'Toshkent shahri', 'Chilonzor tumani', 'telegram:Op', null);
+  perform public.complete_pochta_create(v_ws, v_s1, '12#ERASE', null, 'created', null);
+  update public.orders set fulfillment_status = 'delivered', payment_status = 'paid' where id = v_o1;
+  perform public.erase_customer_data('998901239933', 'admin:boss@sellera.uz', false);
+  if (select customer_phone from public.orders where id = v_o1) <> '000000000000' then
+    raise exception 'SMOKE_M30B_FAIL: Item 3 delivered buyurtmada erase_customer_data ishlamadi';
   end if;
 
   -- Criterion 11: cod_tiyin 100 ga bo'linmasa rad
@@ -584,3 +664,170 @@ begin
 end $$;
 
 rollback;
+
+-- Item 12: dblink bilan haqiqiy parallel poyga sinovlari (seed commit -> dblink -> cleanup)
+create extension if not exists dblink;
+
+begin;
+insert into public.pochta_districts (id, region_id, region_name, name_uz, active, synced_at)
+values (99088, 1, 'Toshkent shahri', 'Chilonzor tumani', true, now())
+on conflict (id) do update set active = true;
+
+insert into public.workspaces (id, name, slug, telegram_chat_id)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', 'M30B Dblink', 'm30b-dblink', -10030888)
+on conflict (id) do nothing;
+
+insert into public.products (id, workspace_id, name)
+values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', 'Dblink Product')
+on conflict (id) do nothing;
+
+insert into public.funnels (id, workspace_id, product_id, slug, status, price_tiyin, delivery_fee_tiyin)
+values ('cccccccc-cccc-4ccc-8ccc-ccccccccccc1', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1', 'm30b-dblink-f', 'active', 15000000, 0)
+on conflict (id) do nothing;
+
+insert into public.customers (id, workspace_id, phone, name)
+values ('dddddddd-dddd-4ddd-8ddd-ddddddddddd1', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', '998908880088', 'Dblink Buyer')
+on conflict (id) do nothing;
+
+do $$
+declare
+  v_sec uuid;
+begin
+  v_sec := public.app_create_secret('oson_pochta:dblink:smoke', '{"api_key":"op_live_dblink1234","webhook_secret":"wh_dblink"}');
+  insert into public.integrations (workspace_id, provider, status, secret_id, config)
+  values (
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+    'oson_pochta',
+    'connected',
+    v_sec,
+    '{"unit_weight_g":500,"test_mode":false,"auto_deliver":true,"has_api_key":true,"has_webhook_secret":true,"key_version":"kv-db","key_verified_at":"2026-12-22T10:00:00Z"}'::jsonb
+  )
+  on conflict (workspace_id, provider) do update set status = 'connected', secret_id = v_sec;
+end $$;
+
+insert into public.orders (
+  id, workspace_id, funnel_id, product_id, customer_id, public_token, idempotency_key,
+  customer_name, customer_phone, quantity,
+  subtotal_tiyin, delivery_fee_tiyin, lead_delivery_fee_tiyin, total_tiyin,
+  stage, payment_status, fulfillment_status, payment_method,
+  region, district, address
+) values
+  (
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+    'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+    'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+    'dblink-tok-1', 'dblink-idem-1',
+    'Dblink Buyer', '998908880088', 1,
+    15000000, 0, 0, 15000000,
+    'placed', 'unpaid', 'confirmed', 'cod',
+    'Toshkent shahri', 'Chilonzor tumani', 'Qatortol 1'
+  ),
+  (
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+    'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+    'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+    'dblink-tok-2', 'dblink-idem-2',
+    'Dblink Buyer', '998908880088', 1,
+    15000000, 0, 0, 15000000,
+    'placed', 'unpaid', 'confirmed', 'cod',
+    'Toshkent shahri', 'Chilonzor tumani', 'Qatortol 2'
+  );
+
+do $$
+declare
+  v_ws uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+  v_o_b uuid := 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2';
+  v_s_b uuid;
+begin
+  select shipment_id into v_s_b from public.request_pochta_shipment(
+    v_ws, v_o_b, 99088, 'Toshkent shahri', 'Chilonzor tumani', 'telegram:Op1', null
+  );
+  perform public.complete_pochta_create(v_ws, v_s_b, '12#DBLINK', null, 'created', null);
+  perform public.apply_pochta_status(v_ws, v_s_b, 'picked_up', false, '2026-12-22T10:05:00Z'::timestamptz, 150000, null, 0, null);
+end $$;
+
+commit;
+
+do $$
+declare
+  v_ws uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+  v_o_a uuid := 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1';
+  v_o_b uuid := 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2';
+  v_s_b uuid;
+  v_cnt int;
+  v_pay int;
+  v_pur int;
+begin
+  select id into v_s_b from public.pochta_shipments where order_id = v_o_b;
+
+  -- Parallel Test A: 2 operator bir vaqtda request_pochta_shipment chaqiradi -> 1 jo'natma
+  perform public.dblink_connect('c1', 'dbname=postgres user=postgres');
+  perform public.dblink_connect('c2', 'dbname=postgres user=postgres');
+
+  perform public.dblink_send_query(
+    'c1',
+    format('select changed, already_open from public.request_pochta_shipment(%L, %L, 99088, %L, %L, %L, null)',
+      v_ws, v_o_a, 'Toshkent shahri', 'Chilonzor tumani', 'telegram:Op1')
+  );
+  perform public.dblink_send_query(
+    'c2',
+    format('select changed, already_open from public.request_pochta_shipment(%L, %L, 99088, %L, %L, %L, null)',
+      v_ws, v_o_a, 'Toshkent shahri', 'Chilonzor tumani', 'telegram:Op2')
+  );
+
+  perform * from public.dblink_get_result('c1') as t(changed boolean, already_open boolean);
+  perform * from public.dblink_get_result('c1') as t(res text);
+  perform * from public.dblink_get_result('c2') as t(changed boolean, already_open boolean);
+  perform * from public.dblink_get_result('c2') as t(res text);
+
+  select count(*) into v_cnt from public.pochta_shipments where order_id = v_o_a;
+  if v_cnt <> 1 then
+    raise exception 'SMOKE_M30B_FAIL: dblink parallel request_pochta_shipment da % ta jo''natma ochildi', v_cnt;
+  end if;
+
+  -- Parallel Test B: operator deliver + pochta delivered bir vaqtda -> 1 to'lov, 1 Purchase
+  perform public.dblink_send_query(
+    'c1',
+    format('select changed from public.apply_fulfillment_action(%L, %L, %L, %L, null, null)',
+      v_ws, v_o_b, 'deliver', 'admin:ops@sellera.uz')
+  );
+  perform public.dblink_send_query(
+    'c2',
+    format('select public.apply_pochta_status(%L, %L, %L, false, %L, 150000, null, 1, null)',
+      v_ws, v_s_b, 'delivered', '2026-12-22T11:00:00Z')
+  );
+
+  perform * from public.dblink_get_result('c1') as t(changed boolean);
+  perform * from public.dblink_get_result('c1') as t(res text);
+  perform * from public.dblink_get_result('c2') as t(res jsonb);
+  perform * from public.dblink_get_result('c2') as t(res text);
+
+  perform public.dblink_disconnect('c1');
+  perform public.dblink_disconnect('c2');
+
+  select count(*) into v_pay from public.payments where order_id = v_o_b and provider = 'cash';
+  select count(*) into v_pur from public.outbox where order_id = v_o_b and dedupe_key = 'capi:Purchase:' || v_o_b::text;
+  if v_pay <> 1 or v_pur <> 1 then
+    raise exception 'SMOKE_M30B_FAIL: dblink parallel delivered da payments=%, purchases=%', v_pay, v_pur;
+  end if;
+
+  raise notice 'SMOKE_M30B_DBLINK_OK';
+end $$;
+
+-- Dblink seed tozalash
+delete from public.outbox where workspace_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+delete from public.order_events where workspace_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+delete from public.payments where workspace_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+delete from public.pochta_shipments where workspace_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+delete from public.orders where workspace_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+delete from public.integrations where workspace_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+delete from public.customers where workspace_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+delete from public.funnels where workspace_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+delete from public.products where workspace_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+delete from public.workspaces where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+delete from public.pochta_districts where id = 99088;
+

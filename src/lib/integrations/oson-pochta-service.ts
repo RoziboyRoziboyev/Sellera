@@ -693,7 +693,7 @@ export async function setOsonPochtaAutoDeliver(
 ): Promise<{ ok: true; autoDeliver: boolean } | MutationFailure> {
   const { data: existing, error: loadErr } = await db
     .from("integrations")
-    .select("id, status, config")
+    .select("id, status, config, secret_id")
     .eq("workspace_id", options.workspaceId)
     .eq("provider", "oson_pochta")
     .maybeSingle();
@@ -719,8 +719,31 @@ export async function setOsonPochtaAutoDeliver(
     !Array.isArray(existing.config)
       ? (existing.config as Record<string, unknown>)
       : {};
-  const prevValue = prevCfg.auto_deliver === true;
   const nextValue = Boolean(options.autoDeliver);
+
+  // Item 11: auto_deliver ni yoqish faqat "Ulangan" holatida mumkin (o'chirish har doim mumkin)
+  if (nextValue) {
+    const hasSecretId = Boolean(existing.secret_id);
+    const visibleState = computeOsonPochtaVisibleState({
+      status: String(existing.status),
+      hasSecretId,
+      hasApiKey: hasSecretId && prevCfg.has_api_key === true,
+      keyVerifiedAt:
+        typeof prevCfg.key_verified_at === "string"
+          ? prevCfg.key_verified_at
+          : null,
+      hasWebhookSecret: hasSecretId && prevCfg.has_webhook_secret === true,
+    });
+    if (visibleState !== "connected") {
+      return {
+        ok: false,
+        code: "VALIDATION",
+        error: "auto_deliver faqat Oson Pochta to'liq ulanganda yoqiladi",
+      };
+    }
+  }
+
+  const prevValue = prevCfg.auto_deliver === true;
 
   const { data: patched, error: patchErr } = await db.rpc(
     "patch_integration_config",

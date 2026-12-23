@@ -1102,6 +1102,13 @@ export async function applyAdminFulfillmentAction(
   });
 
   if (error) {
+    if (error.message.includes("SHIPMENT_ACTIVE")) {
+      return {
+        ok: false,
+        code: "CONFLICT",
+        error: "Avval pochtadagi jo'natmani bekor qiling",
+      };
+    }
     if (error.message.includes("PAYMENT_IN_PROGRESS")) {
       return {
         ok: false,

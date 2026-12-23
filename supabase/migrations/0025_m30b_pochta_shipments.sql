@@ -45,7 +45,8 @@ alter table public.pochta_shipments enable row level security;
 revoke all on table public.pochta_shipments from public, anon, authenticated;
 grant select, insert, update, delete on table public.pochta_shipments to service_role;
 
--- 2) orders qulf triggeri: ochiq pochta jo'natmasi bor paytda bekor qilish va manzil/mijoz tahririni bloklaydi
+-- 2) orders qulf triggeri: ochiq pochta jo'natmasi bor paytda (new/confirmed/shipped)
+-- bekor qilish, manzil/mijoz tahriri va creating/created paytida shipped ga o'tishni bloklaydi
 create or replace function public.guard_orders_active_pochta_shipment()
 returns trigger
 language plpgsql
@@ -53,6 +54,10 @@ security definer
 set search_path = public
 as $$
 begin
+  if old.fulfillment_status not in ('new', 'confirmed', 'shipped') then
+    return new;
+  end if;
+
   if (
     (new.fulfillment_status = 'cancelled' and old.fulfillment_status is distinct from 'cancelled')
     or new.customer_name is distinct from old.customer_name
@@ -67,6 +72,18 @@ begin
     where ps.order_id = old.id
       and ps.state in ('creating', 'active')
   ) then
+    raise exception 'SHIPMENT_ACTIVE' using errcode = '22023';
+  end if;
+
+  if old.fulfillment_status = 'confirmed'
+     and new.fulfillment_status = 'shipped'
+     and exists (
+       select 1
+       from public.pochta_shipments ps
+       where ps.order_id = old.id
+         and ps.state in ('creating', 'active')
+         and (ps.state = 'creating' or coalesce(ps.pochta_status, 'created') = 'created')
+     ) then
     raise exception 'SHIPMENT_ACTIVE' using errcode = '22023';
   end if;
 
@@ -882,14 +899,16 @@ begin
     return false;
   end if;
 
+  -- Item 5: complete_pochta_create har doim pochta_status='created', remote_updated_at=null yozadi;
+  -- kelgan status 'created' bo'lmasa shu tranzaksiyada pochta.sync navbatga qo'yiladi.
   update public.pochta_shipments ps
   set
     state = 'active',
     tracking = v_tracking,
     tracking_url = v_url,
-    pochta_status = v_status,
+    pochta_status = 'created',
     error_code = null,
-    remote_updated_at = coalesce(p_remote_updated_at, ps.remote_updated_at),
+    remote_updated_at = null,
     last_synced_at = v_now,
     updated_at = v_now
   where ps.id = p_shipment_id
@@ -928,6 +947,18 @@ begin
     'tg:edit:pochta_ok:' || v_event_id::text
   )
   on conflict (dedupe_key) do nothing;
+
+  if v_status <> 'created' then
+    insert into public.outbox (workspace_id, topic, order_id, payload, dedupe_key)
+    values (
+      p_workspace_id,
+      'pochta.sync',
+      v_order_id,
+      jsonb_build_object('shipment_id', p_shipment_id, 'source', 'create_status'),
+      'pochta:sync:init:' || p_shipment_id::text
+    )
+    on conflict (dedupe_key) do nothing;
+  end if;
 
   return true;
 end;
@@ -1175,7 +1206,7 @@ begin
 
   if not found
      or v_ship.tracking is null
-     or coalesce(v_ship.pochta_status, 'created') <> 'created' then
+     or (not v_ship.is_test and coalesce(v_ship.pochta_status, 'created') <> 'created') then
     raise exception 'SHIPMENT_NOT_CANCELLABLE' using errcode = '22023';
   end if;
 
@@ -1507,17 +1538,39 @@ begin
     end if;
   end if;
 
+  -- Item 2: buyurtmani FAQAT state='active' jo'natma o'zgartiradi.
+  -- Boshqa state'da (failed/detached/cancelled/delivered/returned/creating) faqat pochta_status va last_synced_at yangilanadi.
+  if v_ship.state <> 'active' then
+    update public.pochta_shipments ps
+    set
+      pochta_status = v_status,
+      tracking_url = v_url,
+      remote_updated_at = coalesce(p_remote_updated_at, ps.remote_updated_at),
+      last_synced_at = v_now,
+      updated_at = v_now
+    where ps.id = p_shipment_id;
+
+    if v_status in ('delivered', 'returned') and v_ship.state <> v_status then
+      perform public.enqueue_pochta_ops_alert(
+        p_workspace_id,
+        v_order.id,
+        'pochta_outcome_conflict',
+        v_ship.state || '_vs_' || v_status
+      );
+    end if;
+
+    return jsonb_build_object('changed', false, 'reason', 'shipment_not_active', 'parcel_state', v_ship.state);
+  end if;
+
   -- state = POSILKA holati (buyurtmaniki emas)
-  if v_ship.state in ('delivered', 'returned', 'cancelled') then
-    v_next_state := v_ship.state;
-  elsif v_status = 'delivered' then
+  if v_status = 'delivered' then
     v_next_state := 'delivered';
   elsif v_status = 'returned' then
     v_next_state := 'returned';
   elsif v_status = 'cancelled' then
     v_next_state := 'cancelled';
   else
-    v_next_state := case when v_ship.state = 'creating' then 'active' else v_ship.state end;
+    v_next_state := v_ship.state;
   end if;
 
   v_ts_key := coalesce(extract(epoch from p_remote_updated_at)::bigint::text, extract(epoch from v_now)::bigint::text);
@@ -1648,6 +1701,17 @@ begin
     'picked_up', 'at_warehouse', 'sorting', 'in_transit',
     'at_branch', 'out_for_delivery', 'delivery_failed', 'returning'
   ) then
+    -- Item 1: pochta_status ni ship chaqirishdan OLDIN yozamiz (trigger urilmasin)
+    update public.pochta_shipments ps
+    set
+      state = v_next_state,
+      pochta_status = v_status,
+      tracking_url = v_url,
+      remote_updated_at = coalesce(p_remote_updated_at, ps.remote_updated_at),
+      last_synced_at = v_now,
+      updated_at = v_now
+    where ps.id = p_shipment_id;
+
     if v_order.stage = 'placed' and v_order.fulfillment_status = 'confirmed' then
       perform * from public.apply_fulfillment_action(
         p_workspace_id,
@@ -1658,16 +1722,6 @@ begin
         null
       );
     end if;
-
-    update public.pochta_shipments ps
-    set
-      state = v_next_state,
-      pochta_status = v_status,
-      tracking_url = v_url,
-      remote_updated_at = coalesce(p_remote_updated_at, ps.remote_updated_at),
-      last_synced_at = v_now,
-      updated_at = v_now
-    where ps.id = p_shipment_id;
 
     if v_status = 'delivery_failed' then
       insert into public.outbox (workspace_id, topic, order_id, payload, dedupe_key)
@@ -1698,6 +1752,17 @@ begin
   end if;
 
   if v_status = 'returned' then
+    -- Item 1: pochta_status ni ship/return chaqirishdan OLDIN yozamiz
+    update public.pochta_shipments ps
+    set
+      state = 'returned',
+      pochta_status = 'returned',
+      tracking_url = v_url,
+      remote_updated_at = coalesce(p_remote_updated_at, ps.remote_updated_at),
+      last_synced_at = v_now,
+      updated_at = v_now
+    where ps.id = p_shipment_id;
+
     if v_order.stage = 'placed' and v_order.fulfillment_status = 'confirmed' then
       perform * from public.apply_fulfillment_action(
         p_workspace_id, v_order.id, 'ship', 'pochta:Oson Pochta', null, null
@@ -1710,16 +1775,6 @@ begin
         p_workspace_id, v_order.id, 'return', 'pochta:Oson Pochta', null, null
       );
     end if;
-
-    update public.pochta_shipments ps
-    set
-      state = 'returned',
-      pochta_status = 'returned',
-      tracking_url = v_url,
-      remote_updated_at = coalesce(p_remote_updated_at, ps.remote_updated_at),
-      last_synced_at = v_now,
-      updated_at = v_now
-    where ps.id = p_shipment_id;
 
     insert into public.outbox (workspace_id, topic, order_id, payload, dedupe_key)
     values (
@@ -1735,13 +1790,6 @@ begin
   end if;
 
   if v_status = 'delivered' then
-    if v_order.stage = 'placed' and v_order.fulfillment_status = 'confirmed' then
-      perform * from public.apply_fulfillment_action(
-        p_workspace_id, v_order.id, 'ship', 'pochta:Oson Pochta', null, null
-      );
-      select * into v_order from public.orders o where o.id = v_order.id;
-    end if;
-
     select coalesce((i.config ->> 'auto_deliver')::boolean, false)
     into v_auto_deliver
     from public.integrations i
@@ -1755,7 +1803,7 @@ begin
       or (p_cod_amount_uzs * 100 <> v_ship.cod_tiyin)
       or (v_ship.cod_tiyin <> v_order.cod_tiyin);
 
-    -- state = 'delivered' har doim yoziladi (auto_deliver o'chiq yoki farq bo'lsa ham)
+    -- Item 1: pochta_status va state='delivered' ni ship/deliver chaqirishdan OLDIN yozamiz
     update public.pochta_shipments ps
     set
       state = 'delivered',
@@ -1770,6 +1818,13 @@ begin
       last_synced_at = v_now,
       updated_at = v_now
     where ps.id = p_shipment_id;
+
+    if v_order.stage = 'placed' and v_order.fulfillment_status = 'confirmed' then
+      perform * from public.apply_fulfillment_action(
+        p_workspace_id, v_order.id, 'ship', 'pochta:Oson Pochta', null, null
+      );
+      select * into v_order from public.orders o where o.id = v_order.id;
+    end if;
 
     if v_has_partial or v_cod_mismatch then
       perform public.enqueue_pochta_ops_alert(

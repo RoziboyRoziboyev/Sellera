@@ -25,6 +25,7 @@ export const SUPPORTED_POCHTA_OUTBOX_TOPICS = [
 export const POCHTA_GEO_TIMEOUT_MS = 6_000;
 export const POCHTA_ROW_BUDGET_MS = 6_000;
 export const POCHTA_MIN_POST_BUDGET_MS = 3_000;
+export const POCHTA_CREATE_CANCEL_MAX_ATTEMPTS = 5;
 export const POCHTA_GEO_MAX_RESPONSE_BYTES = 1024 * 1024; // 1 MB
 export const POCHTA_CANCEL_REASON = "Sotuvchi bekor qildi";
 export const POCHTA_UNAVAILABLE_MSG = "Oson Pochta javob bermayapti";
@@ -502,11 +503,6 @@ async function readBoundedText(response: Response): Promise<string> {
   return text;
 }
 
-async function readBoundedJson(response: Response): Promise<unknown> {
-  const text = await readBoundedText(response);
-  return JSON.parse(text) as unknown;
-}
-
 function parsePochtaErrorResponse(text: string): {
   code: string | null;
   fieldNames: string[];
@@ -528,20 +524,23 @@ function parsePochtaErrorResponse(text: string): {
   }
 }
 
-async function fetchPochtaWithTimeout(
+// Item 6: taymer sarlavha + tana o'qishining HAMMASINI qamrab oladi
+async function fetchAndReadPochta(
   fetchImpl: typeof fetch,
   url: string,
   init: RequestInit,
   timeoutMs: number,
-): Promise<Response> {
+): Promise<{ status: number; headers: Headers; bodyText: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.max(1, timeoutMs));
   try {
-    return await fetchImpl(url, {
+    const res = await fetchImpl(url, {
       ...init,
       redirect: "manual",
       signal: controller.signal,
     });
+    const bodyText = await readBoundedText(res);
+    return { status: res.status, headers: res.headers, bodyText };
   } finally {
     clearTimeout(timer);
   }
@@ -595,7 +594,7 @@ async function fetchGeoJson(
     return { kind: "unavailable" };
   }
 
-  const data = await readBoundedJson(res);
+  const data = JSON.parse(await readBoundedText(res)) as unknown;
   return { kind: "ok", data };
 }
 
@@ -850,15 +849,16 @@ async function searchShipmentByExternalRef(params: {
   const { fetchImpl, store, integration, ship, expectedReceiverPhone, timeoutMs } =
     params;
 
-  let res: Response;
+  let res: { status: number; headers: Headers; bodyText: string };
   try {
-    res = await fetchPochtaWithTimeout(
+    res = await fetchAndReadPochta(
       fetchImpl,
       `${POCHTA_BASE_URL}/cabinet/shipments?external_ref=${encodeURIComponent(ship.externalRef)}`,
       {
         method: "GET",
         headers: {
           "X-Api-Key": integration.apiKey!,
+          "X-Lang": "uz",
           Accept: "application/json",
         },
       },
@@ -907,7 +907,7 @@ async function searchShipmentByExternalRef(params: {
 
   let parsed: ReturnType<typeof pochtaSearchEnvelopeSchema.safeParse>;
   try {
-    const raw = await readBoundedJson(res);
+    const raw = JSON.parse(res.bodyText) as unknown;
     parsed = pochtaSearchEnvelopeSchema.safeParse(raw);
   } catch {
     return {
@@ -997,15 +997,23 @@ async function handlePochtaCreate(
   // Fix #8: qatorga umumiy 6 s byudjet
   const deadlineMs = nowFn() + POCHTA_ROW_BUDGET_MS;
 
-  // Fix #7: POST dan oldin bazadan qayta o'qish
+  // Fix #7 + Item 1 + Item 11: POST dan oldin bazadan qayta o'qish
   const ship = await store.getShipmentForHandler(row.workspace_id, shipmentId);
+  if (!ship || ship.state !== "creating") {
+    return { outcome: "done", note: "no_longer_creating" };
+  }
   if (
-    !ship ||
-    ship.state !== "creating" ||
+    typeof row.payload?.attempt_no === "number" &&
+    row.payload.attempt_no !== ship.attemptNo
+  ) {
+    return { outcome: "done", note: "stale_attempt" };
+  }
+  if (
     ship.orderStage !== "placed" ||
     ship.orderFulfillmentStatus !== "confirmed"
   ) {
-    return { outcome: "done", note: "no_longer_creating" };
+    await store.failShipment(ship.workspaceId, ship.id, "order_not_confirmed");
+    return { outcome: "done", note: "order_not_confirmed" };
   }
 
   if (isErasedPhone(ship.orderCustomerPhone)) {
@@ -1078,18 +1086,24 @@ async function handlePochtaCreate(
     };
   }
 
-  // Fix #7: POST dan oldin holatni yana bir bor tekshirish (qidiruv paytida ajratilgan bo'lishi mumkin)
+  // Fix #7 + Item 1: POST dan oldin holatni yana bir bor tekshirish
   const freshShip = await store.getShipmentForHandler(
     row.workspace_id,
     shipmentId,
   );
+  if (!freshShip || freshShip.state !== "creating") {
+    return { outcome: "done", note: "no_longer_creating" };
+  }
   if (
-    !freshShip ||
-    freshShip.state !== "creating" ||
     freshShip.orderStage !== "placed" ||
     freshShip.orderFulfillmentStatus !== "confirmed"
   ) {
-    return { outcome: "done", note: "no_longer_creating" };
+    await store.failShipment(
+      freshShip.workspaceId,
+      freshShip.id,
+      "order_not_confirmed",
+    );
+    return { outcome: "done", note: "order_not_confirmed" };
   }
 
   const description = ship.offerTitle
@@ -1114,15 +1128,16 @@ async function handlePochtaCreate(
   }
 
   // 2-qadam: POST /cabinet/shipments (Idempotency-Key = <id>:<attempt_no>)
-  let res: Response;
+  let res: { status: number; headers: Headers; bodyText: string };
   try {
-    res = await fetchPochtaWithTimeout(
+    res = await fetchAndReadPochta(
       fetchImpl,
       `${POCHTA_BASE_URL}/cabinet/shipments`,
       {
         method: "POST",
         headers: {
           "X-Api-Key": integration.apiKey,
+          "X-Lang": "uz",
           "Content-Type": "application/json",
           Accept: "application/json",
           "Idempotency-Key": `${ship.id}:${ship.attemptNo}`,
@@ -1142,7 +1157,7 @@ async function handlePochtaCreate(
   if (res.status === 200 || res.status === 201) {
     let parsed: ReturnType<typeof pochtaSingleEnvelopeSchema.safeParse>;
     try {
-      const raw = await readBoundedJson(res);
+      const raw = JSON.parse(res.bodyText) as unknown;
       parsed = pochtaSingleEnvelopeSchema.safeParse(raw);
     } catch {
       return {
@@ -1203,7 +1218,7 @@ async function handlePochtaCreate(
     };
   }
 
-  const errText = await readBoundedText(res).catch(() => "");
+  const errText = res.bodyText;
   const errInfo = parsePochtaErrorResponse(errText);
 
   // Fix #5: 409 duplicate_external_ref dan keyin qidiruv faqat 1 marta
@@ -1297,15 +1312,16 @@ async function handlePochtaCancel(
     return { outcome: "done", note: "not_connected" };
   }
 
-  let res: Response;
+  let res: { status: number; headers: Headers; bodyText: string };
   try {
-    res = await fetchPochtaWithTimeout(
+    res = await fetchAndReadPochta(
       fetchImpl,
       `${POCHTA_BASE_URL}/cabinet/shipments/${encodeURIComponent(ship.tracking)}/cancel`,
       {
         method: "POST",
         headers: {
           "X-Api-Key": integration.apiKey,
+          "X-Lang": "uz",
           "Content-Type": "application/json",
           Accept: "application/json",
         },
@@ -1339,14 +1355,18 @@ async function handlePochtaCancel(
     };
   }
   if (res.status === 409) {
-    const errText = await readBoundedText(res).catch(() => "");
-    const errInfo = parsePochtaErrorResponse(errText);
+    const errInfo = parsePochtaErrorResponse(res.bodyText);
     if (errInfo.code === "already_cancelled") {
       await store.completeCancel(ship.workspaceId, ship.id, "cancelled");
       return { outcome: "done", note: "already_cancelled" };
     }
     if (errInfo.code === "not_cancellable") {
-      await store.completeCancel(ship.workspaceId, ship.id, "not_cancellable");
+      // Item 4: sinov jo'natmasi not_cancellable bo'lsa ham baribir cancelled
+      await store.completeCancel(
+        ship.workspaceId,
+        ship.id,
+        ship.isTest ? "cancelled" : "not_cancellable",
+      );
       return { outcome: "done", note: "not_cancellable" };
     }
     await store.completeCancel(ship.workspaceId, ship.id, "dead");
@@ -1397,15 +1417,16 @@ async function handlePochtaSync(
     return { outcome: "done", note: "not_connected" };
   }
 
-  let res: Response;
+  let res: { status: number; headers: Headers; bodyText: string };
   try {
-    res = await fetchPochtaWithTimeout(
+    res = await fetchAndReadPochta(
       fetchImpl,
       `${POCHTA_BASE_URL}/cabinet/shipments/${encodeURIComponent(ship.tracking)}`,
       {
         method: "GET",
         headers: {
           "X-Api-Key": integration.apiKey,
+          "X-Lang": "uz",
           Accept: "application/json",
         },
       },
@@ -1451,7 +1472,7 @@ async function handlePochtaSync(
 
   let parsed: ReturnType<typeof pochtaSingleEnvelopeSchema.safeParse>;
   try {
-    const raw = await readBoundedJson(res);
+    const raw = JSON.parse(res.bodyText) as unknown;
     parsed = pochtaSingleEnvelopeSchema.safeParse(raw);
   } catch {
     return {

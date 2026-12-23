@@ -467,9 +467,7 @@ export async function POST(request: Request): Promise<Response> {
 
       const { data: orderRow, error: orderErr } = await db
         .from("orders")
-        .select(
-          "id, stage, fulfillment_status, region, district, address, pochta_shipments(state)",
-        )
+        .select("id, stage, fulfillment_status, region, district, address")
         .eq("id", orderId)
         .eq("workspace_id", ws.id)
         .maybeSingle();
@@ -559,37 +557,46 @@ export async function POST(request: Request): Promise<Response> {
 
       const actor = formatTelegramActor(cq.from);
 
-      // Fix #12: ochiq pochta jo'natmasi paytida eski "Jo'natildi", "Bekor" va sabab tugmalarini rad etish
+      // Item 10 + Fix #12: ochiq pochta jo'natmasi tekshiruvi alohida so'rovda va faqat ship/cancel/cxr uchun;
+      // xato bersa log yozib davom etamiz (bazadagi triggerning o'zi himoya qiladi).
       if (
         action === "ship" ||
         action === "cancel" ||
         action === "cancel_reason"
       ) {
-        const rawShips = (
-          orderRow as { pochta_shipments?: unknown }
-        ).pochta_shipments;
-        const shipList = Array.isArray(rawShips)
-          ? rawShips
-          : rawShips && typeof rawShips === "object"
-            ? [rawShips]
-            : [];
-        const hasOpenShipment = shipList.some((item) => {
-          if (!item || typeof item !== "object") return false;
-          const st = (item as { state?: unknown }).state;
-          return st === "creating" || st === "active";
-        });
-        if (hasOpenShipment) {
-          const activePayload = {
-            method: "answerCallbackQuery",
-            callback_query_id: cq.id,
-            text: POCHTA_SHIPMENT_ACTIVE_ERROR,
-            show_alert: true,
-          };
-          await finalizeWebhookLog(logId, {
-            workspace_id: workspaceIdForLog,
-            response: activePayload,
-          });
-          return Response.json(activePayload);
+        try {
+          const { data: openShip, error: openShipErr } = await db
+            .from("pochta_shipments")
+            .select("id")
+            .eq("workspace_id", ws.id)
+            .eq("order_id", orderId)
+            .in("state", ["creating", "active"])
+            .limit(1)
+            .maybeSingle();
+
+          if (openShipErr) {
+            console.error(
+              "[telegram] pochta_shipments tekshiruvi xatosi:",
+              openShipErr.message,
+            );
+          } else if (openShip) {
+            const activePayload = {
+              method: "answerCallbackQuery",
+              callback_query_id: cq.id,
+              text: POCHTA_SHIPMENT_ACTIVE_ERROR,
+              show_alert: true,
+            };
+            await finalizeWebhookLog(logId, {
+              workspace_id: workspaceIdForLog,
+              response: activePayload,
+            });
+            return Response.json(activePayload);
+          }
+        } catch (err) {
+          console.error(
+            "[telegram] pochta_shipments tekshiruvi xatosi:",
+            err instanceof Error ? err.message : "Noma'lum xato",
+          );
         }
       }
 

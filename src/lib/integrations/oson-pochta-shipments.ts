@@ -70,8 +70,11 @@ const POCHTA_ERROR_MESSAGES: Record<string, string> = {
   ref_taken: "Buyurtma kodi band, qayta urinish yangi kod ochadi",
   auth_failed: "Oson Pochta API kaliti qabul qilinmadi",
   not_connected: "Oson Pochta ulanishi faol emas",
-  pochta_unavailable: "Oson Pochta javob bermayapti",
-  ref_mismatch: "Oson Pochtada shu raqam bilan boshqa jo'natma bor",
+  pochta_unavailable:
+    "Oson Pochta javob bermadi. Jo'natma ochilgan bo'lishi mumkin: pochta kabinetini tekshiring",
+  ref_mismatch:
+    "Oson Pochtada eski ma'lumotli jo'natma bor. Uni pochta kabinetida bekor qiling, keyin qayta urining",
+  order_not_confirmed: "Buyurtma tasdiqlangan holatda emas",
   remote_not_found: "Jo'natma Oson Pochtada topilmadi",
   test_mode_mismatch: "Jo'natma sinov rejimi mos kelmadi",
   customer_erased: "O'chirilgan mijoz buyurtmasini yuborib bo'lmaydi",
@@ -119,10 +122,14 @@ export function formatPochtaStateLabel(state: string | null | undefined): string
  */
 export function formatPochtaShipmentError(
   errorCode: string | null | undefined,
+  externalRef?: string | null,
 ): string | null {
   if (!errorCode) return null;
   const key = errorCode.trim().toLowerCase();
   if (!key) return null;
+  if (key === "ref_mismatch" && externalRef && externalRef.trim()) {
+    return `Oson Pochtada eski ma'lumotli jo'natma bor (${externalRef.trim()}). Uni pochta kabinetida bekor qiling, keyin qayta urining`;
+  }
   return POCHTA_ERROR_MESSAGES[key] ?? "Jo'natma yaratishda xatolik yuz berdi";
 }
 

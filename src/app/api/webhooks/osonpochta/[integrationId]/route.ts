@@ -220,24 +220,29 @@ export async function POST(
     }
 
     const payload = body.value as Record<string, unknown>;
+    const isTestEvent = isOsonPochtaTestWebhook(request.headers, payload);
 
-    // 9) Sinov hodisasi -> 200, boshqa hech narsa qilinmaydi
-    if (isOsonPochtaTestWebhook(request.headers, payload)) {
-      await finalizeWebhookLog(db, logId, {
-        response: { ok: true, test: true },
-      });
-      return Response.json({ ok: true });
-    }
-
-    // 10) Haqiqiy shipment.status: faqat shu do'konning treki topilsa pochta.sync navbatga qo'yiladi
+    // Item 9: shipment.status -> tracking, topilmasa data.external_ref bo'yicha shu workspace'da qidirish;
+    // evt id 1–100 belgi; SINOV hodisasi faqat is_test=true jo'natmaga aynan mos kelsa pochta.sync yozadi.
     if (payload.type !== "shipment.status") {
       await finalizeWebhookLog(db, logId, {
-        response: { ok: true, ignored: true },
+        response: isTestEvent
+          ? { ok: true, test: true }
+          : { ok: true, ignored: true },
       });
       return Response.json({ ok: true });
     }
 
     const evtId = typeof payload.id === "string" ? payload.id.trim() : "";
+    if (!evtId || evtId.length > 100) {
+      await finalizeWebhookLog(db, logId, {
+        response: isTestEvent
+          ? { ok: true, test: true }
+          : { ok: true, ignored: true, reason: "invalid_event_id" },
+      });
+      return Response.json({ ok: true });
+    }
+
     const dataObj =
       payload.data &&
       typeof payload.data === "object" &&
@@ -248,32 +253,80 @@ export async function POST(
       dataObj && typeof dataObj.tracking === "string"
         ? dataObj.tracking.trim()
         : "";
+    const externalRef =
+      dataObj && typeof dataObj.external_ref === "string"
+        ? dataObj.external_ref.trim()
+        : "";
 
-    if (!evtId || !tracking) {
+    if (!tracking && !externalRef) {
       await finalizeWebhookLog(db, logId, {
-        response: { ok: true, ignored: true, reason: "missing_tracking_or_id" },
+        response: isTestEvent
+          ? { ok: true, test: true }
+          : { ok: true, ignored: true, reason: "missing_tracking_or_ref" },
       });
       return Response.json({ ok: true });
     }
 
-    const { data: shipRow, error: shipErr } = await db
-      .from("pochta_shipments")
-      .select("id, order_id")
-      .eq("workspace_id", workspaceId)
-      .eq("tracking", tracking)
-      .order("seq", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    let shipRow: { id: string; order_id: string; is_test: boolean } | null = null;
+    if (tracking) {
+      const { data: byTracking, error: trackErr } = await db
+        .from("pochta_shipments")
+        .select("id, order_id, is_test")
+        .eq("workspace_id", workspaceId)
+        .eq("tracking", tracking)
+        .order("seq", { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-    if (shipErr) {
-      await finalizeWebhookLog(db, logId, { error: "shipment_lookup_error" });
-      return Response.json({ ok: false }, { status: 500 });
+      if (trackErr) {
+        await finalizeWebhookLog(db, logId, { error: "shipment_lookup_error" });
+        return Response.json({ ok: false }, { status: 500 });
+      }
+      if (byTracking) {
+        shipRow = {
+          id: String(byTracking.id),
+          order_id: String(byTracking.order_id),
+          is_test: Boolean(byTracking.is_test),
+        };
+      }
+    }
+
+    if (!shipRow && externalRef) {
+      const { data: byRef, error: refErr } = await db
+        .from("pochta_shipments")
+        .select("id, order_id, is_test")
+        .eq("workspace_id", workspaceId)
+        .eq("external_ref", externalRef)
+        .order("seq", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (refErr) {
+        await finalizeWebhookLog(db, logId, { error: "shipment_lookup_error" });
+        return Response.json({ ok: false }, { status: 500 });
+      }
+      if (byRef) {
+        shipRow = {
+          id: String(byRef.id),
+          order_id: String(byRef.order_id),
+          is_test: Boolean(byRef.is_test),
+        };
+      }
     }
 
     if (!shipRow) {
-      // Notanish yoki boshqa do'kon treki -> 200, faqat log
       await finalizeWebhookLog(db, logId, {
-        response: { ok: true, ignored: true, reason: "unknown_tracking" },
+        response: isTestEvent
+          ? { ok: true, test: true, ignored: true }
+          : { ok: true, ignored: true, reason: "unknown_tracking" },
+      });
+      return Response.json({ ok: true });
+    }
+
+    // Item 9(b): imzosi to'g'ri SINOV hodisasi faqat is_test=true jo'natmaga aynan mos kelsa pochta.sync yozadi
+    if (isTestEvent && !shipRow.is_test) {
+      await finalizeWebhookLog(db, logId, {
+        response: { ok: true, test: true, ignored: true },
       });
       return Response.json({ ok: true });
     }
@@ -282,8 +335,8 @@ export async function POST(
       {
         workspace_id: workspaceId,
         topic: "pochta.sync",
-        order_id: String(shipRow.order_id),
-        payload: { shipment_id: String(shipRow.id), source: "webhook" },
+        order_id: shipRow.order_id,
+        payload: { shipment_id: shipRow.id, source: "webhook" },
         dedupe_key: `pochta:sync:${integrationId}:${evtId}`,
       },
       { onConflict: "dedupe_key", ignoreDuplicates: true },
@@ -294,7 +347,9 @@ export async function POST(
     }
 
     await finalizeWebhookLog(db, logId, {
-      response: { ok: true, enqueued: true },
+      response: isTestEvent
+        ? { ok: true, test: true, enqueued: true }
+        : { ok: true, enqueued: true },
     });
     return Response.json({ ok: true });
   } catch {
