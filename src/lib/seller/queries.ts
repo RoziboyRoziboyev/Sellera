@@ -1208,6 +1208,8 @@ export async function getSellerConnections(
       .eq("workspace_id", workspaceId)
       .in("topic", ["telegram.send", "telegram.edit", "telegram.reply"])
       .eq("status", "done")
+      // "no_chat" va "skipped" ham done, lekin yuborilmagan: haqiqiysida last_error bo'sh
+      .is("last_error", null)
       .order("id", { ascending: false })
       .limit(1)
       .maybeSingle(),

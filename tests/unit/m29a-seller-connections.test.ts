@@ -581,6 +581,13 @@ describe("M29 PR-A: Seller connections & security", () => {
               eq: () => ({
                 in: () => ({
                   eq: () => ({
+                    is: () => ({
+                      order: () => ({
+                        limit: () => ({
+                          maybeSingle: async () => ({ data: null, error: null }),
+                        }),
+                      }),
+                    }),
                     order: () => ({
                       limit: () => ({
                         maybeSingle: async () => ({ data: null, error: null }),
