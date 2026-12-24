@@ -92,7 +92,8 @@ export async function loadReadinessInput(
       db
         .from("workspace_members")
         .select("user_id", { count: "exact", head: true })
-        .eq("workspace_id", workspaceId),
+        .eq("workspace_id", workspaceId)
+        .neq("role", "operator"),
     ),
     countOf(
       db

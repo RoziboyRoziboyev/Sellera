@@ -3,11 +3,17 @@ import type { WorkspaceAccess } from "@/lib/access";
 import { isAllowedAdminEmail } from "@/lib/admin/auth";
 
 export const E2E_SELLER_COOKIE_NAME = "sellera_e2e_seller";
+export const E2E_OPERATOR_COOKIE_VALUE = "operator";
 export const E2E_SELLER_ACTOR_EMAIL = "e2e-seller@sellera.test";
 export const E2E_SELLER_USER_ID = "00000000-0000-4000-8000-00000000e2e1";
 export const E2E_SELLER_WORKSPACE_ID = "00000000-0000-4000-8000-00000000e2e2";
 
-export type SellerRole = "owner" | "admin" | "marketer" | "viewer";
+export type SellerRole = "owner" | "admin" | "marketer" | "viewer" | "operator";
+
+/** Operator faqat ochiq belgilangan sahifa va amallarga kiradi */
+export function isOperator(session: { role: SellerRole }): boolean {
+  return session.role === "operator";
+}
 
 export interface SellerSession {
   userId: string;
@@ -81,7 +87,7 @@ export function isE2ESellerCookieAllowed(input: {
   if (!input.e2eEnabled) return false;
   if (input.method !== "GET") return false;
   if (input.hasNextActionHeader) return false;
-  return input.cookieValue === "1";
+  return input.cookieValue === "1" || input.cookieValue === E2E_OPERATOR_COOKIE_VALUE;
 }
 
 export async function evaluateSellerAccess(

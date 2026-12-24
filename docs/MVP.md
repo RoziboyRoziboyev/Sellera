@@ -765,3 +765,11 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Forma lidiga ham qo'ng'iroq (`kind = 'form'`). Sotuvchi "Qo'ng'iroq qildim" bossa yoki qayta aloqa vaqtini qo'ysa, agent aralashmaydi.
 - [ ] `/kabinet/ulanishlar`: "Mijozga kim qo'ng'iroq qiladi" (o'zim / AI agent). Mijoz rozi bo'lsa, qo'ng'iroq tugagach agent buyurtmani tasdiqlaydi (`agent_confirm_order` → `apply_telegram_action`), bo'sh manzilni to'ldiradi; jo'natishni sotuvchi bosadi. Agent Pro va Agency tarifida (`workspace_can_use_agent`).
 - [ ] Suhbat matni buyurtma sahifasida (`agent.transcript`, `save_agent_transcript`), mijoz o'chirilsa o'chadi.
+
+### M37 — Operator akkauntlari (`0031_m37_operators.sql`)
+
+- [ ] `/kabinet/sozlamalar` → "Operatorlar": egasi email yozadi, vaqtinchalik parol bir marta ko'rinadi, operator birinchi kirishda almashtiradi.
+- [ ] Operator faqat "Buyurtmalar" va parolga kiradi. `requireSeller()` standart holda operatorga yopiq, ochiq joylar `allowOperator: true` bilan belgilanadi va testda sanab qo'yilgan.
+- [ ] Soni tarif bo'yicha (`plan_limits.max_operators`: 1/3/10), bazada trigger bilan. Egasi hisobga kirmaydi.
+- [ ] Egasi faqat o'z do'konidagi operatorni o'chira oladi yoki parolini yangilay oladi; o'chirilgan operator keyingi so'rovda chiqib ketadi.
+- [ ] Kim nima qilgani `order_events.actor` va auditda `seller:<email>` bilan ko'rinadi.

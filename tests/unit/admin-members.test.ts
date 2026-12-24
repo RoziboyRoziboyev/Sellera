@@ -77,6 +77,7 @@ describe("admin seller member management", () => {
       userId: "u-new",
       email: "seller@shop.uz",
       createdByEmail: "owner@sellera.uz",
+      role: "owner",
     });
   });
 
@@ -85,6 +86,7 @@ describe("admin seller member management", () => {
       userId: "u-existing",
       workspaceId: "ws-other",
       email: "seller@shop.uz",
+      role: "owner",
       mustChangePassword: false,
     };
     const { store } = makeStore({
@@ -144,6 +146,7 @@ describe("admin seller member management", () => {
       userId: "u-1",
       workspaceId: "ws-1",
       email: "seller@shop.uz",
+      role: "owner",
       mustChangePassword: false,
     };
     const { store, audits } = makeStore({

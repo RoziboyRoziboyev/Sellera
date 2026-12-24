@@ -316,7 +316,11 @@
           "tempPasswordTitle": "Vaqtinchalik parol (faqat bir marta ko'rsatiladi):",
           "tempPasswordWarning": "Bu parol qayta ko'rsatilmaydi — hoziroq nusxalab sotuvchiga yuboring.",
           "copyButton": "Nusxalash",
-          "copiedButton": "Nusxalandi"
+          "copiedButton": "Nusxalandi",
+          "roles": {
+            "owner": "Egasi",
+            "operator": "Operator"
+          }
         },
         "meta": {
           "title": "Meta Pixel va CAPI",

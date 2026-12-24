@@ -4,14 +4,32 @@ import { connection } from "next/server";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SellerShell } from "@/components/seller/SellerShell";
-import { tSeller } from "@/lib/seller/i18n";
+import { OperatorsCard } from "@/components/seller/OperatorsCard";
+import { sanitizeAdminError } from "@/lib/admin/sanitize";
+import { adminDb } from "@/lib/db/admin";
+import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
+import { getOperators } from "@/lib/seller/operators";
+import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 import { getSellerSettings } from "@/lib/seller/queries";
 import { requireSeller } from "@/lib/seller/require-seller";
 
 async function SettingsContent() {
   await connection();
   const session = await requireSeller({ allowE2EFixtureReadOnly: true });
-  const settings = await getSellerSettings(session.workspaceId);
+  const isFixture = isE2EFixturesEnabled() && !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const [settings, operators] = await Promise.all([
+    getSellerSettings(session.workspaceId),
+    isFixture
+      ? { operators: [], max: 3 }
+      : getOperators(adminDb(), session).catch((err) => {
+          console.error(
+            "[kabinet] operatorlar xatosi:",
+            sanitizeAdminError(err instanceof Error ? err.message : String(err)),
+          );
+          return null;
+        }),
+  ]);
+  const op = (key: string) => tSellerDynamic(`seller.operators.${key}`);
 
   return (
     <SellerShell
@@ -141,6 +159,37 @@ async function SettingsContent() {
             </CardContent>
           </Card>
         </div>
+
+        {operators ? (
+          <OperatorsCard
+            initialMembers={operators.operators}
+            networkError={tSeller("seller.connections.networkError")}
+            labels={{
+              title: op("title"),
+              description:
+                operators.max === null
+                  ? op("description")
+                  : `${op("description")} ${tSeller("seller.operators.used", {
+                      used: operators.operators.length,
+                      max: operators.max,
+                    })}`,
+              emailLabel: op("emailLabel"),
+              emailPlaceholder: op("emailPlaceholder"),
+              addButton: op("add"),
+              addingButton: op("adding"),
+              empty: op("empty"),
+              mustChangeBadge: op("mustChange"),
+              activeBadge: op("active"),
+              resetButton: op("reset"),
+              removeButton: op("remove"),
+              removeConfirm: op("removeConfirm"),
+              tempPasswordTitle: op("tempTitle"),
+              tempPasswordWarning: op("tempWarning"),
+              copyButton: op("copy"),
+              copiedButton: op("copied"),
+            }}
+          />
+        ) : null}
 
         <p className="text-xs text-slate-500">
           {tSeller("seller.settings.readOnlyNote")}
