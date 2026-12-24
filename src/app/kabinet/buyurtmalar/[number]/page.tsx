@@ -11,6 +11,7 @@ import {
   StatusBadge,
 } from "@/components/panel/StatusBadge";
 import { OrderAddressCard } from "@/components/admin/OrderAddressCard";
+import { OrderAgentCard } from "@/components/panel/OrderAgentCard";
 import { OrderPochtaCard } from "@/components/panel/OrderPochtaCard";
 import { SellerShell } from "@/components/seller/SellerShell";
 import { isOpenPochtaShipmentState } from "@/lib/integrations/oson-pochta-shipments";
@@ -337,6 +338,36 @@ async function OrderDetailContent({
             networkError: tSeller("seller.addressCard.networkError"),
           }}
         />
+
+        {order.agentCall ? (
+          <OrderAgentCard
+            agentCall={order.agentCall}
+            labels={{
+              title: tSeller("seller.agentCard.title"),
+              hint: tSeller("seller.agentCard.hint"),
+              stateLabel: tSeller("seller.agentCard.stateLabel"),
+              attemptLabel: tSeller("seller.agentCard.attemptLabel"),
+              decisionLabel: tSeller("seller.agentCard.decisionLabel"),
+              durationLabel: tSeller("seller.agentCard.durationLabel"),
+              heardAddressLabel: tSeller("seller.agentCard.heardAddressLabel"),
+              heardNoteLabel: tSeller("seller.agentCard.heardNoteLabel"),
+              callbackTextLabel: tSeller("seller.agentCard.callbackTextLabel"),
+              stateValues: {
+                queued: tSeller("seller.agentCard.states.queued"),
+                dialing: tSeller("seller.agentCard.states.dialing"),
+                ended: tSeller("seller.agentCard.states.ended"),
+                failed: tSeller("seller.agentCard.states.failed"),
+                skipped: tSeller("seller.agentCard.states.skipped"),
+              },
+              decisionValues: {
+                confirmed: tSeller("seller.agentCard.decisions.confirmed"),
+                refused: tSeller("seller.agentCard.decisions.refused"),
+                callback: tSeller("seller.agentCard.decisions.callback"),
+                do_not_call: tSeller("seller.agentCard.decisions.do_not_call"),
+              },
+            }}
+          />
+        ) : null}
 
         {order.pochtaShipment ? (
           <OrderPochtaCard

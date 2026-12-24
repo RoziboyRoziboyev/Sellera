@@ -24,6 +24,7 @@ import {
   computeOsonPochtaVisibleState,
   type OsonPochtaVisibleState,
 } from "@/lib/integrations/oson-pochta-service";
+import type { OrderAgentCallSummary } from "@/components/panel/OrderAgentCard";
 import type {
   PochtaShipmentState,
   PochtaShipmentSummary,
@@ -130,6 +131,7 @@ export interface SellerOrderDetail {
     paidAt: string | null;
   }[];
   pochtaShipment: PochtaShipmentSummary | null;
+  agentCall: OrderAgentCallSummary | null;
 }
 
 export interface SellerFunnelItem {
@@ -237,6 +239,7 @@ function getE2ESellerFixtureOrders(): SellerOrderDetail[] {
       ],
       payments: [],
       pochtaShipment: null,
+      agentCall: null,
     },
   ];
 }
@@ -600,7 +603,7 @@ export async function getSellerOrderDetail(
   }
   if (!order) return null;
 
-  const [customerRes, productRes, offerRes, eventsRes, paymentsRes, pochtaShipRes] =
+  const [customerRes, productRes, offerRes, eventsRes, paymentsRes, pochtaShipRes, agentCallRes] =
     await Promise.all([
       db
         .from("customers")
@@ -644,6 +647,17 @@ export async function getSellerOrderDetail(
         .order("seq", { ascending: false })
         .limit(1)
         .maybeSingle(),
+      db
+        .from("agent_calls")
+        .select(
+          "id, kind, attempt, state, end_reason, outcome, error_code, duration_seconds, decision, heard_address, heard_note, callback_text",
+        )
+        .eq("workspace_id", workspaceId)
+        .eq("order_id", order.id)
+        .in("state", ["queued", "dialing", "ended", "failed"])
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
     ]);
 
   if (customerRes.error) {
@@ -663,6 +677,9 @@ export async function getSellerOrderDetail(
   }
   if (pochtaShipRes.error) {
     throw new Error(`Seller pochta jo'natma xatosi: ${pochtaShipRes.error.message}`);
+  }
+  if (agentCallRes.error) {
+    throw new Error(`Seller agent qo'ng'irog'i xatosi: ${agentCallRes.error.message}`);
   }
 
   const customerHistory = await getCustomerHistorySafe(db, {
@@ -755,6 +772,45 @@ export async function getSellerOrderDetail(
             : null,
           createdAt: String(pochtaShipRes.data.created_at),
           updatedAt: String(pochtaShipRes.data.updated_at),
+        }
+      : null,
+    agentCall: agentCallRes.data
+      ? {
+          id: String(agentCallRes.data.id),
+          kind: String(agentCallRes.data.kind),
+          attempt: Number(agentCallRes.data.attempt),
+          state: String(agentCallRes.data.state),
+          endReason: agentCallRes.data.end_reason
+            ? String(agentCallRes.data.end_reason)
+            : null,
+          outcome: agentCallRes.data.outcome
+            ? String(agentCallRes.data.outcome)
+            : null,
+          errorCode: agentCallRes.data.error_code
+            ? String(agentCallRes.data.error_code)
+            : null,
+          durationSeconds:
+            agentCallRes.data.duration_seconds != null
+              ? Number(agentCallRes.data.duration_seconds)
+              : null,
+          decision: agentCallRes.data.decision
+            ? String(agentCallRes.data.decision)
+            : null,
+          heardAddress:
+            !isErasedPhone(customerRes.data?.phone) &&
+            agentCallRes.data.heard_address
+              ? String(agentCallRes.data.heard_address)
+              : null,
+          heardNote:
+            !isErasedPhone(customerRes.data?.phone) &&
+            agentCallRes.data.heard_note
+              ? String(agentCallRes.data.heard_note)
+              : null,
+          callbackText:
+            !isErasedPhone(customerRes.data?.phone) &&
+            agentCallRes.data.callback_text
+              ? String(agentCallRes.data.callback_text)
+              : null,
         }
       : null,
   };

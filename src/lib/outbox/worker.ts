@@ -13,6 +13,14 @@ import type {
   PaymentStatus,
 } from "@/lib/orders/transitions";
 import {
+  AGENT_CALL_MAX_ATTEMPTS,
+  createSupabaseAgentStore,
+  handleAgentOutbox,
+  markAgentRowDead,
+  SUPPORTED_AGENT_OUTBOX_TOPICS,
+  type AgentHandlerDeps,
+} from "@/lib/outbox/handlers/agent";
+import {
   createSupabaseCapiStore,
   handleCapiOutbox,
   type CapiHandlerStore,
@@ -59,6 +67,7 @@ export interface OutboxWorkerStore extends TelegramHandlerStore {
   ): Promise<{ status: string } | null>;
   findPendingIdsForOrder(orderId: string, topics: string[]): Promise<number[]>;
   enqueueStalePochtaSyncs?(limit?: number): Promise<number>;
+  enqueueDueAgentCalls?(limit?: number): Promise<number>;
 }
 
 export interface OutboxRunStats {
@@ -311,6 +320,45 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
         pochtaContext = null;
       }
 
+      // Agent so'rovi xato bersa, log yozib agentsiz davom etamiz (lid xabari to'xtamasin!)
+      let agentCallContext: TelegramOrderBundle["agentCall"] = null;
+      try {
+        const { data: acRow, error: acErr } = await db
+          .from("agent_calls")
+          .select(
+            "id, kind, attempt, state, end_reason, outcome, error_code, decision, heard_address, heard_note, callback_text",
+          )
+          .eq("workspace_id", workspaceId)
+          .eq("order_id", orderId)
+          .in("state", ["queued", "dialing", "ended", "failed"])
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (acErr) throw new Error(acErr.message);
+        if (acRow) {
+          agentCallContext = {
+            id: String(acRow.id),
+            kind: String(acRow.kind),
+            attempt: Number(acRow.attempt),
+            state: String(acRow.state),
+            endReason: acRow.end_reason ? String(acRow.end_reason) : null,
+            outcome: acRow.outcome ? String(acRow.outcome) : null,
+            errorCode: acRow.error_code ? String(acRow.error_code) : null,
+            decision: acRow.decision ? String(acRow.decision) : null,
+            heardAddress: acRow.heard_address ? String(acRow.heard_address) : null,
+            heardNote: acRow.heard_note ? String(acRow.heard_note) : null,
+            callbackText: acRow.callback_text ? String(acRow.callback_text) : null,
+          };
+        }
+      } catch (agentErr) {
+        console.error(
+          "[outbox] getOrderBundle agent context xatosi:",
+          agentErr instanceof Error ? agentErr.message : "Noma'lum xato",
+        );
+        agentCallContext = null;
+      }
+
       return {
         workspace: {
           id: String(ws.id),
@@ -363,6 +411,7 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
         sendOutboxStatus: sendRow?.status ? String(sendRow.status) : null,
         customerHistory,
         pochta: pochtaContext,
+        agentCall: agentCallContext,
       };
     },
 
@@ -372,6 +421,16 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
       });
       if (error) {
         throw new Error(`enqueue_stale_pochta_syncs xatosi: ${error.message}`);
+      }
+      return typeof data === "number" ? data : Number(data ?? 0);
+    },
+
+    async enqueueDueAgentCalls(limit = 5) {
+      const { data, error } = await db.rpc("enqueue_due_agent_calls", {
+        p_limit: limit,
+      });
+      if (error) {
+        throw new Error(`enqueue_due_agent_calls xatosi: ${error.message}`);
       }
       return typeof data === "number" ? data : Number(data ?? 0);
     },
@@ -397,6 +456,7 @@ async function processSingleRow(
   capiStore?: CapiHandlerStore,
   crmDeps?: CrmHandlerDeps,
   pochtaDeps?: PochtaHandlerDeps,
+  agentDeps?: AgentHandlerDeps,
 ): Promise<"done" | "retried" | "dead"> {
   let res: OutboxHandlerResult;
   if (
@@ -422,6 +482,17 @@ async function processSingleRow(
       now,
       timeoutMs: pochtaDeps?.timeoutMs,
     });
+  } else if (
+    row.topic === "agent.setup" ||
+    row.topic === "agent.call" ||
+    row.topic === "agent.sync"
+  ) {
+    res = await handleAgentOutbox(row, {
+      store: agentDeps?.store ?? createSupabaseAgentStore(),
+      fetchImpl: agentDeps?.fetchImpl,
+      now,
+      timeoutMs: agentDeps?.timeoutMs,
+    });
   } else if (row.topic === "crm.upsert" || row.topic === "crm.update") {
     res = await handleCrmOutbox(row, {
       store: crmDeps?.store ?? createSupabaseCrmStore(),
@@ -446,11 +517,16 @@ async function processSingleRow(
   // Item 8: pochta.create va pochta.cancel max 5 urinish (~15 daq), 5-sida forceDead
   const isShortPochtaTopic =
     row.topic === "pochta.create" || row.topic === "pochta.cancel";
+  const isShortAgentTopic =
+    row.topic === "agent.call" || row.topic === "agent.setup";
   const forceDead =
     Boolean(res.forceDead) ||
     (isShortPochtaTopic &&
       res.countAttempt !== false &&
-      row.attempts + 1 >= POCHTA_CREATE_CANCEL_MAX_ATTEMPTS);
+      row.attempts + 1 >= POCHTA_CREATE_CANCEL_MAX_ATTEMPTS) ||
+    (isShortAgentTopic &&
+      res.countAttempt !== false &&
+      row.attempts + 1 >= AGENT_CALL_MAX_ATTEMPTS);
 
   const failRes = await store.fail(row.id, res.error, {
     retryAfterSec: res.retryAfterSec,
@@ -463,6 +539,18 @@ async function processSingleRow(
         await markPochtaRowDead(
           row,
           pochtaDeps?.store ?? createSupabasePochtaStore(),
+        );
+      } catch (err) {
+        captureServerException(err, {
+          tags: { source: "outbox", topic: row.topic },
+          extra: { outboxId: row.id, orderId: row.order_id },
+        });
+      }
+    } else if (row.topic.startsWith("agent.")) {
+      try {
+        await markAgentRowDead(
+          row,
+          agentDeps?.store ?? createSupabaseAgentStore(),
         );
       } catch (err) {
         captureServerException(err, {
@@ -486,6 +574,9 @@ const CRON_HARD_BUDGET_MS = 55_000;
 const POCHTA_MAX_SLICE_MS = 12_000;
 const POCHTA_MIN_CLAIM_BUDGET_MS = 7_000;
 const POCHTA_MIN_REQUEST_BUDGET_MS = 6_500;
+const AGENT_MAX_SLICE_MS = 8_000;
+const AGENT_MIN_CLAIM_BUDGET_MS = 6_500;
+const AGENT_MIN_REQUEST_BUDGET_MS = 6_200;
 const CRM_MAX_SLICE_MS = 15_000;
 const CRM_MIN_CLAIM_BUDGET_MS = 6_000;
 const CRM_MIN_REQUEST_BUDGET_MS = 5_500;
@@ -597,8 +688,10 @@ export async function runOutboxWorker(options?: {
   capiStore?: CapiHandlerStore;
   crmDeps?: CrmHandlerDeps;
   pochtaDeps?: PochtaHandlerDeps;
+  agentDeps?: AgentHandlerDeps;
   runCrm?: boolean;
   runPochta?: boolean;
+  runAgent?: boolean;
 }): Promise<OutboxRunStats> {
   const maxDurationMs = options?.maxDurationMs ?? 50_000;
   const batchSize = options?.batchSize ?? 20;
@@ -619,6 +712,17 @@ export async function runOutboxWorker(options?: {
     } catch (err) {
       captureServerException(err, {
         tags: { source: "outbox", phase: "enqueue_stale_pochta_syncs" },
+      });
+    }
+  }
+
+  // M31: GAPI navbatga qo'yish xatosi boshqa navbatlarni to'xtatmasin
+  if (options?.runAgent !== false && store.enqueueDueAgentCalls) {
+    try {
+      await store.enqueueDueAgentCalls(5);
+    } catch (err) {
+      captureServerException(err, {
+        tags: { source: "outbox", phase: "enqueue_due_agent_calls" },
       });
     }
   }
@@ -696,6 +800,51 @@ export async function runOutboxWorker(options?: {
     dead += pochtaStats.dead;
   }
 
+  // Agent qatorlari pochtadan keyin, CRM dan oldin alohida claim qilinadi (maxSliceMs = 8 000)
+  if (options?.runAgent !== false) {
+    const agentStats = await runIsolatedOutboxSlice({
+      topics: SUPPORTED_AGENT_OUTBOX_TOPICS,
+      batchLimit: 10,
+      lockSec,
+      startedAt,
+      maxSliceMs: AGENT_MAX_SLICE_MS,
+      minClaimBudgetMs: AGENT_MIN_CLAIM_BUDGET_MS,
+      minRequestBudgetMs: AGENT_MIN_REQUEST_BUDGET_MS,
+      deferErrorText: "Agent navbatda keyinga qoldirildi",
+      captureDeadToSentry: true,
+      store,
+      now,
+      runRow: (row) =>
+        processSingleRow(
+          row,
+          store,
+          options?.telegram,
+          now,
+          options?.capiStore,
+          options?.crmDeps,
+          options?.pochtaDeps,
+          options?.agentDeps,
+        ),
+      onRowDead: async (row) => {
+        try {
+          await markAgentRowDead(
+            row,
+            options?.agentDeps?.store ?? createSupabaseAgentStore(),
+          );
+        } catch (err) {
+          captureServerException(err, {
+            tags: { source: "outbox", topic: row.topic },
+            extra: { outboxId: row.id, orderId: row.order_id },
+          });
+        }
+      },
+    });
+    claimed += agentStats.claimed;
+    done += agentStats.done;
+    retried += agentStats.retried;
+    dead += agentStats.dead;
+  }
+
   // CRM qatorlari Telegram/CAPI va Pochta tugagandan keyin alohida claim qilinadi
   if (options?.runCrm !== false) {
     const crmStats = await runIsolatedOutboxSlice({
@@ -719,6 +868,7 @@ export async function runOutboxWorker(options?: {
           options?.capiStore,
           options?.crmDeps,
           options?.pochtaDeps,
+          options?.agentDeps,
         ),
     });
     claimed += crmStats.claimed;

@@ -673,3 +673,19 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
    - Faqat asoschi `/admin/orders/[number]` sahifasidagi **Oson Pochta jo'natmasi** kartasidan ikki bosqichli tasdiq bilan ajrata oladi (`error_code = 'detached'`).
    - **Diqqat:** bu amal Oson Pochtadagi haqiqiy jo'natmani bekor qilmaydi — zarur bo'lsa Oson Pochta kabinetida qo'lda bekor qiling.
 5. **Ulanishni uzish:** haqiqiy ochiq (`creating`/`active`, `is_test = false`) jo'natma bor do'konda "Uzish" bloklanadi (`Avval ochiq jo'natmalarni yakunlang`). Kalit almashtirish ruxsat, lekin ogohlantirish chiqadi.
+
+---
+
+## 27. M31 — GAPI ovozli agenti (`0026_m31_gapi_agent.sql`)
+
+1. **Migratsiyani qo'llash va tekshirish:**
+   - `0026_m31_gapi_agent.sql` ni production'ga faqat asoschi "ha" degandan keyin xesh bilan qo'llang.
+   - Tekshiruv SQL: `select public.schema_version();` (`26`), `has_table_privilege('anon', 'public.agent_calls', 'SELECT')` (`false`), `has_function_privilege('anon', 'public.enqueue_due_agent_calls(int,timestamptz)', 'EXECUTE')` (`false`).
+   - Yangi cron kerak emas — `enqueue_due_agent_calls` mavjud `outbox` cron boshida chaqiriladi.
+2. **Sotuvchi uchun GAPI ulash (`/admin/sellers/[slug]`):**
+   - Tokenni kiriting va **Saqlash** bosing (token qayta ko'rsatilmaydi; `function_secret` Vault'da avtomatik yaratiladi).
+   - Bir nechta raqam bo'lsa ro'yxatdan keraklisini tanlang (`line_selection_required`).
+   - **Sinov qo'ng'irog'i** (10 daqiqada ko'pi bilan 3 ta, istalgan vaqtda ketadi) bilan 3 ta ssenariyni tekshiring: rozi, "qimmat, olmayman", "keyinroq".
+   - Sinov muvaffaqiyatli (`ended` + `decision`) bo'lgach `auto_abandoned` va `auto_cod` ni yoqing; boshlanishida **kunlik chegara = 5**. Birinchi 10 ta yozuvni GAPI kabinetida tinglab, keyin chegarani oshiring.
+3. **Prompt versiyasi o'zgarganda:** panelda `"Agent matni yangilandi"` chiqadi — **Yangilash** tugmasini bosing (`last_test_ok_at` tozalanadi, kalitlar o'chadi), qayta sinov qilib yoqing.
+4. **Muammolar:** `voice_not_available` / `access_identify_required` — GAPI balansini to'ldiring; `unknown_dial` — POST timeout/5xx dan keyin shart yoki ish vaqti o'zgarganda GAPI kabinetida qo'ng'iroq ketgan-ketmaganini tekshiring.

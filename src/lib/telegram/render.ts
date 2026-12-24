@@ -50,6 +50,20 @@ export interface TelegramOrderPochtaContext {
   } | null;
 }
 
+export interface TelegramOrderAgentCallContext {
+  id: string;
+  kind: string;
+  attempt: number;
+  state: string;
+  endReason: string | null;
+  outcome: string | null;
+  errorCode: string | null;
+  decision: string | null;
+  heardAddress: string | null;
+  heardNote: string | null;
+  callbackText: string | null;
+}
+
 export interface RenderOrderMessageInput {
   orderId: string;
   orderNumber: number;
@@ -78,6 +92,7 @@ export interface RenderOrderMessageInput {
   auditEvents?: TelegramOrderAuditEvent[];
   customerHistory?: CustomerOrderHistory | null;
   pochta?: TelegramOrderPochtaContext | null;
+  agentCall?: TelegramOrderAgentCallContext | null;
   now?: Date | number;
 }
 
@@ -491,6 +506,59 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
           lines.push(`⚠️ Pochta xatosi: ${escapeHtml(errLabel)}`);
         }
       }
+    }
+  }
+
+  // M31: GAPI ovozli agent qatori — yakuniy buyurtmalarda ko'rsatilmaydi;
+  // Tuzatish #5: decision state dan ustun.
+  const isFinalFulfillment =
+    input.fulfillmentStatus === "delivered" ||
+    input.fulfillmentStatus === "returned" ||
+    input.fulfillmentStatus === "cancelled";
+  const agentCall = input.agentCall ?? null;
+  if (agentCall && !erased && !isFinalFulfillment) {
+    const cleanAgentText = (val: string | null | undefined): string => {
+      if (!val) return "";
+      const single = val.replace(/\s+/g, " ").trim();
+      if (!single) return "";
+      return single.length > 200 ? `${single.slice(0, 199)}…` : single;
+    };
+
+    if (agentCall.decision === "confirmed") {
+      lines.push("🤖 Agent: xaridor rozi");
+      const addr = cleanAgentText(agentCall.heardAddress);
+      if (addr) {
+        lines.push(`📍 Agent eshitgan manzil: ${escapeHtml(addr)}`);
+      }
+    } else if (agentCall.decision === "refused") {
+      const note = cleanAgentText(agentCall.heardNote);
+      lines.push(
+        note
+          ? `🤖 Agent: rad etdi — ${escapeHtml(note)}`
+          : "🤖 Agent: rad etdi",
+      );
+    } else if (agentCall.decision === "callback") {
+      const cb = cleanAgentText(agentCall.callbackText);
+      lines.push(
+        cb
+          ? `🤖 Agent: keyinroq so'radi — ${escapeHtml(cb)}`
+          : "🤖 Agent: keyinroq so'radi",
+      );
+    } else if (agentCall.decision === "do_not_call") {
+      lines.push("🤖 Agent: boshqa qo'ng'iroq qilmaslikni so'radi");
+    } else if (agentCall.state === "queued" || agentCall.state === "dialing") {
+      lines.push("🤖 Agent qo'ng'iroq qilmoqda…");
+    } else if (
+      agentCall.state === "failed" &&
+      (agentCall.endReason === "no_answer" || agentCall.endReason === "busy")
+    ) {
+      lines.push(`🤖 Agent: javob bermadi (${agentCall.attempt}/2)`);
+    } else if (agentCall.state === "ended") {
+      lines.push(
+        "🤖 Agent gaplashdi, natija aniq emas. Yozuvni tinglang",
+      );
+    } else if (agentCall.state === "failed") {
+      lines.push("🤖 Agent qo'ng'iroq qila olmadi");
     }
   }
 

@@ -6,6 +6,7 @@ import { GenericStatusBadge } from "@/components/admin/AdminBadges";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
 import { SellerAtmosCard } from "@/components/admin/SellerAtmosCard";
 import { SellerEditForm } from "@/components/admin/SellerEditForm";
+import { SellerGapiCard } from "@/components/admin/SellerGapiCard";
 import { SellerMembersCard } from "@/components/admin/SellerMembersCard";
 import { SellerMetaCard } from "@/components/admin/SellerMetaCard";
 import { SellerOsonPochtaCard } from "@/components/admin/SellerOsonPochtaCard";
@@ -42,6 +43,12 @@ const AUDIT_ACTION_KEYS: Record<string, AdminMessageKey> = {
   "oson_pochta.disconnected": "admin.auditActions.osonPochtaDisconnected",
   "oson_pochta.auto_deliver_changed": "admin.auditActions.osonPochtaAutoDeliverChanged",
   "oson_pochta.shipment_detached": "admin.auditActions.osonPochtaShipmentDetached",
+  "gapi.token_saved": "admin.auditActions.gapiTokenSaved",
+  "gapi.line_selected": "admin.auditActions.gapiLineSelected",
+  "gapi.agent_refreshed": "admin.auditActions.gapiAgentRefreshed",
+  "gapi.test_call_enqueued": "admin.auditActions.gapiTestCallEnqueued",
+  "gapi.settings_updated": "admin.auditActions.gapiSettingsUpdated",
+  "gapi.disconnected": "admin.auditActions.gapiDisconnected",
 };
 
 function summarizeJsonDiff(
@@ -74,6 +81,7 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
     atmos,
     crmWebhook,
     osonPochta,
+    gapi,
     products,
     funnels,
     auditLog,
@@ -366,6 +374,134 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
             networkError: tAdmin(
               "admin.sellers.detail.osonPochta.networkError",
             ),
+          }}
+        />
+
+        <SellerGapiCard
+          workspaceId={workspace.id}
+          sellerSlug={workspace.slug}
+          snapshot={gapi}
+          labels={{
+            title: tAdmin("admin.sellers.detail.gapi.title"),
+            adminTag: tAdmin("admin.sellers.detail.gapi.adminTag"),
+            statusLabel: tAdmin("admin.sellers.detail.gapi.statusLabel"),
+            statusNotConnected: tAdmin(
+              "admin.sellers.detail.gapi.statusNotConnected",
+            ),
+            statusConnected: tAdmin(
+              "admin.sellers.detail.gapi.statusConnected",
+            ),
+            statusError: tAdmin("admin.sellers.detail.gapi.statusError"),
+            statusDisabled: tAdmin("admin.sellers.detail.gapi.statusDisabled"),
+            errorInvalidToken: tAdmin(
+              "admin.sellers.detail.gapi.errorInvalidToken",
+            ),
+            errorVoiceNotAvailable: tAdmin(
+              "admin.sellers.detail.gapi.errorVoiceNotAvailable",
+            ),
+            errorAccessIdentify: tAdmin(
+              "admin.sellers.detail.gapi.errorAccessIdentify",
+            ),
+            errorLineSelection: tAdmin(
+              "admin.sellers.detail.gapi.errorLineSelection",
+            ),
+            errorLineNotFound: tAdmin(
+              "admin.sellers.detail.gapi.errorLineNotFound",
+            ),
+            errorRemoteUnavailable: tAdmin(
+              "admin.sellers.detail.gapi.errorRemoteUnavailable",
+            ),
+            errorGeneric: tAdmin("admin.sellers.detail.gapi.errorGeneric"),
+            tokenLabel: tAdmin("admin.sellers.detail.gapi.tokenLabel"),
+            tokenPlaceholder: tAdmin(
+              "admin.sellers.detail.gapi.tokenPlaceholder",
+            ),
+            saveToken: tAdmin("admin.sellers.detail.gapi.saveToken"),
+            savingToken: tAdmin("admin.sellers.detail.gapi.savingToken"),
+            tokenSaved: tAdmin("admin.sellers.detail.gapi.tokenSaved"),
+            lineTitle: tAdmin("admin.sellers.detail.gapi.lineTitle"),
+            lineLabel: tAdmin("admin.sellers.detail.gapi.lineLabel"),
+            linePlaceholder: tAdmin(
+              "admin.sellers.detail.gapi.linePlaceholder",
+            ),
+            lineNoReg: tAdmin("admin.sellers.detail.gapi.lineNoReg"),
+            saveLine: tAdmin("admin.sellers.detail.gapi.saveLine"),
+            savingLine: tAdmin("admin.sellers.detail.gapi.savingLine"),
+            lineSaved: tAdmin("admin.sellers.detail.gapi.lineSaved"),
+            promptOutdated: tAdmin("admin.sellers.detail.gapi.promptOutdated"),
+            refreshAgent: tAdmin("admin.sellers.detail.gapi.refreshAgent"),
+            refreshingAgent: tAdmin(
+              "admin.sellers.detail.gapi.refreshingAgent",
+            ),
+            refreshedAgent: tAdmin("admin.sellers.detail.gapi.refreshedAgent"),
+            testTitle: tAdmin("admin.sellers.detail.gapi.testTitle"),
+            testPhoneLabel: tAdmin("admin.sellers.detail.gapi.testPhoneLabel"),
+            testPhonePlaceholder: tAdmin(
+              "admin.sellers.detail.gapi.testPhonePlaceholder",
+            ),
+            testButton: tAdmin("admin.sellers.detail.gapi.testButton"),
+            testConfirmTitle: tAdmin(
+              "admin.sellers.detail.gapi.testConfirmTitle",
+            ),
+            testConfirmBody: tAdmin(
+              "admin.sellers.detail.gapi.testConfirmBody",
+            ),
+            testConfirmYes: tAdmin("admin.sellers.detail.gapi.testConfirmYes"),
+            testConfirmCancel: tAdmin(
+              "admin.sellers.detail.gapi.testConfirmCancel",
+            ),
+            testSending: tAdmin("admin.sellers.detail.gapi.testSending"),
+            testQueued: tAdmin("admin.sellers.detail.gapi.testQueued"),
+            lastTestTitle: tAdmin("admin.sellers.detail.gapi.lastTestTitle"),
+            lastTestState: tAdmin("admin.sellers.detail.gapi.lastTestState"),
+            lastTestDuration: tAdmin(
+              "admin.sellers.detail.gapi.lastTestDuration",
+            ),
+            lastTestDecision: tAdmin(
+              "admin.sellers.detail.gapi.lastTestDecision",
+            ),
+            lastTestAddress: tAdmin(
+              "admin.sellers.detail.gapi.lastTestAddress",
+            ),
+            settingsTitle: tAdmin("admin.sellers.detail.gapi.settingsTitle"),
+            autoAbandonedLabel: tAdmin(
+              "admin.sellers.detail.gapi.autoAbandonedLabel",
+            ),
+            autoCodLabel: tAdmin("admin.sellers.detail.gapi.autoCodLabel"),
+            autoLockedHint: tAdmin("admin.sellers.detail.gapi.autoLockedHint"),
+            dailyLimitLabel: tAdmin(
+              "admin.sellers.detail.gapi.dailyLimitLabel",
+            ),
+            saveSettings: tAdmin("admin.sellers.detail.gapi.saveSettings"),
+            savingSettings: tAdmin("admin.sellers.detail.gapi.savingSettings"),
+            settingsSaved: tAdmin("admin.sellers.detail.gapi.settingsSaved"),
+            statsTitle: tAdmin("admin.sellers.detail.gapi.statsTitle"),
+            statsCalls: tAdmin("admin.sellers.detail.gapi.statsCalls"),
+            statsMinutes: tAdmin("admin.sellers.detail.gapi.statsMinutes"),
+            statsCharged: tAdmin("admin.sellers.detail.gapi.statsCharged"),
+            disconnectButton: tAdmin(
+              "admin.sellers.detail.gapi.disconnectButton",
+            ),
+            disconnectConfirm: tAdmin(
+              "admin.sellers.detail.gapi.disconnectConfirm",
+            ),
+            disconnectYes: tAdmin("admin.sellers.detail.gapi.disconnectYes"),
+            disconnecting: tAdmin("admin.sellers.detail.gapi.disconnecting"),
+            disconnected: tAdmin("admin.sellers.detail.gapi.disconnected"),
+            networkError: tAdmin("admin.sellers.detail.gapi.networkError"),
+            decisionLabels: {
+              confirmed: tAdmin("admin.agentCard.decisions.confirmed"),
+              refused: tAdmin("admin.agentCard.decisions.refused"),
+              callback: tAdmin("admin.agentCard.decisions.callback"),
+              do_not_call: tAdmin("admin.agentCard.decisions.do_not_call"),
+            },
+            stateLabels: {
+              queued: tAdmin("admin.agentCard.states.queued"),
+              dialing: tAdmin("admin.agentCard.states.dialing"),
+              ended: tAdmin("admin.agentCard.states.ended"),
+              failed: tAdmin("admin.agentCard.states.failed"),
+              skipped: tAdmin("admin.agentCard.states.skipped"),
+            },
           }}
         />
 

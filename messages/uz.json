@@ -182,7 +182,7 @@
     "phonePlaceholder": "+998 90 123 45 67",
     "defaultCta": "Buyurtma berish",
     "submitting": "Yuborilmoqda...",
-    "formConsent": "Buyurtma berish orqali maxfiylik shartlariga rozilik bildirasiz.",
+    "formConsent": "Buyurtma berish orqali maxfiylik shartlariga rozilik bildirasiz; tasdiqlash uchun qo'ng'iroq qilinishi mumkin.",
     "nameError": "Iltimos, ismingizni kiriting (kamida 2 ta harf)",
     "orderError": "Buyurtma yuborishda xatolik yuz berdi. Qayta urinib ko'ring.",
     "benefitsTitle": "Nega aynan biz?",

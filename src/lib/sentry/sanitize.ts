@@ -11,7 +11,7 @@ const QUERY_SECRET_REGEX =
   /([?&](?:access_token|api_key|token|secret|key)=)[^&\s#]+/gi;
 
 const SENSITIVE_KEY_PATTERN =
-  /^(phone|customer_?phone|customer_?name|name|full_?name|first_?name|last_?name|token|public_?token|api_?key|access_?token|secret|webhook_?secret|password|authorization|cookie|set-cookie|x-telegram-bot-api-secret-token|x-oson-signature|consumer_?key|consumer_?secret|cron_?secret|turnstile_?secret_?key)$/i;
+  /^(phone|customer_?phone|test_?phone|customer_?name|name|full_?name|first_?name|last_?name|token|public_?token|api_?key|access_?token|secret|webhook_?secret|function_?secret|heard_?address|heard_?note|callback_?text|address|password|authorization|cookie|set-cookie|x-telegram-bot-api-secret-token|x-oson-signature|consumer_?key|consumer_?secret|cron_?secret|turnstile_?secret_?key)$/i;
 
 const SENSITIVE_HEADER_KEYS = new Set([
   "authorization",

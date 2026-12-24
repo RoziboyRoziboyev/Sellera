@@ -233,7 +233,8 @@
       "stage": "Bosqich o'zgardi",
       "fulfillment": "Yetkazish holati o'zgardi",
       "payment": "To'lov holati o'zgardi",
-      "address": "Manzil yangilandi"
+      "address": "Manzil yangilandi",
+      "agent_call": "AI agent qo'ng'irog'i"
     },
     "errors": {
       "forbidden": "Ruxsat yo'q",
@@ -405,6 +406,30 @@
         "lastSyncedLabel": "Oxirgi tekshiruv",
         "errorLabel": "Xato",
         "openTrackingLink": "Kuzatish"
+      }
+    },
+    "agentCard": {
+      "title": "AI ovozli agenti",
+      "hint": "Agent eshitgani, tekshirib kiriting",
+      "stateLabel": "Holat",
+      "attemptLabel": "Urinish",
+      "decisionLabel": "Natija",
+      "durationLabel": "Davomiylik",
+      "heardAddressLabel": "Agent eshitgan manzil",
+      "heardNoteLabel": "Agent izohi",
+      "callbackTextLabel": "Qayta qo'ng'iroq vaqti",
+      "states": {
+        "queued": "Navbatda",
+        "dialing": "Qo'ng'iroq qilmoqda",
+        "ended": "Yakunlandi",
+        "failed": "Xato",
+        "skipped": "O'tkazib yuborildi"
+      },
+      "decisions": {
+        "confirmed": "Xaridor rozi",
+        "refused": "Rad etdi",
+        "callback": "Keyinroq so'radi",
+        "do_not_call": "Boshqa qo'ng'iroq qilmang"
       }
     }
   }

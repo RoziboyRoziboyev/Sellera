@@ -713,3 +713,16 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `apply_fulfillment_action` ga faqat `'pochta:%'` actor sharti qo'shildi (`diff` 0014 bilan 1 qator); `apply_pochta_status` da `state` = posilka holati, `auto_deliver` default `false` (faqat `/admin/sellers/[slug]` da asoschi boshqaradi), `PRICE_MISMATCH` ichki blokda ushlanadi, `PAYMENT_IN_PROGRESS` rollback/retry.
 - [ ] `/admin/orders/[number]` va `/kabinet/buyurtmalar/[number]` da `OrderPochtaCard`; asoschi uchun ikki bosqichli `"Pochtadan ajratish"` (`error_code = 'detached'`); `/admin/pilot` da `"Pochta orqali"` statistikasi.
 - [ ] `0001`…`0025` + `smoke_m30b.sql` o'tadi; `EXPECTED_SCHEMA_VERSION = 25`; yangi npm paket yo'q.
+
+### M31 — GAPI ovozli agenti (`0026_m31_gapi_agent.sql`)
+
+- [ ] `public.agent_calls` jadvali (RLS, `anon`/`authenticated` yopiq, `unique (order_id, kind, attempt)`, `unique (order_id) where state in ('queued','dialing')`, `gapi_call_id`/`room` unique, `orders_scrub_agent_calls_on_erase` triggeri) va `customers.agent_opt_out`.
+- [ ] `integrations.provider` ga `'gapi'`, `outbox.topic` ga `'agent.setup'`, `'agent.call'`, `'agent.sync'` qo'shildi.
+- [ ] Agent buyurtma holatini, narxni va manzilni **o'zgartirmaydi** — faqat taklif yozadi (`save_agent_result`). `apply_telegram_action`, `update_order_address`, `transitions.ts` o'zgarmaydi.
+- [ ] Navbatga tushirish (`enqueue_due_agent_calls`): 09:00–20:00 Toshkent, `pg_advisory_xact_lock`, kunlik chegara va bir telefonga 24 soatda 1 marta har qator oldidan qayta tekshiriladi. `abandoned` (`lead_captured`/`payment_started`) va `placed + cod` kiradi; to'langan buyurtmalar kirmaydi.
+- [ ] `agent.call` (`Idempotency-Key: <agent_calls.id>`, `dialing` retry'da shart/vaqt buzilsa `failed + unknown_dial`, `429` da `queued` ga qaytarish), `agent.sync` (`active` → `done` + 30 s keyingi sync, 30 daqiqa `sync_timeout`), `agent.setup` (aniq `model: "operator"`, `speech`, `hesitations`, `interruptions`, `patience`, `silence_seconds`; >1 raqamda `line_selection_required`, `registration` filtrsiz ko'rsatiladi).
+- [ ] Outbox worker: `agent.*` alohida `runIsolatedOutboxSlice` (`maxSliceMs = 8 000`), pochtadan keyin, CRM dan oldin.
+- [ ] `POST /api/webhooks/gapi/[integrationId]`: `verifyBearerSecret`, `webhook_logs` da `address`, `note`, `callback_time` faqat uzunligi bilan (401 da ham tozalangan), `Authorization` va notanish argumentlar yozilmaydi.
+- [ ] Telegram kartasida tugmalar o'zgarmaydi, `decision` `state` dan ustun, yakuniy buyurtmalarda agent qatori chiqmaydi.
+- [ ] `/admin/sellers/[slug]` da `SellerGapiCard` (390 px gorizontal scroll'siz), `/admin/orders/[number]` va `/kabinet/buyurtmalar/[number]` da `OrderAgentCard` (faqat ko'rish). Sinov qo'ng'irog'i istalgan vaqtda ketadi; avtomatik kalitlar faqat `last_test_ok_at` va mos `AGENT_VERSION` bilan yoqiladi.
+- [ ] `0001`…`0026` + `smoke_m31.sql` (`dblink` parallel testlar bilan) o'tadi; `EXPECTED_SCHEMA_VERSION = 26`; yangi npm paket yo'q.
