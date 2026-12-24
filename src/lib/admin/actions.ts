@@ -5,6 +5,15 @@ import { adminDb } from "@/lib/db/admin";
 import { funnelCacheTag } from "@/lib/funnel/queries";
 import { tAdmin } from "@/lib/admin/i18n";
 import {
+  disconnectSellerGapi,
+  refreshSellerGapiAgent,
+  saveSellerGapiToken,
+  selectSellerGapiLine,
+  startSellerGapiTestCall,
+  updateSellerGapiSettings,
+  type GapiServiceResult,
+} from "@/lib/agent/service";
+import {
   detachPochtaShipmentAdmin,
   setOsonPochtaAutoDeliver,
 } from "@/lib/integrations/oson-pochta-service";
@@ -722,5 +731,104 @@ export async function setSignupEnabledAction(input: {
     updateTag(SIGNUP_SETTINGS_TAG);
     revalidatePath("/admin/health");
   }
+  return result;
+}
+
+export async function saveAdminGapiTokenAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+  token: string;
+}): Promise<GapiServiceResult<{ keyVersion: string }>> {
+  const admin = await requireAdmin();
+  const result = await saveSellerGapiToken(adminDb(), admin.email, {
+    workspaceId: input.workspaceId,
+    token: input.token,
+  });
+  if (!result.ok) return result;
+  revalidatePath(`/admin/sellers/${encodeURIComponent(input.sellerSlug)}`);
+  return result;
+}
+
+export async function selectAdminGapiLineAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+  lineId: string;
+}): Promise<GapiServiceResult<{ lineId: string; lineNumber: string }>> {
+  const admin = await requireAdmin();
+  const result = await selectSellerGapiLine(adminDb(), admin.email, {
+    workspaceId: input.workspaceId,
+    lineId: input.lineId,
+  });
+  if (!result.ok) return result;
+  revalidatePath(`/admin/sellers/${encodeURIComponent(input.sellerSlug)}`);
+  return result;
+}
+
+export async function refreshAdminGapiAgentAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+}): Promise<GapiServiceResult<{ keyVersion: string }>> {
+  const admin = await requireAdmin();
+  const result = await refreshSellerGapiAgent(adminDb(), admin.email, {
+    workspaceId: input.workspaceId,
+  });
+  if (!result.ok) return result;
+  revalidatePath(`/admin/sellers/${encodeURIComponent(input.sellerSlug)}`);
+  return result;
+}
+
+export async function startAdminGapiTestCallAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+  phone: string;
+}): Promise<GapiServiceResult<{ callId: string }>> {
+  const admin = await requireAdmin();
+  const result = await startSellerGapiTestCall(adminDb(), admin.email, {
+    workspaceId: input.workspaceId,
+    phone: input.phone,
+  });
+  if (!result.ok) return result;
+  revalidatePath(`/admin/sellers/${encodeURIComponent(input.sellerSlug)}`);
+  return result;
+}
+
+export async function updateAdminGapiSettingsAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+  autoAbandoned: boolean;
+  autoCod: boolean;
+  autoForm: boolean;
+  dailyCallLimit: number;
+}): Promise<
+  GapiServiceResult<{
+    autoAbandoned: boolean;
+    autoCod: boolean;
+    autoForm: boolean;
+    dailyCallLimit: number;
+  }>
+> {
+  const admin = await requireAdmin();
+  const result = await updateSellerGapiSettings(adminDb(), admin.email, {
+    workspaceId: input.workspaceId,
+    autoAbandoned: input.autoAbandoned,
+    autoCod: input.autoCod,
+    autoForm: input.autoForm,
+    dailyCallLimit: input.dailyCallLimit,
+  });
+  if (!result.ok) return result;
+  revalidatePath(`/admin/sellers/${encodeURIComponent(input.sellerSlug)}`);
+  return result;
+}
+
+export async function disconnectAdminGapiAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+}): Promise<GapiServiceResult<{ skippedQueued: number }>> {
+  const admin = await requireAdmin();
+  const result = await disconnectSellerGapi(adminDb(), admin.email, {
+    workspaceId: input.workspaceId,
+  });
+  if (!result.ok) return result;
+  revalidatePath(`/admin/sellers/${encodeURIComponent(input.sellerSlug)}`);
   return result;
 }

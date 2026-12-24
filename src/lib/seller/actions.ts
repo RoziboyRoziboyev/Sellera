@@ -47,6 +47,7 @@ import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
 import { checkRateLimit, hitPostgresRateLimit } from "@/lib/rate-limit";
 import { sellerPasswordRateLimitKey } from "./auth";
 import { tSeller } from "./i18n";
+import { setSellerAgentChoice } from "@/lib/agent/service";
 import { requireSeller } from "./require-seller";
 
 export interface ChangePasswordState {
@@ -709,6 +710,22 @@ export async function saveSellerFormSourceAction(input: {
   if (!result.ok) return handleSellerMutationFailure("lead_form.save", result);
   revalidatePath("/kabinet/ulanishlar");
   return result;
+}
+
+export async function setSellerAgentChoiceAction(input: {
+  caller: "seller" | "agent";
+}): Promise<{ ok: true } | MutationFailure> {
+  const session = await requireSeller();
+  if (input.caller !== "seller" && input.caller !== "agent") {
+    return { ok: false, code: "VALIDATION", error: tSeller("seller.connections.dbError") };
+  }
+  const result = await setSellerAgentChoice(adminDb(), `seller:${session.email}`, {
+    workspaceId: session.workspaceId,
+    caller: input.caller,
+  });
+  if (!result.ok) return { ok: false, code: "VALIDATION", error: result.error };
+  revalidatePath("/kabinet/ulanishlar");
+  return { ok: true };
 }
 
 export async function disconnectSellerFormSourceAction(): Promise<

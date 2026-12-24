@@ -83,6 +83,13 @@ export default function MaxfiylikPage() {
               uchun;
             </li>
             <li>
+              <strong>Avtomatik ovozli yordamchi (GAPI):</strong> buyurtmani tasdiqlash va yetkazish
+              manzilini aniqlash uchun avtomatik ovozli yordamchi qo&apos;ng&apos;iroq qilishi va
+              suhbat yozib olinishi mumkin. Buning uchun telefon raqamingiz, ismingiz va buyurtma
+              ma&apos;lumotlari qo&apos;ng&apos;iroq xizmatiga (GAPI) uzatiladi. Istalgan vaqtda
+              &laquo;boshqa qo&apos;ng&apos;iroq qilmang&raquo; deyishingiz mumkin;
+            </li>
+            <li>
               <strong>Sentry:</strong> xatolar haqida texnik ma&apos;lumot, shaxsiy
               ma&apos;lumotlarsiz (EI serverlari);
             </li>

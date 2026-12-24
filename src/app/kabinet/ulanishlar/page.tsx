@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { ConnectionsClient } from "@/components/seller/ConnectionsClient";
+import { CallerChoiceCard } from "@/components/seller/CallerChoiceCard";
 import { LeadFormCard } from "@/components/seller/LeadFormCard";
 import { SellerShell } from "@/components/seller/SellerShell";
+import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
 import { sanitizeAdminError } from "@/lib/admin/sanitize";
 import { adminDb } from "@/lib/db/admin";
@@ -10,12 +12,21 @@ import { getFormSource } from "@/lib/leads/form-source";
 import { display as displayPhone } from "@/lib/phone";
 import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 import { getSellerConnections } from "@/lib/seller/queries";
+import { SITE_CONFIG } from "@/config/site";
+import { getSellerAgentChoice, type SellerAgentChoice } from "@/lib/agent/service";
 import { requireSeller } from "@/lib/seller/require-seller";
+
+const E2E_AGENT_CHOICE: SellerAgentChoice = {
+  caller: "seller",
+  blockedBy: null,
+  lineNumber: "+998 71 200 00 01",
+  dailyCallLimit: 30,
+};
 
 async function ConnectionsContent() {
   await connection();
   const session = await requireSeller({ allowE2EFixtureReadOnly: true });
-  const [data, formSource] = await Promise.all([
+  const [data, formSource, agentChoice] = await Promise.all([
     getSellerConnections(session.workspaceId),
     getFormSource(adminDb, session.workspaceId).catch((err) => {
       console.error(
@@ -24,7 +35,17 @@ async function ConnectionsContent() {
       );
       return null;
     }),
+    isE2EFixturesEnabled() && !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+      ? E2E_AGENT_CHOICE
+      : getSellerAgentChoice(adminDb(), session.workspaceId).catch((err) => {
+          console.error(
+            "[kabinet] agent tanlovi xatosi:",
+            sanitizeAdminError(err instanceof Error ? err.message : String(err)),
+          );
+          return null;
+        }),
   ]);
+  const caller = (key: string) => tSellerDynamic(`seller.connections.caller.${key}`);
   const leadForm = (key: string) => tSellerDynamic(`seller.connections.leadForm.${key}`);
 
   const testUntilFormatted =
@@ -68,6 +89,36 @@ async function ConnectionsContent() {
             {tSeller("seller.connections.subtitle")}
           </p>
         </div>
+
+        {agentChoice ? (
+          <CallerChoiceCard
+            current={agentChoice.caller}
+            blockedText={
+              agentChoice.blockedBy ? caller(`blocked.${agentChoice.blockedBy}`) : null
+            }
+            lineText={
+              agentChoice.blockedBy === null
+                ? tSeller("seller.connections.caller.line", {
+                    number: agentChoice.lineNumber ?? "—",
+                    limit: agentChoice.dailyCallLimit,
+                  })
+                : null
+            }
+            contactUrl={`https://t.me/${SITE_CONFIG.contactTelegram}`}
+            labels={{
+              title: caller("title"),
+              hint: caller("hint"),
+              seller: caller("seller"),
+              sellerHint: caller("sellerHint"),
+              agent: caller("agent"),
+              agentHint: caller("agentHint"),
+              saved: caller("saved"),
+              saving: caller("saving"),
+              contact: caller("contact"),
+              networkError: tSeller("seller.connections.networkError"),
+            }}
+          />
+        ) : null}
 
         {formSource ? (
           <LeadFormCard

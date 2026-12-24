@@ -26,6 +26,7 @@ import {
   computeOsonPochtaVisibleState,
   type OsonPochtaVisibleState,
 } from "@/lib/integrations/oson-pochta-service";
+import { loadAgentCallView, type AgentCallView } from "@/lib/agent/call-view";
 import type {
   PochtaShipmentState,
   PochtaShipmentSummary,
@@ -59,6 +60,8 @@ export interface SellerOrderSummary {
   fulfillmentStatus: string;
   callbackAt: string | null;
   callbackLate: boolean;
+  /** AI agent javobi, faqat hali ko'rib chiqilmagan lidda */
+  agentDecision?: string | null;
 }
 
 export interface SellerOverviewData {
@@ -148,6 +151,7 @@ export interface SellerOrderDetail {
     paidAt: string | null;
   }[];
   pochtaShipment: PochtaShipmentSummary | null;
+  agentCall: AgentCallView | null;
 }
 
 export interface SellerFunnelItem {
@@ -260,6 +264,26 @@ function getE2ESellerFixtureOrders(): SellerOrderDetail[] {
       ],
       payments: [],
       pochtaShipment: null,
+      agentCall: {
+        id: "agent-e2e-1",
+        kind: "cod",
+        attempt: 1,
+        state: "ended",
+        endReason: "agent_hung_up",
+        outcome: "agreed",
+        errorCode: null,
+        durationSeconds: 48,
+        decision: "confirmed",
+        heardAddress: "Chilonzor 5-kvartal, 12-uy",
+        heardNote: null,
+        callbackText: null,
+        summary: "🤖 Agent: xaridor rozi",
+        transcript: [
+          { role: "customer", text: "Alo" },
+          { role: "agent", text: "Assalomu alaykum! Aqlli soat Pro bo'yicha qo'ng'iroq qilyapman." },
+          { role: "customer", text: "Ha, olaman. Chilonzor 5-kvartal, 12-uy." },
+        ],
+      },
     },
   ];
 }
@@ -653,14 +677,43 @@ export async function getSellerOrders(
 
   const total = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const items: SellerOrderSummary[] = (data ?? []).map(toOrderSummary);
+  const decisions = await getAgentDecisions(
+    db,
+    workspaceId,
+    items.filter((o) => o.fulfillmentStatus === "new").map((o) => o.id),
+  );
 
   return {
-    items: (data ?? []).map(toOrderSummary),
+    items: items.map((o) => ({ ...o, agentDecision: decisions.get(o.id) ?? null })),
     total,
     page: filter.page,
     pageSize,
     totalPages,
   };
+}
+
+/** Agent javobi o'qilmasa ro'yxat baribir ochiladi. */
+async function getAgentDecisions(
+  db: SupabaseClient,
+  workspaceId: string,
+  orderIds: string[],
+): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  if (orderIds.length === 0) return map;
+  const { data, error } = await db
+    .from("agent_calls")
+    .select("order_id, decision")
+    .eq("workspace_id", workspaceId)
+    .in("order_id", orderIds)
+    .not("decision", "is", null)
+    .order("created_at", { ascending: true });
+  if (error) {
+    console.error("[kabinet] agent javoblari xatosi:", sanitizeAdminError(error.message));
+    return map;
+  }
+  for (const row of data ?? []) map.set(String(row.order_id), String(row.decision));
+  return map;
 }
 
 /** Pochta holati o'qilmasa tugma chiqmaydi, buyurtma sahifasi baribir ochiladi. */
@@ -713,7 +766,7 @@ export async function getSellerOrderDetail(
   const { data: order, error } = await db
     .from("orders")
     .select(
-      "id, number, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, customer_comment, operator_note, callback_at, utm_source, utm_campaign, utm_content, customer_id, product_id, offer_id",
+      "id, number, customer_phone, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, customer_comment, operator_note, callback_at, utm_source, utm_campaign, utm_content, customer_id, product_id, offer_id",
     )
     .eq("workspace_id", workspaceId)
     .eq("number", orderNumber)
@@ -724,7 +777,7 @@ export async function getSellerOrderDetail(
   }
   if (!order) return null;
 
-  const [customerRes, productRes, offerRes, eventsRes, paymentsRes, pochtaShipRes] =
+  const [customerRes, productRes, offerRes, eventsRes, paymentsRes, pochtaShipRes, agentCall] =
     await Promise.all([
       db
         .from("customers")
@@ -768,6 +821,10 @@ export async function getSellerOrderDetail(
         .order("seq", { ascending: false })
         .limit(1)
         .maybeSingle(),
+      loadAgentCallView(db, workspaceId, order.id, {
+        erased: isErasedPhone(order.customer_phone),
+        withTranscript: true,
+      }),
     ]);
 
   if (customerRes.error) {
@@ -887,6 +944,7 @@ export async function getSellerOrderDetail(
           updatedAt: String(pochtaShipRes.data.updated_at),
         }
       : null,
+    agentCall,
   };
 }
 

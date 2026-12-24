@@ -12,6 +12,7 @@ import {
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
 import { OrderAddressCard } from "@/components/admin/OrderAddressCard";
 import { OrderFulfillmentActions } from "@/components/admin/OrderFulfillmentActions";
+import { OrderAgentCard } from "@/components/panel/OrderAgentCard";
 import { OrderPochtaCard } from "@/components/panel/OrderPochtaCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { detachAdminPochtaShipmentAction } from "@/lib/admin/actions";
@@ -168,6 +169,24 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
           networkError: tAdmin("admin.orderDetail.addressCard.networkError"),
         }}
       />
+
+      {detail.agentCall ? (
+        <OrderAgentCard
+          agentCall={detail.agentCall}
+          labels={{
+            title: tAdmin("admin.agentCard.title"),
+            hint: tAdmin("admin.agentCard.hint"),
+            attemptLabel: tAdmin("admin.agentCard.attemptLabel"),
+            durationLabel: tAdmin("admin.agentCard.durationLabel"),
+            heardAddressLabel: tAdmin("admin.agentCard.heardAddressLabel"),
+            heardNoteLabel: tAdmin("admin.agentCard.heardNoteLabel"),
+            callbackTextLabel: tAdmin("admin.agentCard.callbackTextLabel"),
+            transcriptLabel: tAdmin("admin.agentCard.transcriptLabel"),
+            transcriptAgent: tAdmin("admin.agentCard.transcriptAgent"),
+            transcriptCustomer: tAdmin("admin.agentCard.transcriptCustomer"),
+          }}
+        />
+      ) : null}
 
       {detail.pochtaShipment ? (
         <OrderPochtaCard
@@ -404,10 +423,12 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
                       <td className="whitespace-nowrap py-2 pr-3 text-slate-600">
                         {formatTashkentDateTime(ev.createdAt)}
                       </td>
-                      <td className={ev.type === "address" ? "px-2 py-2 font-medium text-slate-900" : "px-2 py-2 font-mono"}>
+                      <td className={ev.type === "address" || ev.type === "agent_call" ? "px-2 py-2 font-medium text-slate-900" : "px-2 py-2 font-mono"}>
                         {ev.type === "address"
                           ? tAdmin("admin.orderDetail.eventTypes.address")
-                          : ev.type}
+                          : ev.type === "agent_call"
+                            ? tAdmin("admin.orderDetail.eventTypes.agentCall")
+                            : ev.type}
                       </td>
                       <td className="px-2 py-2">
                         {ev.type === "address"
