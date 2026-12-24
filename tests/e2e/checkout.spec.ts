@@ -18,15 +18,10 @@ test.describe("M3 — Checkout and COD (/shop/[slug]/checkout -> result)", () =>
 
     await page.waitForURL(/\/shop\/test\/checkout\?t=.+/);
 
-    // Atmos kartochkalari ko'rinadi, lekin "Tez orada" (disabled)
-    await expect(page.getByTestId("method-card-atmos_full")).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    await expect(page.getByTestId("method-card-atmos_prepay")).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    // Ulanmagan usullar ko'rinmaydi: xaridor faqat manzilni tanlaydi
+    await expect(page.getByRole("heading", { name: "Qayerga yetkazamiz?" })).toBeVisible();
+    await expect(page.getByTestId("method-card-atmos_full")).toHaveCount(0);
+    await expect(page.getByTestId("method-card-atmos_prepay")).toHaveCount(0);
     await expect(page.getByTestId("method-card-cod")).toBeVisible();
 
     // Viloyat -> Tuman kaskad tanlovi
@@ -55,5 +50,6 @@ test.describe("M3 — Checkout and COD (/shop/[slug]/checkout -> result)", () =>
     await expect(
       page.getByText("Toshkent shahri, Chilonzor tumani"),
     ).toBeVisible();
+    await expect(page.getByText("Mahsulotni olganda pulini to'laysiz.")).toBeVisible();
   });
 });

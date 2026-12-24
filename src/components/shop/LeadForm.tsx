@@ -269,7 +269,7 @@ export function LeadForm({
           >
             {t("landing.orderFormTitle")}
           </h2>
-          <p className="text-xs text-slate-600">
+          <p className="text-sm text-slate-600">
             {t("landing.orderFormSubtitle")}
           </p>
         </div>
@@ -287,7 +287,7 @@ export function LeadForm({
           <div className="space-y-1.5">
             <Label
               htmlFor="customer-name"
-              className="text-xs font-semibold text-slate-700"
+              className="text-sm font-semibold text-slate-700"
             >
               {t("landing.nameLabel")}
             </Label>
@@ -316,7 +316,7 @@ export function LeadForm({
           <div className="space-y-1.5">
             <Label
               htmlFor="customer-phone"
-              className="text-xs font-semibold text-slate-700"
+              className="text-sm font-semibold text-slate-700"
             >
               {t("landing.phoneLabel")}
             </Label>
@@ -351,7 +351,7 @@ export function LeadForm({
           {errorMessage && (
             <p
               role="alert"
-              className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+              className="rounded-lg bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700"
             >
               {errorMessage}
             </p>
@@ -369,8 +369,8 @@ export function LeadForm({
                 : ctaText}
           </Button>
 
-          <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-500">
-            <Lock className="size-3 shrink-0 text-slate-400" aria-hidden="true" />
+          <p className="flex items-start gap-2 text-xs leading-relaxed text-slate-600">
+            <Lock className="mt-0.5 size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
             <span>
               {t("landing.formConsent")}{" "}
               <Link

@@ -89,7 +89,7 @@ export default async function ShopLandingPage({ params }: ShopPageProps) {
           <span className="text-sm font-bold tracking-tight text-slate-900">
             {funnel.content.shopName}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-brand">
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-brand">
             <ShieldCheck className="size-3.5" aria-hidden="true" />
             {t("landing.trustedBadge")}
           </span>
@@ -106,11 +106,11 @@ export default async function ShopLandingPage({ params }: ShopPageProps) {
         <main className="space-y-6 px-4 py-5">
           <section className="space-y-3">
             <div className="space-y-1.5">
-              <h1 className="text-xl leading-snug font-extrabold tracking-tight text-slate-950">
+              <h1 className="text-2xl leading-tight font-extrabold text-balance tracking-tight text-slate-950">
                 {funnel.content.headline}
               </h1>
               {funnel.content.subheadline && (
-                <p className="text-sm leading-relaxed text-slate-600">
+                <p className="text-base leading-relaxed text-slate-600">
                   {funnel.content.subheadline}
                 </p>
               )}

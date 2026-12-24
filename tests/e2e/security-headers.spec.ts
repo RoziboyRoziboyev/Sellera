@@ -184,7 +184,7 @@ test.describe("M23 — Security headers & CSP", () => {
     await page.locator('#order-form button[type="submit"]').click();
     await page.waitForURL(/\/shop\/test-turnstile\/checkout\?t=.+/);
     await expect(
-      page.getByRole("heading", { name: "To'lov usulini tanlang" }),
+      page.getByRole("heading", { name: "Qayerga yetkazamiz?" }),
     ).toBeVisible();
 
     const shopViolations = await page.evaluate(() => {

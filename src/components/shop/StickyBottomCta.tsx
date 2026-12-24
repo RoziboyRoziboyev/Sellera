@@ -50,10 +50,10 @@ export function StickyBottomCta({
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur">
       <div className="mx-auto flex max-w-[430px] items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-xs text-slate-500">{offerTitle}</p>
+          <p className="truncate text-sm text-slate-600">{offerTitle}</p>
           <p className="text-base font-extrabold text-slate-950 tabular-nums">
             {formatMoney(parseDbTiyin(priceTiyin))}
           </p>
@@ -62,7 +62,7 @@ export function StickyBottomCta({
           type="button"
           data-testid="sticky-cta-button"
           onClick={scrollToForm}
-          className="h-11 shrink-0 rounded-xl bg-brand px-5 text-sm font-bold text-white hover:bg-brand-strong"
+          className="h-12 shrink-0 rounded-xl bg-brand px-5 text-base font-bold text-white hover:bg-brand-strong"
         >
           {ctaText}
         </Button>

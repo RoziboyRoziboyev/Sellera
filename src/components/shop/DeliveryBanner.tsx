@@ -32,15 +32,15 @@ export function DeliveryBanner({
       />
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id="delivery-heading" className="text-sm font-bold text-slate-900">
+          <h2 id="delivery-heading" className="text-base font-bold text-slate-900">
             {t("landing.deliveryTitle")}
           </h2>
-          <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-brand-strong ring-1 ring-emerald-200">
+          <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-brand-strong ring-1 ring-emerald-200">
             {feeLabel}
           </span>
         </div>
         {deliveryInfo && (
-          <p className="text-xs leading-relaxed text-slate-700">
+          <p className="text-sm leading-relaxed text-slate-700">
             {deliveryInfo}
           </p>
         )}
