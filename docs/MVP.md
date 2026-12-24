@@ -788,3 +788,9 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Reklama hisoboti telefonda ro'yxat, kompyuterda jadval.
 - [ ] Buyurtma tarixi sahifa oxirida. Sahifa tahririda ixtiyoriy bo'limlar yig'ilgan; ichida to'ldirilmagan maydon qolsa o'zi ochiladi.
 - [ ] Xaridor sahifasida chegirma va paket soni bir marta yoziladi.
+
+### M41 — Yangi sotuvchiga yordam (migratsiyasiz)
+
+- [ ] "Sotishni boshlash" ro'yxati sahifa yoqilib, birinchi buyurtma tushguncha turadi; sinov buyurtmasi havolasi bor.
+- [ ] Yangi sahifada rekvizitlar oxirgi to'liq sahifadan olinadi, birinchi sahifada ro'yxatdan o'tgan telefon va email yoziladi.
+- [ ] Narx yozilayotganda xaridor ko'radigan ko'rinishi chiqadi. Sahifa yoqilgach keyingi ikki ish ko'rsatiladi.

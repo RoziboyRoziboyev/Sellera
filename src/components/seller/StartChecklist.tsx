@@ -3,16 +3,22 @@ import { Check } from "lucide-react";
 import type { SellerStartSteps } from "@/lib/seller/funnel-editor";
 import { tSeller } from "@/lib/seller/i18n";
 
-/** Yangi do'kon uchun 4 qadam; ishlab turgan do'konda ko'rinmaydi. */
+/** Yangi do'kon uchun qadamlar; ishlab turgan do'konda ko'rinmaydi. */
 export function StartChecklist({ steps }: { steps: SellerStartSteps }) {
   const pageHref = steps.funnelSlug
     ? `/kabinet/voronkalar/${encodeURIComponent(steps.funnelSlug)}`
     : "/kabinet/voronkalar/yangi";
   const items = [
     { key: "product", done: steps.product, href: pageHref },
-    { key: "telegram", done: steps.telegram, href: "/kabinet/ulanishlar" },
     { key: "seller", done: steps.seller, href: pageHref },
     { key: "activate", done: steps.activate, href: pageHref },
+    {
+      key: "order",
+      done: steps.order,
+      // Sahifa yoqilmaguncha buyurtma berib bo'lmaydi
+      href: steps.activeSlug ? `/shop/${encodeURIComponent(steps.activeSlug)}` : null,
+    },
+    { key: "telegram", done: steps.telegram, href: "/kabinet/ulanishlar" },
   ] as const;
 
   return (
@@ -33,9 +39,12 @@ export function StartChecklist({ steps }: { steps: SellerStartSteps }) {
               <span className="text-slate-500 line-through">
                 {tSeller(`seller.start.${item.key}`)}
               </span>
+            ) : item.href === null ? (
+              <span className="text-slate-600">{tSeller(`seller.start.${item.key}`)}</span>
             ) : (
               <Link
                 href={item.href}
+                target={item.key === "order" ? "_blank" : undefined}
                 className="font-medium text-emerald-800 underline underline-offset-2"
               >
                 {tSeller(`seller.start.${item.key}`)}

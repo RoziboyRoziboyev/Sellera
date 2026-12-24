@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { format as formatMoney, fromSoum } from "@/lib/money";
 import { createSellerFunnelAction } from "@/lib/seller/funnel-actions";
 
 export function NewFunnelForm({
@@ -19,6 +20,7 @@ export function NewFunnelForm({
     submit: string;
     submitting: string;
     networkError: string;
+    priceShown: string;
   };
 }) {
   const router = useRouter();
@@ -82,6 +84,12 @@ export function NewFunnelForm({
             onChange={(e) => setPrice(e.target.value)}
             className="h-11 text-base tabular-nums"
           />
+          {/* Bitta nol kam yoki ko'p yozilgani shu yerda ko'rinadi */}
+          {/^[1-9]\d{0,11}$/.test(price) ? (
+            <p className="text-sm text-slate-600">
+              {labels.priceShown.replace("{price}", formatMoney(fromSoum(price)))}
+            </p>
+          ) : null}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="new-delivery">{labels.delivery}</Label>

@@ -20,6 +20,7 @@ import type { FunnelEditData } from "@/lib/funnel/edit-queries";
 import { funnelContentSchema } from "@/lib/funnel/schema";
 import {
   createSellerFunnel,
+  getSellerStartSteps,
   saveSellerFunnel,
   setSellerFunnelActive,
   type SellerFunnelForm,
@@ -334,12 +335,29 @@ describe("yoqish", () => {
   });
 });
 
+function dbWith(rows: Record<string, unknown>) {
+  const from = (table: string) => {
+    const result = { data: rows[table] ?? null, error: null };
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      neq: () => chain,
+      order: () => chain,
+      limit: () => chain,
+      maybeSingle: async () => result,
+      then: (resolve: (v: typeof result) => unknown) => resolve(result),
+    };
+    return chain;
+  };
+  return { from } as unknown as Parameters<typeof createSellerFunnel>[0];
+}
+
 describe("yangi sahifa", () => {
   it("manzil nomdan yasaladi, band bo'lsa son qo'shiladi", async () => {
     createFunnelWithProduct
       .mockResolvedValueOnce({ ok: false, code: "CONFLICT", error: "band" })
       .mockResolvedValueOnce({ ok: true, funnelId: FUNNEL, slug: "aqlli-soat-123", productId: "p" });
-    const res = await createSellerFunnel(makeDb().db, actor, {
+    const res = await createSellerFunnel(dbWith({}), actor, {
       productName: "Ақлли соат",
       priceSoum: 199_000,
       deliveryFeeSoum: 0,
@@ -349,6 +367,46 @@ describe("yangi sahifa", () => {
     expect(slugs[0]).toBe("aqlli-soat");
     expect(slugs[1]).toMatch(/^aqlli-soat-\d{3}$/);
     expect(createFunnelWithProduct.mock.calls[0][2].workspaceId).toBe(WS);
+  });
+});
+
+describe("yangi sotuvchiga yordam", () => {
+  const input = { productName: "Soat", priceSoum: 199_000, deliveryFeeSoum: 0 };
+
+  it("rekvizitlar oldingi sahifadan, birinchi sahifada telefon va email", async () => {
+    createFunnelWithProduct.mockResolvedValue({ ok: true, funnelId: FUNNEL, slug: "soat", productId: "p" });
+    await createSellerFunnel(
+      dbWith({ funnels: [{ content: {} }, { content: { seller: sellerInfo } }] }),
+      actor,
+      input,
+    );
+    expect(createFunnelWithProduct.mock.lastCall![2].sellerInfo).toEqual(sellerInfo);
+
+    await createSellerFunnel(
+      dbWith({ funnels: [], workspaces: { owner_phone: "998901112233" } }),
+      actor,
+      input,
+    );
+    expect(createFunnelWithProduct.mock.lastCall![2].sellerInfo).toEqual({
+      legalName: "",
+      phone: "998901112233",
+      address: "",
+      email: "s@example.com",
+      returnPolicy: "",
+    });
+  });
+
+  it("boshlash ro'yxati sahifa yoqilib, birinchi buyurtma tushguncha turadi", async () => {
+    const page = { slug: "soat", status: "active", content: { seller: sellerInfo } };
+    await expect(
+      getSellerStartSteps(dbWith({ funnels: [page], orders: [] }), WS, false),
+    ).resolves.toMatchObject({ activate: true, order: false, activeSlug: "soat" });
+    await expect(
+      getSellerStartSteps(dbWith({ funnels: [page], orders: [{ id: "o" }] }), WS, false),
+    ).resolves.toBeNull();
+    await expect(
+      getSellerStartSteps(dbWith({ funnels: [{ ...page, status: "draft" }], orders: [] }), WS, false),
+    ).resolves.toMatchObject({ activate: false, activeSlug: null });
   });
 });
 

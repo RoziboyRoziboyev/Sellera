@@ -21,6 +21,7 @@ import {
   funnelContentSchema,
   parseFunnelContent,
   type FunnelContent,
+  type SellerInfo,
 } from "@/lib/funnel/schema";
 import {
   applyFunnelOffersSync,
@@ -89,6 +90,8 @@ export async function createFunnelWithProduct(
   options: {
     workspaceId: string;
     input: FunnelSettingsInput;
+    /** Oldingi sahifadagi rekvizitlar: sotuvchi qayta yozmasin. */
+    sellerInfo?: SellerInfo;
   },
 ): Promise<
   | { ok: true; funnelId: string; slug: string; productId: string }
@@ -189,6 +192,7 @@ export async function createFunnelWithProduct(
     ctaText: "Buyurtma berish",
     deliveryInfo: "",
     privacyUrl: "/maxfiylik",
+    ...(options.sellerInfo ? { seller: options.sellerInfo } : {}),
   });
 
   const writePlan = buildFunnelWritePlan({

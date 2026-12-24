@@ -340,7 +340,7 @@
       },
       "adLink": {
         "title": "Reklama havolasi",
-        "hint": "Ads Manager → reklama → Tracking → URL parameters ga qo'ying",
+        "hint": "Ads Manager'da e'loningizni oching. 1-qatorni \"Website URL\"ga, 2-qatorni \"Tracking → URL parameters\"ga qo'ying.",
         "empty": "Hozircha faol voronkalar yo'q",
         "websiteUrlLabel": "Website URL",
         "urlParamsLabel": "URL parameters"
@@ -591,7 +591,8 @@
       "deliveryHint": "Bepul bo'lsa 0 qoldiring",
       "submit": "Davom etish",
       "submitting": "Yaratilmoqda...",
-      "rateLimited": "Bugun juda ko'p sahifa yaratildi. Ertaga davom eting."
+      "rateLimited": "Bugun juda ko'p sahifa yaratildi. Ertaga davom eting.",
+      "priceShown": "Xaridor ko'radi: {price}"
     },
     "editor": {
       "back": "Sahifalar",
@@ -708,14 +709,22 @@
       },
       "previewBanner": "Oldindan ko'rish. Forma ishlamaydi.",
       "backToEdit": "Tahrirga qaytish",
-      "previewFormHint": "Bu oldindan ko'rish, buyurtma yuborilmaydi"
+      "previewFormHint": "Bu oldindan ko'rish, buyurtma yuborilmaydi",
+      "live": {
+        "title": "Sahifa yoqildi. Endi 2 ta ish qoldi",
+        "order": "Sahifani ochib, o'zingiz buyurtma bering",
+        "ads": "Reklama havolasini oling",
+        "copy": "Havoladan nusxa olish",
+        "copied": "Nusxalandi"
+      }
     },
     "start": {
       "title": "Sotishni boshlash",
       "product": "Mahsulot sahifasini yarating",
-      "telegram": "Telegram guruhni ulang (ixtiyoriy)",
-      "seller": "Sotuvchi ma'lumotlarini yozing",
-      "activate": "Sahifani yoqing"
+      "seller": "Rasm va sotuvchi ma'lumotlarini kiriting",
+      "activate": "Sahifani yoqing",
+      "order": "O'zingiz buyurtma berib sinab ko'ring",
+      "telegram": "Telegram guruhni ulang (ixtiyoriy)"
     },
     "operator": {
       "callButton": "Qo'ng'iroq qilish",

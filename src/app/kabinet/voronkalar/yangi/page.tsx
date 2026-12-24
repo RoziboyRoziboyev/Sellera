@@ -41,6 +41,7 @@ async function NewFunnelContent() {
             submit: tSeller("seller.newFunnel.submit"),
             submitting: tSeller("seller.newFunnel.submitting"),
             networkError: tSeller("seller.editor.networkError"),
+            priceShown: tSeller("seller.newFunnel.priceShown"),
           }}
         />
       </div>
