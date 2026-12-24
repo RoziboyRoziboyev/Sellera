@@ -213,7 +213,7 @@ async function OrdersContent({ searchParams }: AdminOrdersPageProps) {
             <div className="flex items-end gap-2">
               <button
                 type="submit"
-                className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center rounded-lg bg-emerald-600 px-3 text-sm font-medium text-white hover:bg-emerald-700"
+                className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center rounded-lg bg-emerald-700 px-3 text-sm font-medium text-white hover:bg-emerald-800"
               >
                 {tAdmin("admin.orders.filters.apply")}
               </button>

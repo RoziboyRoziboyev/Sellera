@@ -35,6 +35,19 @@ test.describe("Sotuvchi sahifasini o'zi yaratadi (kabinet)", () => {
     await expectNoSideScroll(page);
   });
 
+  test("yig'ilgan bo'limda bo'sh maydon qolsa, saqlashda o'zi ochiladi", async ({ page }) => {
+    await page.goto("/kabinet/voronkalar/test-mahsulot");
+    const summary = page.locator("summary").filter({ hasText: "Afzalliklari" });
+    const field = page.locator("#be-0-t");
+    await expect(field).toBeHidden();
+    await summary.click();
+    await field.fill("");
+    await summary.click();
+    await expect(field).toBeHidden();
+    await page.getByRole("button", { name: "Saqlash", exact: true }).first().click();
+    await expect(field).toBeVisible();
+  });
+
   test("oldindan ko'rish ochiladi, boshqa do'kon sahifasi 404", async ({ page }) => {
     await page.goto("/kabinet/voronkalar/test-mahsulot/korish");
     await expect(page.getByText("Oldindan ko'rish. Forma ishlamaydi.")).toBeVisible();

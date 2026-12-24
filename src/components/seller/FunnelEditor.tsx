@@ -73,7 +73,14 @@ function Section({
     );
   }
   return (
-    <details open={!collapsed} className="rounded-xl border border-slate-200 bg-white">
+    <details
+      open={!collapsed}
+      // Yig'ilgan bo'limda to'ldirilmagan maydon qolsa, ochib ko'rsatamiz (aks holda "Saqlash" jim qoladi)
+      onInvalidCapture={(event) => {
+        event.currentTarget.open = true;
+      }}
+      className="rounded-xl border border-slate-200 bg-white"
+    >
       <summary className="cursor-pointer px-4 py-4 sm:px-5">{heading}</summary>
       {body}
     </details>
@@ -650,7 +657,7 @@ export function FunnelEditor({
           </Field>
         </Section>
 
-        <Section title={labels.benefits.title} collapsed={initialValues.benefits.length === 0}>
+        <Section title={labels.benefits.title} collapsed>
           {values.benefits.map((b, i) => (
             <div key={i} className="grid gap-3 rounded-lg border border-slate-200 p-3">
               <Field id={`be-${i}-t`} label={labels.benefits.name}>
@@ -698,7 +705,7 @@ export function FunnelEditor({
         <Section
           title={labels.reviews.title}
           hint={labels.reviews.hint}
-          collapsed={initialValues.reviews.length === 0}
+          collapsed
         >
           {values.reviews.map((r, i) => (
             <div key={i} className="grid gap-3 rounded-lg border border-slate-200 p-3">
@@ -770,7 +777,7 @@ export function FunnelEditor({
           </Button>
         </Section>
 
-        <Section title={labels.faq.title} collapsed={initialValues.faq.length === 0}>
+        <Section title={labels.faq.title} collapsed>
           {values.faq.map((f, i) => (
             <div key={i} className="grid gap-3 rounded-lg border border-slate-200 p-3">
               <Field id={`fa-${i}-q`} label={labels.faq.q}>

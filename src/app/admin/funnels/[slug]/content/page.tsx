@@ -40,7 +40,7 @@ async function FunnelContentEditor({ params }: AdminFunnelContentPageProps) {
           >
             {tAdmin("admin.funnels.tabs.settings")}
           </Link>
-          <span className="rounded-lg bg-emerald-600 px-3 py-1.5 text-white">
+          <span className="rounded-lg bg-emerald-700 px-3 py-1.5 text-white">
             {tAdmin("admin.funnels.tabs.content")}
           </span>
           <Link

@@ -90,7 +90,7 @@ export function PreviewOfferAndForm({
           <button
             type="submit"
             disabled
-            className="h-12 w-full cursor-not-allowed rounded-xl bg-emerald-600/60 px-4 text-base font-bold text-white"
+            className="h-12 w-full cursor-not-allowed rounded-xl bg-emerald-700/60 px-4 text-base font-bold text-white"
           >
             {labels.ctaText}
           </button>

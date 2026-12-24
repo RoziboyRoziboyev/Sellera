@@ -117,7 +117,7 @@ async function PilotContent({ searchParams }: AdminPilotPageProps) {
 
               <button
                 type="submit"
-                className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md bg-emerald-600 px-4 text-sm font-medium text-white hover:bg-emerald-700"
+                className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md bg-emerald-700 px-4 text-sm font-medium text-white hover:bg-emerald-800"
               >
                 {tAdmin("admin.pilot.applyButton")}
               </button>

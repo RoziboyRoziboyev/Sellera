@@ -32,7 +32,7 @@ export default function AdminError({
           ) : null}
           <Link
             href="/admin/login"
-            className="inline-flex h-9 items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-medium text-white hover:bg-emerald-700"
+            className="inline-flex h-9 items-center justify-center rounded-lg bg-emerald-700 px-4 text-sm font-medium text-white hover:bg-emerald-800"
           >
             {labels.backToLogin}
           </Link>

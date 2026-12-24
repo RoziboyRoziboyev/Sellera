@@ -84,7 +84,7 @@ export function CallerChoiceCard({
               checked={value === option.id}
               disabled={option.disabled}
               onChange={() => choose(option.id)}
-              className="mt-1 h-4 w-4 shrink-0"
+              className="mt-1 h-4 w-4 shrink-0 accent-emerald-700"
             />
             <span className="min-w-0">
               <span className="block text-sm font-medium text-slate-900">{option.title}</span>

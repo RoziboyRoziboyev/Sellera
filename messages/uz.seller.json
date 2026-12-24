@@ -168,7 +168,7 @@
       "shopName": "Do'kon",
       "accountEmail": "Kirish emaili",
       "telegramTitle": "Telegram guruh",
-      "metaTitle": "Meta reklama",
+      "metaTitle": "Facebook reklama (Pixel)",
       "atmosTitle": "Onlayn to'lov (Atmos)",
       "changePasswordLink": "Parolni almashtirish",
       "connected": "Ulangan",
@@ -312,7 +312,7 @@
         "disconnectedMsg": "Telegram guruh uzildi. Yangi kod tayyor."
       },
       "meta": {
-        "title": "Facebook (Meta) Pixel va CAPI",
+        "title": "Facebook reklama (Pixel)",
         "guide": "Events Manager → Pixel → Settings → Conversions API → Generate access token",
         "pixelIdLabel": "Pixel ID",
         "pixelIdPlaceholder": "14–17 xonali raqam",
@@ -346,7 +346,7 @@
         "urlParamsLabel": "URL parameters"
       },
       "crm": {
-        "title": "CRM integratsiyasi",
+        "title": "O'z CRM'ingiz",
         "urlLabel": "Webhook manzili (HTTPS)",
         "urlPlaceholder": "https://crm.misol.uz/webhook",
         "save": "Saqlash",
@@ -443,8 +443,8 @@
         "contact": "Bog'lanish"
       },
       "leadForm": {
-        "title": "Forma lidlari",
-        "hint": "Facebook formasini to'ldirgan odam shu yerga lid bo'lib tushadi. Manzilni oling va formani ulaydigan xizmatga (yuboraman.uz yoki Make) qo'ying.",
+        "title": "Facebook formasi",
+        "hint": "Manzilni oling va formani ulaydigan xizmatga (yuboraman.uz yoki Make) qo'ying.",
         "funnelLabel": "Qaysi mahsulotga yozilsin",
         "funnelPlaceholder": "Sahifani tanlang",
         "inactiveSuffix": " (yoqilmagan)",
@@ -472,12 +472,20 @@
           "subscription_inactive": "Do'kon muddati tugagan",
           "offer_not_found": "Sahifada paket yo'q",
           "unknown": "Noma'lum xato"
-        }
+        },
+        "benefit": "Formani to'ldirganlar kabinetga tushadi"
+      },
+      "benefits": {
+        "telegram": "Yangi lid guruhga darhol keladi",
+        "meta": "Reklama xaridorni aniqroq topadi",
+        "adLink": "E'longa qo'yiladigan tayyor havola",
+        "crm": "Buyurtmalar o'z CRM'ingizga ham tushadi",
+        "osonPochta": "Jo'natma kabinetdan ochiladi"
       }
     },
     "ads": {
-      "title": "Reklama tahlili",
-      "subtitle": "Qaysi reklama yetkazilgan buyurtma keltirayotgani",
+      "title": "Reklama",
+      "subtitle": "Qaysi reklama sotuv keltiryapti",
       "shop": "Do'kon",
       "levels": {
         "campaign": "Kampaniyalar",
@@ -495,11 +503,11 @@
         "amount": "Yetkazilgan summa"
       },
       "total": "Jami",
-      "unmarked": "Belgisiz (reklama ma'lumoti yo'q)",
+      "unmarked": "Qaysi reklamadan kelgani noma'lum",
       "empty": "Bu davrda lid yo'q.",
       "tooMany": "Bu davrda buyurtma juda ko'p. Qisqaroq davrni tanlang.",
-      "hint": "Davr lid kelgan kun bo'yicha. Yetkazish % faqat yetkazilgan va qaytgan buyurtmalardan hisoblanadi.",
-      "setup": "Reklama nomi ko'rinishi uchun \"Ulanishlar\" sahifasidagi URL parametrlarini Ads Manager'dagi e'longa qo'ying."
+      "hint": "Yetkazish foizi faqat yetkazilgan va qaytgan buyurtmalardan hisoblanadi.",
+      "setup": "Reklama nomi chiqishi uchun \"Ulanishlar\"dagi reklama havolasini e'longa qo'ying."
     },
     "signup": {
       "metaTitle": "14 kun bepul sinash | Sellera",
@@ -711,7 +719,7 @@
     },
     "operator": {
       "callButton": "Qo'ng'iroq qilish",
-      "calledButton": "Gaplashdim",
+      "calledButton": "Qo'ng'iroq qildim",
       "confirm": "Tasdiqlash",
       "cancel": "Bekor qilish",
       "ship": "Jo'natildi",

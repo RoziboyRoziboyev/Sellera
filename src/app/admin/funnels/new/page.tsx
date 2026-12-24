@@ -61,7 +61,7 @@ async function NewFunnelContent({ searchParams }: AdminNewFunnelPageProps) {
               <p>{tAdmin("admin.sellers.empty")}</p>
               <Link
                 href="/admin/sellers/new"
-                className="inline-flex h-9 items-center rounded-lg bg-emerald-600 px-3 text-sm font-medium text-white"
+                className="inline-flex h-9 items-center rounded-lg bg-emerald-700 px-3 text-sm font-medium text-white"
               >
                 {tAdmin("admin.sellers.newButton")}
               </Link>

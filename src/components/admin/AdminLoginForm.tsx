@@ -117,7 +117,7 @@ export function AdminLoginForm({ labels }: { labels: AdminLoginLabels }) {
           <Button
             type="submit"
             disabled={submitting}
-            className="h-9 w-full bg-emerald-600 text-white hover:bg-emerald-700"
+            className="h-9 w-full bg-emerald-700 text-white hover:bg-emerald-800"
           >
             {submitting ? labels.submitting : labels.submit}
           </Button>

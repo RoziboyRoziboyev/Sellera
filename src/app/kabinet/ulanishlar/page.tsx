@@ -80,7 +80,7 @@ async function ConnectionsContent() {
         telegramDisconnected: tSeller("seller.banner.telegramDisconnected"),
       }}
     >
-      <div className="space-y-6">
+      <div className="space-y-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             {tSeller("seller.connections.title")}
@@ -120,57 +120,6 @@ async function ConnectionsContent() {
           />
         ) : null}
 
-        {formSource ? (
-          <LeadFormCard
-            connected={formSource.connected}
-            funnelId={formSource.funnelId}
-            funnels={formSource.funnels}
-            lastLead={
-              formSource.lastLeadAt
-                ? tSeller("seller.connections.leadForm.lastLead", {
-                    date: formatTashkentDateTime(formSource.lastLeadAt),
-                  })
-                : null
-            }
-            failures={formSource.failures.map((f) => ({
-              id: f.id,
-              name: f.name ?? "—",
-              phone: f.phone ? displayPhone(f.phone) : "—",
-              reason: leadForm(`errors.${f.errorCode}`),
-              date: formatTashkentDateTime(f.createdAt),
-            }))}
-            labels={{
-              title: leadForm("title"),
-              hint: leadForm("hint"),
-              funnelLabel: leadForm("funnelLabel"),
-              funnelPlaceholder: leadForm("funnelPlaceholder"),
-              inactiveSuffix: leadForm("inactiveSuffix"),
-              noFunnels: leadForm("noFunnels"),
-              inactiveWarning: leadForm("inactiveWarning"),
-              connect: leadForm("connect"),
-              save: leadForm("save"),
-              rotate: leadForm("rotate"),
-              saving: leadForm("saving"),
-              saved: leadForm("saved"),
-              rotateConfirm: leadForm("rotateConfirm"),
-              disconnect: leadForm("disconnect"),
-              disconnectConfirm: leadForm("disconnectConfirm"),
-              yes: leadForm("yes"),
-              cancel: leadForm("cancel"),
-              disconnected: leadForm("disconnected"),
-              urlTitle: leadForm("urlTitle"),
-              urlHint: leadForm("urlHint"),
-              noLeads: leadForm("noLeads"),
-              failuresTitle: leadForm("failuresTitle"),
-              copy: tSeller("seller.connections.copy"),
-              copied: tSeller("seller.connections.copied"),
-              statusConnected: tSeller("seller.connections.statusConnected"),
-              statusDisconnected: tSeller("seller.connections.statusDisconnected"),
-              networkError: tSeller("seller.connections.networkError"),
-            }}
-          />
-        ) : null}
-
         {data ? (
           <ConnectionsClient
             initial={data}
@@ -192,6 +141,13 @@ async function ConnectionsContent() {
               crmDates,
             }}
             labels={{
+              benefits: {
+                telegram: tSeller("seller.connections.benefits.telegram"),
+                meta: tSeller("seller.connections.benefits.meta"),
+                adLink: tSeller("seller.connections.benefits.adLink"),
+                crm: tSeller("seller.connections.benefits.crm"),
+                osonPochta: tSeller("seller.connections.benefits.osonPochta"),
+              },
               statusConnected: tSeller("seller.connections.statusConnected"),
               statusDisconnected: tSeller("seller.connections.statusDisconnected"),
               statusError: tSeller("seller.connections.statusError"),
@@ -418,6 +374,58 @@ async function ConnectionsContent() {
                   "seller.connections.osonPochta.replaceKeyOpenWarning",
                 ),
               },
+            }}
+          />
+        ) : null}
+
+        {formSource ? (
+          <LeadFormCard
+            connected={formSource.connected}
+            funnelId={formSource.funnelId}
+            funnels={formSource.funnels}
+            lastLead={
+              formSource.lastLeadAt
+                ? tSeller("seller.connections.leadForm.lastLead", {
+                    date: formatTashkentDateTime(formSource.lastLeadAt),
+                  })
+                : null
+            }
+            failures={formSource.failures.map((f) => ({
+              id: f.id,
+              name: f.name ?? "—",
+              phone: f.phone ? displayPhone(f.phone) : "—",
+              reason: leadForm(`errors.${f.errorCode}`),
+              date: formatTashkentDateTime(f.createdAt),
+            }))}
+            labels={{
+              title: leadForm("title"),
+              hint: leadForm("hint"),
+              benefit: leadForm("benefit"),
+              funnelLabel: leadForm("funnelLabel"),
+              funnelPlaceholder: leadForm("funnelPlaceholder"),
+              inactiveSuffix: leadForm("inactiveSuffix"),
+              noFunnels: leadForm("noFunnels"),
+              inactiveWarning: leadForm("inactiveWarning"),
+              connect: leadForm("connect"),
+              save: leadForm("save"),
+              rotate: leadForm("rotate"),
+              saving: leadForm("saving"),
+              saved: leadForm("saved"),
+              rotateConfirm: leadForm("rotateConfirm"),
+              disconnect: leadForm("disconnect"),
+              disconnectConfirm: leadForm("disconnectConfirm"),
+              yes: leadForm("yes"),
+              cancel: leadForm("cancel"),
+              disconnected: leadForm("disconnected"),
+              urlTitle: leadForm("urlTitle"),
+              urlHint: leadForm("urlHint"),
+              noLeads: leadForm("noLeads"),
+              failuresTitle: leadForm("failuresTitle"),
+              copy: tSeller("seller.connections.copy"),
+              copied: tSeller("seller.connections.copied"),
+              statusConnected: tSeller("seller.connections.statusConnected"),
+              statusDisconnected: tSeller("seller.connections.statusDisconnected"),
+              networkError: tSeller("seller.connections.networkError"),
             }}
           />
         ) : null}
