@@ -88,6 +88,58 @@ begin
     raise exception 'M36B: o''chirilgan mijoz suhbati qoldi';
   end if;
 
+  -- 14) Agent tasdiqlaydi: qo'ng'iroq tugagach, bo'sh manzil to'ldiriladi
+  v_o := pg_temp.mk_order(v_ws, '998902220040', 'abandoned', 'site', t0);
+  update public.orders set region = 'Toshkent shahri', district = 'Chilonzor tumani' where id = v_o;
+  perform public.enqueue_due_agent_calls(5, t0);
+  select id into strict v_c1 from public.agent_calls where order_id = v_o;
+  perform public.begin_agent_call(v_c1, t0);
+  perform public.record_agent_call_state(v_ws, v_c1, 'dialing', 'g40', 'r40', null, null, null, null, null, false, 1, t0);
+  perform public.save_agent_result(v_ws, 'r40', null, 'confirmed', '5-kvartal, 12-uy', null, null, t0);
+  if (select fulfillment_status from public.orders where id = v_o) <> 'new' then
+    raise exception 'M36B: suhbat tugamasdan tasdiqlandi';
+  end if;
+  perform public.record_agent_call_state(v_ws, v_c1, 'ended', 'g40', 'r40', 'x', 'agreed', null, 30, 1, false, 1, t0 + interval '1 minute');
+  if not exists (select 1 from public.orders where id = v_o and stage = 'placed' and payment_method = 'cod'
+                 and fulfillment_status = 'confirmed' and total_tiyin = 18000000 and address = '5-kvartal, 12-uy')
+     or (select count(*) from public.order_events where order_id = v_o and type = 'fulfillment' and actor = 'agent:GAPI') <> 1
+     or (select count(*) from public.outbox where dedupe_key = 'tg:reply:agent:' || v_c1::text) <> 1 then
+    raise exception 'M36B: agent buyurtmani tasdiqlamadi';
+  end if;
+
+  -- 14b) Suhbat ichida fikridan qaytdi: tasdiqlanmaydi
+  v_o := pg_temp.mk_order(v_ws, '998902220041', 'abandoned', 'site', t0);
+  perform public.enqueue_due_agent_calls(5, t0);
+  select id into strict v_c1 from public.agent_calls where order_id = v_o;
+  perform public.begin_agent_call(v_c1, t0);
+  perform public.record_agent_call_state(v_ws, v_c1, 'dialing', 'g41', 'r41', null, null, null, null, null, false, 1, t0);
+  perform public.save_agent_result(v_ws, 'r41', null, 'confirmed', null, null, null, t0);
+  perform public.save_agent_result(v_ws, 'r41', null, 'refused', null, null, null, t0);
+  perform public.record_agent_call_state(v_ws, v_c1, 'ended', 'g41', 'r41', 'x', 'declined', null, 30, 1, false, 1, t0);
+  if (select fulfillment_status from public.orders where id = v_o) <> 'new' then
+    raise exception 'M36B: rad etgan mijoz tasdiqlandi';
+  end if;
+
+  -- 14c) Javob kech keldi; yozilgan manzil almashmaydi
+  update public.orders set region = 'Toshkent shahri', district = 'Chilonzor tumani', address = 'Eski' where id = v_o;
+  perform public.save_agent_result(v_ws, 'r41', null, 'confirmed', 'Yangi', null, null, t0 + interval '30 seconds');
+  if not exists (select 1 from public.orders where id = v_o and fulfillment_status = 'confirmed' and address = 'Eski') then
+    raise exception 'M36B: kech javob yoki manzil xato';
+  end if;
+
+  -- 14d) Sotuvchi bekor qilgan bo'lsa agent qayta tiriltirmaydi; to'lov ketayotgan bo'lsa sotuvchiga qoldiradi
+  perform public.apply_telegram_action(v_ws, v_o, 'cancel', 'seller:a@b.uz', null, 'refused');
+  if public.agent_confirm_order(v_ws, v_o, gen_random_uuid(), null)
+     or (select fulfillment_status from public.orders where id = v_o) <> 'cancelled' then
+    raise exception 'M36B: bekor buyurtma tirildi';
+  end if;
+  v_o := pg_temp.mk_order(v_ws, '998902220042', 'payment_started', 'site', t0);
+  v_c1 := gen_random_uuid();
+  if public.agent_confirm_order(v_ws, v_o, v_c1, null)
+     or (select payload ->> 'text' from public.outbox where dedupe_key = 'tg:reply:agent:' || v_c1::text) not like '%tasdiqlanmadi%' then
+    raise exception 'M36B: to''lov paytida xato';
+  end if;
+
   -- 11) Forma lidi: faqat auto_form yoqilganda, kind = form
   v_o := pg_temp.mk_order(v_ws, '998902220020', 'lead_captured', 'form', t0);
   v_o2 := pg_temp.mk_order(v_ws, '998902220021', 'lead_captured', 'site', t0);

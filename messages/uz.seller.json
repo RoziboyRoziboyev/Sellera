@@ -429,11 +429,11 @@
       },
       "caller": {
         "title": "Mijozga kim qo'ng'iroq qiladi",
-        "hint": "Yangi lid, tugallanmagan buyurtma va olganda to'lash buyurtmalari uchun. Buyurtmani baribir siz tasdiqlaysiz.",
+        "hint": "Yangi lid, tugallanmagan buyurtma va olganda to'lash buyurtmalari uchun. Jo'natishni har doim siz bosasiz.",
         "seller": "O'zim qo'ng'iroq qilaman",
         "sellerHint": "Lid tushadi, siz yoki operatoringiz gaplashasiz.",
         "agent": "AI agent qo'ng'iroq qiladi",
-        "agentHint": "09:00–20:00 da agent gaplashadi, javob va suhbat matni buyurtma sahifasida chiqadi. Siz birinchi bo'lib gaplashsangiz, agent aralashmaydi.",
+        "agentHint": "09:00–20:00 da agent gaplashadi, mijoz rozi bo'lsa buyurtmani o'zi tasdiqlaydi. Suhbat matni buyurtma sahifasida chiqadi. Siz birinchi bo'lib gaplashsangiz, agent aralashmaydi.",
         "line": "Raqam: {number}. Kuniga ko'pi bilan {limit} ta qo'ng'iroq.",
         "saved": "Saqlandi",
         "saving": "Saqlanmoqda...",
@@ -749,7 +749,7 @@
     },
     "agentCard": {
       "title": "AI ovozli agenti",
-      "hint": "Agent eshitgani, tekshirib kiriting",
+      "hint": "Manzilni jo'natishdan oldin tekshiring",
       "transcriptLabel": "Suhbat matni",
       "transcriptAgent": "Agent",
       "transcriptCustomer": "Mijoz",

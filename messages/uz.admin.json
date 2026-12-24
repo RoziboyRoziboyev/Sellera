@@ -1006,7 +1006,7 @@
     },
     "agentCard": {
       "title": "GAPI ovozli agenti",
-      "hint": "Agent eshitgani, tekshirib kiriting",
+      "hint": "Manzilni jo'natishdan oldin tekshiring",
       "transcriptLabel": "Suhbat matni",
       "transcriptAgent": "Agent",
       "transcriptCustomer": "Mijoz",

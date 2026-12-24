@@ -428,7 +428,7 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
 
   for (const evt of input.auditEvents ?? []) {
     const time = formatTashkentTime(evt.createdAt);
-    const actorName = escapeHtml(evt.actor.replace(/^(telegram|pochta):/, ""));
+    const actorName = escapeHtml(evt.actor.replace(/^agent:.*/, "AI agent").replace(/^(telegram|pochta):/, ""));
     if (evt.type === "telegram_action") {
       const action = evt.data?.action;
       if (action === undefined || action === "call") {

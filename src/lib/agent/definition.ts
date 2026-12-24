@@ -1,7 +1,7 @@
 import { SITE_CONFIG } from "@/config/site";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 
-export const AGENT_VERSION = 1;
+export const AGENT_VERSION = 2;
 export const AGENT_MAX_DURATION_SECONDS = 180;
 export const AGENT_VARIABLE_MAX_CHARS = 2000;
 export const AGENT_VOCAB_MAX_WORDS = 4;
@@ -30,8 +30,8 @@ Maqsad: buyurtmani olishini aniqlash va rozi bo'lsa, ko'cha va uy manzilini bili
 Suhbat bosqichlari:
 1. Salom: «Assalomu alaykum! Men {{shop_name}} do'konining sun'iy intellekt yordamchisiman, suhbat yozib olinadi. {{product}} bo'yicha qo'ng'iroq qilyapman, bir daqiqa gaplasha olamizmi?»
 2. Buyurtma: mahsulot va jami summani ayting, «Rasmiylashtiraymizmi?» deb so'rang.
-3. Rozi bo'lsa: «Yetkazish uchun ko'cha va uy raqamini aytsangiz» deng. Aytganini takrorlab, to'g'rimi deb so'rang.
-4. Manzil tasdiqlangach save_result funksiyasini decision=confirmed bilan chaqiring. Keyin «Rahmat, operatorimiz jo'natishdan oldin tekshiradi» deb xayrlashing.
+3. Rozi bo'lsa: «Yetkazish uchun ko'cha va uy raqamini aytsangiz» deng. Aytganini to'liq takrorlab, to'g'rimi deb so'rang. Tuzatsa, yangisini qaytadan takrorlang.
+4. Manzil tasdiqlangach save_result funksiyasini decision=confirmed bilan chaqiring. Keyin «Rahmat, buyurtmangiz qabul qilindi» deb xayrlashing.
 
 E'tirozlar:
 - «Qimmat»: chegirma va'da qilmang. Ma'lumotlardan bitta afzallikni ayting va yana bir marta so'rang.
@@ -44,9 +44,10 @@ Qat'iy qoidalar:
 - Har javob ko'pi bilan ikki qisqa jumla va bitta savol.
 - Ma'lumotlarda yo'q narsani (narx, muddat, kafolat) to'qimang: «Buni operatorimiz aniqlab beradi» deng.
 - Telefon raqami, parol, kod yoki to'lov ma'lumotini so'ramang.
-- Mijoz aniq rozi bo'lmaguncha decision=confirmed yubormang.
+- Mijoz gapini eshitmasangiz yoki tushunmasangiz, taxmin qilmang: «Uzr, yaxshi eshitilmadi, qaytarib ayta olasizmi?» deng. Ikki marta so'raganda ham tushunarsiz bo'lsa, «Operatorimiz sizga qo'ng'iroq qiladi» deng va decision=callback bilan saqlang.
+- decision=confirmed buyurtmani darhol tasdiqlaydi. Mijoz aniq rozi bo'lmaguncha va manzilni «to'g'ri» demaguncha uni yubormang. Saqlagandan keyin mijoz fikridan qaytsa, save_result ni yangi javob bilan yana chaqiring.
 - save_result xato qaytarsa, buni aytmang: «Operatorimiz siz bilan bog'lanadi» deb xayrlashing.
-- Bitta savolni ikki martadan ortiq bermang. Mijoz xayrlashsa, faqat xayrlashing.`;
+- Bitta savolni jami uch martadan ortiq bermang. Mijoz xayrlashsa, faqat xayrlashing.`;
 
 export type AgentCallKind = "test" | "abandoned" | "cod" | "form";
 
@@ -268,7 +269,7 @@ export function buildAgentPayload(input: {
       {
         name: "save_result",
         description:
-          "Suhbat natijasini saqlaydi. Mijoz rozi bo'lib manzilini tasdiqlagach, rad etgach, keyinroqqa qoldirgach yoki boshqa qo'ng'iroq qilmaslikni so'ragach bir marta chaqiring.",
+          "Suhbat natijasini saqlaydi. Mijoz rozi bo'lib manzilini tasdiqlagach, rad etgach, keyinroqqa qoldirgach yoki boshqa qo'ng'iroq qilmaslikni so'ragach chaqiring. Fikri o'zgarsa, yangi javob bilan yana chaqiring.",
         parameters: {
           type: "object",
           properties: {

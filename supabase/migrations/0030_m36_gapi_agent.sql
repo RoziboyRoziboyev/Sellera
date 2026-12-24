@@ -781,6 +781,82 @@ $$;
 revoke all on function public.begin_agent_call(uuid, timestamptz) from public, anon, authenticated;
 grant execute on function public.begin_agent_call(uuid, timestamptz) to service_role;
 
+-- 8b) Agent rozi bo'lgan mijoz buyurtmasini o'zi tasdiqlaydi (asoschi qarori, 2026-12-24).
+-- Qo'ng'iroq tugagach chaqiriladi: suhbat ichida fikridan qaytsa, oxirgi javob hisoblanadi.
+-- Holat o'sha umumiy RPC orqali o'zgaradi (apply_telegram_action). Xato bo'lsa javob
+-- baribir saqlanadi va sotuvchi o'zi tasdiqlaydi.
+create or replace function public.agent_confirm_order(
+  p_workspace_id uuid,
+  p_order_id uuid,
+  p_call_id uuid,
+  p_heard_address text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order public.orders%rowtype;
+  v_changed boolean := false;
+begin
+  begin
+    select r.changed into v_changed
+    from public.apply_telegram_action(p_workspace_id, p_order_id, 'confirm', 'agent:GAPI') r;
+  exception when others then
+    -- To'lov ketyapti yoki summa mos emas: qarorni sotuvchi qabul qiladi
+    v_changed := null;
+  end;
+
+  -- Sotuvchi allaqachon hal qilgan bo'lsa jim qolamiz
+  if v_changed is not distinct from false then
+    return false;
+  end if;
+
+  if v_changed then
+    select * into v_order
+    from public.orders o
+    where o.id = p_order_id and o.workspace_id = p_workspace_id;
+
+    -- Faqat bo'sh manzil to'ldiriladi, sotuvchi yoki mijoz yozgani almashtirilmaydi
+    if nullif(btrim(coalesce(p_heard_address, '')), '') is not null
+       and nullif(btrim(coalesce(v_order.address, '')), '') is null
+       and nullif(btrim(coalesce(v_order.region, '')), '') is not null
+       and nullif(btrim(coalesce(v_order.district, '')), '') is not null then
+      begin
+        perform public.update_order_address(
+          p_workspace_id, p_order_id, v_order.region, v_order.district, p_heard_address,
+          v_order.customer_comment, v_order.updated_at, 'agent:GAPI'
+        );
+      exception when others then
+        null; -- eshitilgan manzil kartada qoladi
+      end;
+    end if;
+  end if;
+
+  insert into public.outbox (workspace_id, topic, order_id, payload, dedupe_key)
+  values (
+    p_workspace_id,
+    'telegram.reply',
+    p_order_id,
+    jsonb_build_object(
+      'order_id', p_order_id,
+      'text', case
+        when v_changed then '🤖 Xaridor rozi, agent buyurtmani tasdiqladi. Jo''natishdan oldin manzilni ko''ring'
+        else '🤖 Xaridor rozi, lekin buyurtma o''zi tasdiqlanmadi. Kartani tekshiring'
+      end
+    ),
+    'tg:reply:agent:' || p_call_id::text
+  )
+  on conflict (dedupe_key) do nothing;
+
+  return coalesce(v_changed, false);
+end;
+$$;
+
+revoke all on function public.agent_confirm_order(uuid, uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.agent_confirm_order(uuid, uuid, uuid, text) to service_role;
+
 -- 9) Qo'ng'iroq holatini yozish, keyingi agent.sync va ikkinchi urinish
 -- Tuzatish #3: 429 da queued ga qaytarish
 -- Tuzatish #4: decision saqlangan bo'lsa ikkinchi urinish yo'q (agent_failed bo'lsa ham)
@@ -994,6 +1070,10 @@ begin
     on conflict (dedupe_key) do nothing;
   end if;
 
+  if v_call.order_id is not null and v_call.decision = 'confirmed' then
+    perform public.agent_confirm_order(p_workspace_id, v_call.order_id, v_call.id, v_call.heard_address);
+  end if;
+
   -- Suhbat matni GAPI'da qo'ng'iroqdan bir necha soniya keyin tayyor bo'ladi
   if v_call.order_id is not null
      and coalesce(v_clean_gapi_id, v_call.gapi_call_id) is not null
@@ -1089,7 +1169,7 @@ $$;
 revoke all on function public.record_agent_call_state(uuid, uuid, text, text, text, text, text, text, numeric, numeric, boolean, int, timestamptz) from public, anon, authenticated;
 grant execute on function public.record_agent_call_state(uuid, uuid, text, text, text, text, text, text, numeric, numeric, boolean, int, timestamptz) to service_role;
 
--- 10) save_result webhook RPC (buyurtma holati va manziliga HECH QACHON tegmaydi!)
+-- 10) save_result webhook RPC. Buyurtmaga faqat qo'ng'iroq tugagan va xaridor rozi bo'lsa tegadi (agent_confirm_order).
 create or replace function public.save_agent_result(
   p_workspace_id uuid,
   p_room text,
@@ -1267,7 +1347,12 @@ begin
     )
     on conflict (dedupe_key) do nothing;
 
-    if p_decision in ('confirmed', 'callback') then
+    -- Qo'ng'iroq allaqachon tugagan, javob kech keldi
+    if p_decision = 'confirmed' and v_call.state in ('ended', 'failed') then
+      perform public.agent_confirm_order(p_workspace_id, v_call.order_id, v_call.id, v_addr);
+    end if;
+
+    if p_decision = 'callback' then
       insert into public.outbox (workspace_id, topic, order_id, payload, dedupe_key, next_attempt_at)
       values (
         p_workspace_id,
@@ -1275,10 +1360,7 @@ begin
         v_call.order_id,
         jsonb_build_object(
           'order_id', v_call.order_id,
-          'text', case
-            when p_decision = 'confirmed' then '🤖 Xaridor rozi. Manzil kartada'
-            else '🤖 Xaridor keyinroq qo''ng''iroq qilishni so''radi. Tafsilot kartada'
-          end
+          'text', '🤖 Xaridor keyinroq qo''ng''iroq qilishni so''radi. Tafsilot kartada'
         ),
         'tg:reply:agent:' || v_call.id::text,
         v_now
