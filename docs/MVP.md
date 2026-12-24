@@ -794,3 +794,10 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] "Sotishni boshlash" ro'yxati sahifa yoqilib, birinchi buyurtma tushguncha turadi; sinov buyurtmasi havolasi bor.
 - [ ] Yangi sahifada rekvizitlar oxirgi to'liq sahifadan olinadi, birinchi sahifada ro'yxatdan o'tgan telefon va email yoziladi.
 - [ ] Narx yozilayotganda xaridor ko'radigan ko'rinishi chiqadi. Sahifa yoqilgach keyingi ikki ish ko'rsatiladi.
+
+### M42 — Parolni o'zi tiklash (`0032_m42_password_reset.sql`)
+
+- [ ] `/kabinet/parolni-tiklash`: email → bot → 6 xonali kod → yangi parol. Akkaunt bor-yo'qligi saytda aytilmaydi.
+- [ ] Kod faqat ro'yxatdan o'tishda tasdiqlangan Telegram akkauntiga (`workspaces.owner_telegram_id`) boradi va faqat so'rov yuborilgan brauzerda ishlaydi; 15 daqiqa, 5 urinish, bir marta.
+- [ ] Bazada kod va tokenlarning faqat xeshi; `webhook_logs` da kod yo'q. Tiklangach boshqa qurilmalar chiqib ketadi.
+- [ ] Operator parolini egasi yangilaydi; Telegram'i bog'lanmagan eski do'konlarda asoschi (`/admin/sellers/[slug]`).

@@ -1,3 +1,4 @@
+import { handleResetMessage } from "@/lib/reset/telegram";
 import { handleSignupMessage } from "@/lib/signup/telegram";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
@@ -345,6 +346,12 @@ export async function POST(request: Request): Promise<Response> {
 
     // 1b. Ro'yxatdan o'tish: faqat shaxsiy chat. Guruhdagi oqimga ta'sir qilmaydi.
     if (update.message?.chat.type === "private") {
+      const reset = await handleResetMessage(db, update.update_id, update.message);
+      if (reset) {
+        // Javobda tiklash kodi bor: jurnalga faqat natija yoziladi
+        await finalizeWebhookLog(logId, { response: reset.log });
+        return Response.json(reset.reply ?? { ok: true });
+      }
       const reply = await handleSignupMessage(db, update.update_id, update.message);
       const payload = reply ?? { ok: true };
       await finalizeWebhookLog(logId, { response: payload });

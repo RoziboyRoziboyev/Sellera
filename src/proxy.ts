@@ -41,7 +41,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
 
   if (pathname === "/kabinet" || pathname.startsWith("/kabinet/")) {
-    if (pathname === "/kabinet/login") {
+    if (pathname === "/kabinet/login" || pathname === "/kabinet/parolni-tiklash") {
       return applySecurityHeaders(NextResponse.next());
     }
     if (
