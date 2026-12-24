@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getDistrictsForRegion, UZ_REGIONS } from "@/config/regions";
+import { useResetOnReturn } from "@/hooks/use-reset-on-return";
 import { t } from "@/lib/i18n";
 import {
   buildPixelMonetaryParams,
@@ -95,6 +96,13 @@ export function CheckoutClient({
   const [district, setDistrict] = useState<string>(initialDistrict ?? "");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const navigatedRef = useRef(false);
+  useResetOnReturn(() => {
+    if (!navigatedRef.current) return;
+    navigatedRef.current = false;
+    submittingRef.current = false;
+    setIsSubmitting(false);
+  });
   const [priceChanged, setPriceChanged] = useState(false);
 
   const districts = region ? getDistrictsForRegion(region) : [];
@@ -211,6 +219,7 @@ export function CheckoutClient({
       }
 
       navigated = true;
+      navigatedRef.current = true;
       if (body.data.redirectUrl) {
         window.location.assign(body.data.redirectUrl);
         return;

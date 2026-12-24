@@ -13,6 +13,7 @@ import {
   TurnstileWidget,
 } from "@/components/shop/TurnstileWidget";
 import type { LandingOffer } from "@/lib/funnel/queries";
+import { useResetOnReturn } from "@/hooks/use-reset-on-return";
 import { t } from "@/lib/i18n";
 import {
   buildPixelMonetaryParams,
@@ -81,7 +82,7 @@ export function LeadForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isWaitingTurnstile, setIsWaitingTurnstile] = useState(false);
   const submittingRef = useRef(false);
-  const [idempotencyKey] = useState<string>(createIdempotencyKey);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(createIdempotencyKey);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const turnstileTokenRef = useRef<string | null>(null);
   const tokenWaiterRef = useRef(createTokenWaiter());
@@ -93,7 +94,7 @@ export function LeadForm({
   );
 
   const handlePhoneChange = (raw: string) => {
-    setPhoneValue(formatInput(raw));
+    setPhoneValue(formatInput(raw, phoneValue));
     if (errorMessage) setErrorMessage(null);
   };
 
@@ -118,6 +119,20 @@ export function LeadForm({
       waiter.cancel();
     };
   }, []);
+
+  // Lid yuborilgach "orqaga" qaytilsa: tugma ochiladi va keyingi yuborish yangi urinish hisoblanadi
+  // (eski kalit bilan tuzatilgan raqam eski buyurtmaga tushib, yo'qolardi).
+  const navigatedRef = useRef(false);
+  useResetOnReturn(() => {
+    if (!navigatedRef.current) return;
+    navigatedRef.current = false;
+    submittingRef.current = false;
+    turnstileTokenRef.current = null;
+    setTurnstileToken(null);
+    setIdempotencyKey(createIdempotencyKey());
+    setIsWaitingTurnstile(false);
+    setIsSubmitting(false);
+  });
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -221,6 +236,7 @@ export function LeadForm({
 
       const target = `/shop/${encodeURIComponent(slug)}/checkout?t=${encodeURIComponent(body.data.orderToken)}`;
       navigated = true;
+      navigatedRef.current = true;
       router.push(target);
     } catch {
       setErrorMessage(t("landing.orderError"));
