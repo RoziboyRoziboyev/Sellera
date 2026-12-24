@@ -118,6 +118,10 @@ function makeFilteringDb(tables: Record<string, Array<Record<string, unknown>>>)
             filters.push((r) => values.includes(r[col]));
             return builder;
           },
+          is(col: string, val: unknown) {
+            filters.push((r) => (r[col] ?? null) === val);
+            return builder;
+          },
           gte() {
             return builder;
           },
@@ -721,6 +725,26 @@ describe("M30 (PR-A): Oson Pochta connect, webhook & districts", () => {
     }
     // Kabinetga autoDeliver hech qachon chiqmaydi (faqat asoschi panelida)
     expect(sellerJson).not.toContain("autoDeliver");
+  });
+
+  it("Telegram'siz yopilgan xabar (no_chat) oxirgi muvaffaqiyatli deb ko'rsatilmaydi", async () => {
+    const row = {
+      workspace_id: WS_A,
+      topic: "telegram.send",
+      status: "done",
+      done_at: null,
+      created_at: "2026-12-24T15:44:00Z",
+    };
+    const load = (outbox: Record<string, unknown>[]) =>
+      getSellerConnections(
+        WS_A,
+        makeFilteringDb({
+          workspaces: [{ id: WS_A, name: "A", slug: "a", telegram_chat_id: null }],
+          outbox,
+        }).db as never,
+      );
+    expect((await load([{ ...row, last_error: "no_chat" }]))?.telegram.lastSuccessAt).toBeNull();
+    expect((await load([{ ...row, last_error: null }]))?.telegram.lastSuccessAt).toBe(row.created_at);
   });
 
   // Mezon 5b: webhook_logs va sanitizer (console/Sentry logs)
