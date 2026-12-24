@@ -6,6 +6,7 @@ import { z } from "zod";
 import { adminDb } from "@/lib/db/admin";
 import { createAdminAuthServerClient } from "@/lib/admin/supabase-auth";
 import { sanitizeAdminError } from "@/lib/admin/sanitize";
+import { disconnectFormSource, saveFormSource } from "@/lib/leads/form-source";
 import type { MetaConnectFormInput } from "@/lib/admin/validation";
 import { funnelCacheTag } from "@/lib/funnel/queries";
 import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
@@ -680,5 +681,46 @@ export async function saveSellerOrderFollowupAction(input: {
   });
   if (!result.ok) return handleSellerMutationFailure("order.followup", result);
   refreshOrderViews(input.orderNumber);
+  return result;
+}
+
+export async function saveSellerFormSourceAction(input: {
+  funnelId: string;
+  rotate: boolean;
+}): Promise<SellerActionResult<{ urlOnce: string | null }>> {
+  const session = await requireSeller();
+  const allowed = await hitPostgresRateLimit(
+    `seller:lead_form:${session.workspaceId}`,
+    3600,
+    20,
+  );
+  if (!allowed) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: tSeller("seller.connections.rateLimited"),
+    };
+  }
+  const result = await saveFormSource(adminDb(), `seller:${session.email}`, {
+    workspaceId: session.workspaceId,
+    funnelId: input.funnelId,
+    rotate: input.rotate === true,
+  });
+  if (!result.ok) return handleSellerMutationFailure("lead_form.save", result);
+  revalidatePath("/kabinet/ulanishlar");
+  return result;
+}
+
+export async function disconnectSellerFormSourceAction(): Promise<
+  { ok: true } | MutationFailure
+> {
+  const session = await requireSeller();
+  const result = await disconnectFormSource(
+    adminDb(),
+    `seller:${session.email}`,
+    session.workspaceId,
+  );
+  if (!result.ok) return handleSellerMutationFailure("lead_form.disconnect", result);
+  revalidatePath("/kabinet/ulanishlar");
   return result;
 }

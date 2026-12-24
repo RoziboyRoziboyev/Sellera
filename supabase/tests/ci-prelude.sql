@@ -28,3 +28,9 @@ create or replace function vault.update_secret(secret_id uuid, new_secret text)
 returns void language sql as $$
   update vault.secrets set secret = new_secret where id = secret_id
 $$;
+
+-- Supabase yangi obyektlarga anon/authenticated huquqini o'zi beradi. Buni takrorlamasak,
+-- "revoke ... from public" ning yetmasligini CI ko'rmaydi (0008 da shunday bo'lgan, M35).
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
