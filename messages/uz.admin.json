@@ -477,7 +477,7 @@
         "connectOnSellerLink": "Sotuvchi sahifasida ulash"
       },
       "activate": {
-        "telegramRequired": "Telegram guruh ulanmagan — avval sotuvchiga Telegram guruh ulang"
+        "telegramMissing": "Telegram guruh ulanmagan, lidlar faqat kabinetda ko'rinadi"
       },
       "content": {
         "title": "Voronka mazmuni",
@@ -832,7 +832,7 @@
         "funnelActiveOk": "{n} ta faol",
         "funnelActiveNo": "Faol voronka yo'q",
         "sellerInfoNo": "{n} ta faol voronkada to'liq emas — \"Voronka mazmuni\" sahifasidan kiriting",
-        "telegramConnectedNo": "Ulanmagan — pastdagi Telegram kartasidan ulang",
+        "telegramConnectedNo": "Ulanmagan (ixtiyoriy), lidlar kabinetda ko'rinadi",
         "telegramDeliveredOk": "{n} ta xabar",
         "telegramDeliveredNo": "Xabar yo'q — test xabar yuboring",
         "lostLeadsOk": "0",

@@ -88,7 +88,7 @@ export const sellerFunnelFormSchema = z.object({
 
 export type SellerFunnelForm = z.input<typeof sellerFunnelFormSchema>;
 
-export type SellerFunnelNeed = "image" | "seller" | "telegram" | "other";
+export type SellerFunnelNeed = "image" | "seller" | "other";
 
 const SECTION_BY_FIELD: Record<
   string,
@@ -115,7 +115,6 @@ export function getFunnelNeeds(funnel: FunnelEditData): SellerFunnelNeed[] {
   const needs: SellerFunnelNeed[] = [];
   if (funnel.content.images.length === 0) needs.push("image");
   if (!isSellerInfoComplete(funnel.content.seller)) needs.push("seller");
-  if (!funnel.telegramConnected) needs.push("telegram");
   if (needs.length === 0 && !funnel.activationReadiness.ok) needs.push("other");
   return needs;
 }
@@ -432,6 +431,6 @@ export async function getSellerStartSteps(
     funnelSlug: funnels[0] ? String(funnels[0].slug) : null,
   };
   // Ishlab turgan do'konni bezovta qilmaymiz
-  if (steps.activate && steps.telegram) return null;
+  if (steps.activate) return null;
   return steps;
 }

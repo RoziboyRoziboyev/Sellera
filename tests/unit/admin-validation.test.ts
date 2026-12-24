@@ -152,7 +152,7 @@ describe("admin validation & pricing integration", () => {
     expect(() => tashkentLocalInputToUtcIso("2026-02-30T10:00")).toThrow();
   });
 
-  it("blocks activation when headline, image, offer, price, or Telegram is missing", () => {
+  it("blocks activation when headline, image, offer, or price is missing; Telegram is only a warning", () => {
     const missingImg = checkFunnelActivationReadiness({
       content: { headline: "Sarlavha", images: [] },
       priceTiyin: "19900000",
@@ -184,9 +184,7 @@ describe("admin validation & pricing integration", () => {
       atmosConnected: false,
       telegramConnected: false,
     });
-    expect(readyWithoutTelegram.ok).toBe(false);
-    expect(readyWithoutTelegram.errors).toContain(
-      "Telegram guruh ulanmagan — avval sotuvchiga Telegram guruh ulang",
-    );
+    expect(readyWithoutTelegram.ok).toBe(true);
+    expect(readyWithoutTelegram.warnings.join()).toContain("Telegram guruh ulanmagan");
   });
 });

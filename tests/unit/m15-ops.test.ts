@@ -66,7 +66,7 @@ describe("M15 — Telegram retry on missing chat, ops alerts & connect code", ()
     vi.clearAllMocks();
   });
 
-  it("retries with countAttempt=false and retryAfterSec=300 when workspace chat_id is null", async () => {
+  it("closes the row as no_chat when workspace chat_id is null (M33)", async () => {
     const res = await handleTelegramOutbox(makeRow(), {
       store: {
         getOrderBundle: async () => makeBundle(null),
@@ -75,12 +75,7 @@ describe("M15 — Telegram retry on missing chat, ops alerts & connect code", ()
       now: () => Date.now(),
     });
 
-    expect(res).toEqual({
-      outcome: "retry",
-      error: "Telegram guruh ulanmagan",
-      countAttempt: false,
-      retryAfterSec: 300,
-    });
+    expect(res).toEqual({ outcome: "done", note: "no_chat" });
   });
 
   it("sends ops_alert to ops_chat_id and skips when ops_chat_id is null", async () => {

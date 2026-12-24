@@ -92,3 +92,6 @@ Bu hujjat pilotdan oldingi xavfsizlik tekshiruvida qayerga birinchi qarash kerak
    - Mavjud akkaunt paroli o'zgarmaydi va o'chirilmaydi; `complete_seller_signup` yiqilsa faqat shu so'rov yaratgan foydalanuvchi o'chiriladi.
    - Email egaligi tekshirilmaydi (pochta xizmati yo'q): birovning emaili bilan do'kon ochish mumkin, lekin mavjud akkauntga kirib bo'lmaydi.
    - Muddat va tarif chegarasi bazadagi triggerlarda (`guard_orders_workspace_access`, `guard_funnels_plan_limit`), ilova kodini chetlab o'tib bo'lmaydi.
+11. **Mini CRM (M33):** sotuvchi kabinetdan pul holatini o'zgartira oladi ("Yetkazildi" → `payments` + Purchase).
+   - `src/lib/orders/operator-actions.ts`: `workspace_id` faqat `requireSeller()` sessiyasidan, RPC'lar har safar `workspace_id` bilan qulflaydi. Kabinetda 30 soniyalik ikki marta bosish yo'q, o'rniga savol va "Ha".
+   - Operator izohi hodisa, audit va outbox'ga yozilmaydi; `erase_customer_data` da trigger o'chiradi.

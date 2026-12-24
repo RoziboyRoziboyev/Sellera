@@ -475,20 +475,11 @@ describe("admin mutations", () => {
     });
     expect(blockedAct.ok).toBe(false);
 
-    // Rasm qo'shilgach ham Telegram ulanmagan bo'lsa faollashtirish rad etiladi (M15)
+    // Rasm qo'shilgach Telegram'siz ham faollashadi (M33)
     (state.funnels[0].content as Record<string, unknown>).images = [
       "https://cdn.example/1.jpg",
     ];
-    const noTgAct = await changeFunnelStatus(db, "founder@sellera.uz", {
-      workspaceId: WS_A,
-      funnelId: FUNNEL_ID,
-      expectedUpdatedAt: RAW_UPDATED_AT,
-      nextStatus: "active",
-    });
-    expect(noTgAct.ok).toBe(false);
 
-    // Telegram ulangach faollashadi va audit yoziladi
-    state.workspaces[0].telegram_chat_id = -100123456;
     const okAct = await changeFunnelStatus(db, "founder@sellera.uz", {
       workspaceId: WS_A,
       funnelId: FUNNEL_ID,

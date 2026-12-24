@@ -12,13 +12,14 @@ import {
 } from "@/components/panel/StatusBadge";
 import { OrderAddressCard } from "@/components/admin/OrderAddressCard";
 import { OrderPochtaCard } from "@/components/panel/OrderPochtaCard";
+import { OrderOperatorCard } from "@/components/seller/OrderOperatorCard";
 import { SellerShell } from "@/components/seller/SellerShell";
 import { isOpenPochtaShipmentState } from "@/lib/integrations/oson-pochta-shipments";
 import { updateSellerOrderAddressAction } from "@/lib/seller/actions";
 import { adminOrderNumberSchema } from "@/lib/admin/filters";
-import { formatTashkentDateTime } from "@/lib/admin/stats";
+import { formatTashkentDateTime, toTashkentLocal } from "@/lib/admin/stats";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
-import { getCancelReasonLabel } from "@/lib/orders/cancel-reasons";
+import { CANCEL_REASONS, getCancelReasonLabel } from "@/lib/orders/cancel-reasons";
 import { display as displayPhone, isErasedPhone } from "@/lib/phone";
 import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 import { getSellerOrderDetail } from "@/lib/seller/queries";
@@ -98,9 +99,57 @@ async function OrderDetailContent({
           </div>
         </div>
 
-        <p className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
-          {tSeller("seller.orderDetail.telegramNote")}
-        </p>
+        <OrderOperatorCard
+          orderId={order.id}
+          orderNumber={order.number}
+          stage={order.stage}
+          fulfillmentStatus={order.fulfillmentStatus}
+          phone={
+            order.customerPhone && !isErasedPhone(order.customerPhone)
+              ? order.customerPhone
+              : null
+          }
+          note={order.operatorNote ?? ""}
+          callbackLocal={order.callbackAt ? toTashkentLocal(order.callbackAt) : ""}
+          cancelReasons={CANCEL_REASONS.map(({ code, label }) => ({ code, label }))}
+          labels={{
+            title: tSeller("seller.operator.title"),
+            callButton: tSeller("seller.operator.callButton"),
+            calledButton: tSeller("seller.operator.calledButton"),
+            confirm: tSeller("seller.operator.confirm"),
+            cancel: tSeller("seller.operator.cancel"),
+            ship: tSeller("seller.operator.ship"),
+            deliver: tSeller("seller.operator.deliver"),
+            return: tSeller("seller.operator.return"),
+            askConfirm: tSeller(
+              order.stage === "placed"
+                ? "seller.operator.askConfirmPlaced"
+                : "seller.operator.askConfirm",
+            ),
+            askShip: tSeller("seller.operator.askShip"),
+            askDeliver: tSeller("seller.operator.askDeliver"),
+            askReturn: tSeller("seller.operator.askReturn"),
+            askCancel: tSeller("seller.operator.askCancel"),
+            yes: tSeller("seller.operator.yes"),
+            no: tSeller("seller.operator.no"),
+            saving: tSeller("seller.operator.saving"),
+            done: tSeller("seller.operator.done"),
+            unchanged: tSeller("seller.operator.unchanged"),
+            payingHint: tSeller("seller.operator.payingHint"),
+            closedHint: tSeller("seller.operator.closedHint"),
+            noteLabel: tSeller("seller.operator.noteLabel"),
+            notePlaceholder: tSeller("seller.operator.notePlaceholder"),
+            callbackLabel: tSeller("seller.operator.callbackLabel"),
+            saveNote: tSeller("seller.operator.saveNote"),
+            networkError: tSeller("seller.operator.networkError"),
+          }}
+        />
+
+        {session.telegramConnected ? (
+          <p className="text-xs text-slate-600">
+            {tSeller("seller.orderDetail.telegramNote")}
+          </p>
+        ) : null}
 
         {(order.shippedAt || order.deliveredAt || order.returnedAt) && (
           <div className="flex flex-wrap gap-4 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
@@ -164,6 +213,14 @@ async function OrderDetailContent({
                   <span>—</span>
                 )}
               </div>
+              {order.adSource && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">
+                    {tSeller("seller.orderDetail.adSource")}
+                  </span>
+                  <span className="text-right break-all">{order.adSource}</span>
+                </div>
+              )}
               {order.cancelReason && (
                 <div className="flex justify-between gap-2">
                   <span className="text-slate-500">

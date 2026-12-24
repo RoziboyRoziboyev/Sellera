@@ -48,7 +48,8 @@
       "error": "Parolni yangilab bo'lmadi. Qayta urinib ko'ring."
     },
     "banner": {
-      "telegramDisconnected": "Telegram guruh ulanmagan — yangi lidlar Telegram'ga bormaydi. \"Ulanishlar\" bo'limida guruhni ulang."
+      "telegramDisconnected": "Telegram guruh ulanmagan. Yangi lidlar shu yerda, \"Buyurtmalar\" bo'limida ko'rinadi.",
+      "telegramConnectLink": "Guruhni ulash (ixtiyoriy)"
     },
     "periods": {
       "today": "Bugun",
@@ -110,7 +111,18 @@
         "payment": "To'lov",
         "fulfillment": "Holat"
       },
-      "openShipmentAddressHint": "Ochiq pochta jo'natmasi bor — manzilni tahrirlash uchun avval jo'natmani bekor qiling."
+      "openShipmentAddressHint": "Ochiq pochta jo'natmasi bor — manzilni tahrirlash uchun avval jo'natmani bekor qiling.",
+      "tabs": {
+        "label": "Buyurtma bo'limlari",
+        "all": "Hammasi",
+        "new": "Yangi",
+        "callback": "Qayta aloqa",
+        "confirmed": "Tasdiqlangan",
+        "shipped": "Yo'lda",
+        "closed": "Yakunlangan"
+      },
+      "callbackAt": "Qayta aloqa: {date}",
+      "callbackLate": "Vaqti o'tdi: {date}"
     },
     "orderDetail": {
       "back": "Buyurtmalarga qaytish",
@@ -150,7 +162,8 @@
       "emptyTimeline": "Hodisalar yo'q",
       "paymentsTitle": "To'lovlar",
       "emptyPayments": "To'lov urinishlari yo'q",
-      "telegramNote": "Buyurtma holatini Telegram guruhdagi tugmalar orqali boshqaring."
+      "telegramNote": "Tugmalar Telegram guruhdagi bilan bir xil: qayerda bossangiz ham holat ikkala joyda yangilanadi.",
+      "adSource": "Reklama"
     },
     "funnels": {
       "title": "Mahsulot sahifalari",
@@ -195,7 +208,7 @@
       "lead_captured": "Lid tushdi",
       "checkout_opened": "Checkout ochdi",
       "payment_started": "To'lov boshlandi",
-      "placed": "Tasdiqlangan",
+      "placed": "Rasmiylashgan",
       "abandoned": "Tashlab ketilgan",
       "cancelled": "Bekor qilingan"
     },
@@ -233,13 +246,14 @@
       "placed": "Buyurtma rasmiylashtirildi",
       "abandoned": "Tashlab ketildi",
       "cancelled": "Bekor qilindi",
-      "telegram_action": "Telegram operator amali",
+      "telegram_action": "Operator amali",
       "payment_paid": "To'lov tasdiqlandi",
       "payment_failed": "To'lov amalga oshmadi",
       "stage": "Bosqich o'zgardi",
       "fulfillment": "Yetkazish holati o'zgardi",
       "payment": "To'lov holati o'zgardi",
-      "address": "Manzil yangilandi"
+      "address": "Manzil yangilandi",
+      "followup": "Izoh yoki qayta aloqa yangilandi"
     },
     "errors": {
       "forbidden": "Ruxsat yo'q",
@@ -546,10 +560,8 @@
       "need": {
         "image": "Kamida bitta rasm yuklang",
         "seller": "Sotuvchi ma'lumotlarini to'liq yozing",
-        "telegram": "Buyurtmalar tushadigan Telegram guruhni ulang",
         "other": "Sarlavha, narx va to'lov usulini tekshirib, \"Saqlash\" tugmasini bosing"
       },
-      "connectTelegram": "Guruhni ulash",
       "product": {
         "title": "Mahsulot",
         "name": "Mahsulot nomi",
@@ -645,9 +657,37 @@
     "start": {
       "title": "Sotishni boshlash",
       "product": "Mahsulot sahifasini yarating",
-      "telegram": "Telegram guruhni ulang",
+      "telegram": "Telegram guruhni ulang (ixtiyoriy)",
       "seller": "Sotuvchi ma'lumotlarini yozing",
       "activate": "Sahifani yoqing"
+    },
+    "operator": {
+      "title": "Buyurtmani boshqarish",
+      "callButton": "Qo'ng'iroq qilish",
+      "calledButton": "Qo'ng'iroq qildim",
+      "confirm": "Tasdiqlash",
+      "cancel": "Bekor qilish",
+      "ship": "Jo'natildi",
+      "deliver": "Yetkazildi",
+      "return": "Qaytdi",
+      "askConfirm": "Mijoz rozi bo'ldimi? Buyurtma \"yetkazganda to'lash\" bilan tasdiqlanadi.",
+      "askConfirmPlaced": "Mijoz rozi bo'ldimi? Buyurtma tasdiqlanadi.",
+      "askShip": "Buyurtma jo'natildimi?",
+      "askDeliver": "Mijoz oldi va pul olindimi? Meta'ga xarid yuboriladi, ortga qaytarib bo'lmaydi.",
+      "askReturn": "Buyurtma qaytib keldimi? Ortga qaytarib bo'lmaydi.",
+      "askCancel": "Bekor qilish sababini tanlang",
+      "yes": "Ha",
+      "no": "Orqaga",
+      "saving": "Saqlanmoqda...",
+      "done": "Saqlandi",
+      "unchanged": "Holat avval o'zgartirilgan",
+      "payingHint": "Mijoz hozir onlayn to'layapti. Tasdiqlash uchun to'lov tugashini kuting.",
+      "closedHint": "Buyurtma yakunlangan.",
+      "noteLabel": "Izoh (mijoz ko'rmaydi)",
+      "notePlaceholder": "Masalan: kechki payt qo'ng'iroq qilish",
+      "callbackLabel": "Qayta aloqa vaqti",
+      "saveNote": "Izohni saqlash",
+      "networkError": "Tarmoq xatosi, qayta urinib ko'ring"
     }
   }
 }

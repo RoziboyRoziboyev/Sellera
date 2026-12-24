@@ -369,7 +369,7 @@ export function checkFunnelActivationReadiness(input: {
   }
 
   if (!input.telegramConnected) {
-    errors.push(tAdmin("admin.funnels.activate.telegramRequired"));
+    warnings.push(tAdmin("admin.funnels.activate.telegramMissing"));
   }
 
   if (input.pixelConnected === false) {

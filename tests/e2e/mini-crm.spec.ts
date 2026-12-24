@@ -1,0 +1,44 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("Mini CRM (/kabinet/buyurtmalar)", () => {
+  test.beforeEach(async ({ context, baseURL }) => {
+    const url = new URL(baseURL ?? "http://127.0.0.1:3000");
+    await context.addCookies([
+      { name: "sellera_e2e_seller", value: "1", domain: url.hostname, path: "/" },
+    ]);
+  });
+
+  test("bo'limlar, amallar va izoh 390 px da ishlaydi", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/kabinet/buyurtmalar");
+    const tabs = page.getByRole("navigation", { name: "Buyurtma bo'limlari" });
+    await tabs.getByRole("link", { name: /Yangi/ }).click();
+    await expect(page).toHaveURL(/tab=new/);
+    await expect(page.getByText("#1001")).toBeVisible();
+    await tabs.getByRole("link", { name: /Tasdiqlangan/ }).click();
+    await expect(page.getByText("Mos buyurtmalar topilmadi")).toBeVisible();
+
+    await page.goto("/kabinet/buyurtmalar/1001");
+    await page.getByRole("button", { name: "Bekor qilish" }).click();
+    await expect(page.getByRole("button", { name: "Javob bermadi" })).toBeVisible();
+    await page.getByRole("button", { name: "Orqaga", exact: true }).click();
+    await page.getByRole("button", { name: "Tasdiqlash" }).click();
+    await expect(page.getByRole("button", { name: "Ha", exact: true })).toBeVisible();
+    await expect(page.getByLabel("Qayta aloqa vaqti")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Izohni saqlash" })).toBeDisabled();
+    await page.getByLabel(/Izoh \(mijoz/).fill("sovg'aga olyapti");
+    await expect(page.getByRole("button", { name: "Izohni saqlash" })).toBeEnabled();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test("jo'natilgan buyurtmada faqat yetkazildi va qaytdi", async ({ page }) => {
+    await page.goto("/kabinet/buyurtmalar/1002");
+    await expect(page.getByRole("button", { name: "Yetkazildi" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Qaytdi" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tasdiqlash" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Bekor qilish" })).toHaveCount(0);
+  });
+});

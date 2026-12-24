@@ -74,7 +74,7 @@ export function computeSellerReadiness(
   checks.push(
     input.telegramConnected
       ? { id: "telegramConnected", status: "ok", note: "ok" }
-      : { id: "telegramConnected", status: "fail", note: "telegramConnectedNo" },
+      : { id: "telegramConnected", status: "warn", note: "telegramConnectedNo" },
   );
   checks.push(
     input.telegramDelivered7d > 0
