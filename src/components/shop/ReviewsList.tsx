@@ -23,7 +23,7 @@ export function ReviewsList({ reviews }: ReviewsListProps) {
     <section aria-labelledby="reviews-heading" className="space-y-3">
       <h2
         id="reviews-heading"
-        className="text-base font-bold tracking-tight text-slate-900"
+        className="text-lg font-bold tracking-tight text-slate-900"
       >
         {t("landing.reviewsTitle")}
       </h2>
@@ -49,7 +49,7 @@ export function ReviewsList({ reviews }: ReviewsListProps) {
                     {review.name}
                   </span>
                   {review.verified === true && (
-                    <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-brand">
+                    <span className="inline-flex items-center gap-0.5 text-xs font-medium text-brand">
                       <BadgeCheck className="size-3.5" aria-hidden="true" />
                       {t("landing.verifiedBuyer")}
                     </span>
@@ -76,7 +76,7 @@ export function ReviewsList({ reviews }: ReviewsListProps) {
                 )}
               </div>
 
-              <p className="text-xs leading-relaxed text-slate-700">
+              <p className="text-sm leading-relaxed text-slate-700">
                 {review.text}
               </p>
 

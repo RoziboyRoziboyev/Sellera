@@ -801,3 +801,10 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Kod faqat ro'yxatdan o'tishda tasdiqlangan Telegram akkauntiga (`workspaces.owner_telegram_id`) boradi va faqat so'rov yuborilgan brauzerda ishlaydi; 15 daqiqa, 5 urinish, bir marta.
 - [ ] Bazada kod va tokenlarning faqat xeshi; `webhook_logs` da kod yo'q. Tiklangach boshqa qurilmalar chiqib ketadi.
 - [ ] Operator parolini egasi yangilaydi; Telegram'i bog'lanmagan eski do'konlarda asoschi (`/admin/sellers/[slug]`).
+
+### M43 — Xaridor sahifasi va checkout (migratsiyasiz)
+
+- [ ] Bitta to'lov usuli bo'lsa checkout "Qayerga yetkazamiz?" bilan boshlanadi: avval manzil. Bir nechta bo'lsa avval usul tanlanadi.
+- [ ] Ulanmagan to'lov usuli xaridorga ko'rsatilmaydi ("Tez orada" yo'q).
+- [ ] Natija sahifasi keyin nima bo'lishini 3 qadamda aytadi.
+- [ ] Asosiy matn 14 px dan kichik emas.

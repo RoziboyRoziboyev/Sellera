@@ -9,9 +9,9 @@ interface ShopFooterProps {
 
 export function ShopFooter({ shopName, privacyUrl, termsUrl }: ShopFooterProps) {
   return (
-    <footer className="border-t border-slate-200 px-4 pt-6 pb-24 text-center text-xs text-slate-500">
+    <footer className="border-t border-slate-200 px-4 pt-6 pb-24 text-center text-sm text-slate-600">
       <p className="font-semibold text-slate-700">{shopName}</p>
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
         <Link
           href={privacyUrl}
           className="underline underline-offset-2 hover:text-slate-700"
@@ -25,9 +25,8 @@ export function ShopFooter({ shopName, privacyUrl, termsUrl }: ShopFooterProps) 
         >
           {t("common.purchaseTerms")}
         </Link>
-        <span aria-hidden="true">·</span>
-        <span>{t("common.builtWith")}</span>
       </div>
+      <p className="mt-3 text-xs">{t("common.builtWith")}</p>
     </footer>
   );
 }

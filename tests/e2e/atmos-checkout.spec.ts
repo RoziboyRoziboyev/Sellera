@@ -55,7 +55,7 @@ test.describe("M5 — Atmos checkout -> mock callback -> result", () => {
       page.getByRole("heading", { name: /Rahmat, #\d+!/ }),
     ).toBeVisible({ timeout: 10_000 });
     await expect(
-      page.getByText("To'lovingiz muvaffaqiyatli qabul qilindi."),
+      page.getByText("To'lov qabul qilindi."),
     ).toBeVisible();
   });
 });

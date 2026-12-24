@@ -19,7 +19,7 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
     <section aria-labelledby="faq-heading" className="space-y-3">
       <h2
         id="faq-heading"
-        className="text-base font-bold tracking-tight text-slate-900"
+        className="text-lg font-bold tracking-tight text-slate-900"
       >
         {t("landing.faqTitle")}
       </h2>
@@ -27,14 +27,14 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
       <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
         {items.map((item, idx) => (
           <details key={`${item.q}-${idx}`} className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-sm font-semibold text-slate-900 select-none">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-base font-semibold text-slate-900 select-none">
               <span>{item.q}</span>
               <ChevronDown
                 className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180"
                 aria-hidden="true"
               />
             </summary>
-            <p className="px-4 pb-3.5 text-xs leading-relaxed text-slate-600">
+            <p className="px-4 pb-3.5 text-sm leading-relaxed text-slate-600">
               {item.a}
             </p>
           </details>

@@ -250,9 +250,30 @@ export function OrderResultClient({
                 )}
               </div>
 
+              <div className="mt-6 text-left">
+                <h2 className="text-base font-bold text-slate-950">{t("result.nextTitle")}</h2>
+                <ol className="mt-3 space-y-3">
+                  {[
+                    t("result.nextCall"),
+                    t("result.nextDelivery"),
+                    t(codDue > 0n ? "result.nextPay" : "result.nextReceive"),
+                  ].map((step, i) => (
+                    <li key={step} className="flex items-start gap-3 text-sm text-slate-700">
+                      <span
+                        aria-hidden="true"
+                        className="grid size-6 shrink-0 place-items-center rounded-full bg-emerald-100 text-xs font-bold text-brand-strong"
+                      >
+                        {i + 1}
+                      </span>
+                      <span className="pt-0.5">{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
               <Link
                 href={`/shop/${encodeURIComponent(slug)}`}
-                className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-xl bg-brand px-5 text-sm font-bold text-white transition hover:bg-brand-strong"
+                className="mt-6 inline-flex min-h-11 items-center justify-center text-sm font-medium text-slate-600 underline underline-offset-2 hover:text-slate-800"
               >
                 {t("result.backToShop")}
               </Link>

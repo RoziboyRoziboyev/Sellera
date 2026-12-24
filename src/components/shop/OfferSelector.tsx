@@ -96,7 +96,7 @@ export function OfferSelector({
                       )}
                     </div>
                     {perUnitTiyin !== null || offer.title !== quantityLabel ? (
-                      <p className="mt-0.5 text-xs text-slate-600">
+                      <p className="mt-0.5 text-sm text-slate-600">
                         {[
                           offer.title !== quantityLabel ? quantityLabel : null,
                           perUnitTiyin !== null

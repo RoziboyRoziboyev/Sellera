@@ -32,7 +32,7 @@ test.describe("M2 — Lead creation (/shop/[slug] -> checkout)", () => {
 
     await page.waitForURL(/\/shop\/test\/checkout\?t=.+/);
     await expect(
-      page.getByRole("heading", { name: "To'lov usulini tanlang" }),
+      page.getByRole("heading", { name: "Qayerga yetkazamiz?" }),
     ).toBeVisible();
     await expect(page.getByText("Yetkazganda to'lash")).toBeVisible();
   });
