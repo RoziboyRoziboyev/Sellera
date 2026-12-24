@@ -931,6 +931,7 @@ export function ConnectionsClient({
 
       {/* 3. Reklama havolasi */}
       <SetupCard
+        id="reklama"
         title={labels.adLink.title}
         benefit={labels.benefits.adLink}
         badge={

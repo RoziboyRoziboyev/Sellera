@@ -148,6 +148,7 @@ export function FunnelEditor({
   const [status, setStatus] = useState(initialStatus);
   const [needs, setNeeds] = useState(initialNeeds);
   const updatedAt = useRef(initialUpdatedAt);
+  const [justActivated, setJustActivated] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -219,6 +220,7 @@ export function FunnelEditor({
         }
         updatedAt.current = res.updatedAt;
         setStatus(res.status);
+        setJustActivated(res.status === "active");
       } catch {
         setMessage({ ok: false, text: labels.networkError });
       }
@@ -320,6 +322,28 @@ export function FunnelEditor({
             </a>
           ) : null}
         </div>
+        {justActivated && isActive ? (
+          <div className="rounded-lg bg-emerald-50 px-3 py-3 text-sm text-emerald-950">
+            <p className="font-semibold">{labels.live.title}</p>
+            <ol className="mt-1.5 list-decimal space-y-1.5 pl-5">
+              <li>
+                <a
+                  href={`/shop/${encodeURIComponent(slug)}`}
+                  target="_blank"
+                  rel="noopener"
+                  className="font-medium underline underline-offset-2"
+                >
+                  {labels.live.order}
+                </a>
+              </li>
+              <li>
+                <Link href="/kabinet/ulanishlar#reklama" className="font-medium underline underline-offset-2">
+                  {labels.live.ads}
+                </Link>
+              </li>
+            </ol>
+          </div>
+        ) : null}
         {!isActive && dirty && needs.length === 0 ? (
           <p className="text-xs text-slate-600">{labels.saveFirst}</p>
         ) : null}

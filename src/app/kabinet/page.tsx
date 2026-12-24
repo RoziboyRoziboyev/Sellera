@@ -84,6 +84,9 @@ async function OverviewContent({
       <div className="space-y-4 lg:space-y-6">
         <PageHeader title={tSeller("seller.overview.title")} />
 
+        {/* Buyurtmasi yo'q yangi do'konda birinchi ish — boshlash ro'yxati */}
+        {startSteps ? <StartChecklist steps={startSteps} /> : null}
+
         {todo ? (
           <section aria-label={tSeller("seller.todo.title")} className="grid gap-3 sm:grid-cols-3">
             {(["new", "callback", "confirmed"] as const).map((tab) => (
@@ -102,8 +105,6 @@ async function OverviewContent({
             ))}
           </section>
         ) : null}
-
-        {startSteps ? <StartChecklist steps={startSteps} /> : null}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <h2 className="text-lg font-semibold text-slate-900">{tSeller("seller.overview.resultsTitle")}</h2>

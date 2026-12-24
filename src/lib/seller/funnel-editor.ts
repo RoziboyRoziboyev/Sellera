@@ -18,7 +18,13 @@ import {
   updateFunnelContent,
   updateFunnelSettings,
 } from "@/lib/funnel/mutations";
-import { isSellerInfoComplete, readSellerInfo, sellerInfoSchema } from "@/lib/funnel/schema";
+import {
+  EMPTY_SELLER_INFO,
+  isSellerInfoComplete,
+  readSellerInfo,
+  sellerInfoSchema,
+  type SellerInfo,
+} from "@/lib/funnel/schema";
 import {
   formatZodErrors,
   type MutationFailure,
@@ -161,6 +167,31 @@ const newFunnelSchema = z.object({
   deliveryFeeSoum: z.number().int().min(0),
 });
 
+/** Oxirgi to'liq rekvizitlar; birinchi sahifada ro'yxatdan o'tgan telefon va email. */
+async function suggestSellerInfo(
+  db: SupabaseClient,
+  actor: { email: string; workspaceId: string },
+): Promise<SellerInfo> {
+  const [pages, shop] = await Promise.all([
+    db
+      .from("funnels")
+      .select("content")
+      .eq("workspace_id", actor.workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    db.from("workspaces").select("owner_phone").eq("id", actor.workspaceId).maybeSingle(),
+  ]);
+  const known = (pages.data ?? [])
+    .map((page) => readSellerInfo(page.content))
+    .find(isSellerInfoComplete);
+  if (known) return known;
+  const start = sellerInfoSchema.safeParse({
+    phone: shop.data?.owner_phone ? String(shop.data.owner_phone) : "",
+    email: actor.email,
+  });
+  return start.success ? start.data : EMPTY_SELLER_INFO;
+}
+
 export async function createSellerFunnel(
   db: SupabaseClient,
   actor: { email: string; workspaceId: string },
@@ -170,11 +201,13 @@ export async function createSellerFunnel(
   if (!parsed.success) return invalid("Mahsulot nomi va narxini to'g'ri yozing");
   const { productName, priceSoum, deliveryFeeSoum } = parsed.data;
 
+  const sellerInfo = await suggestSellerInfo(db, actor);
   const baseSlug = slugifyName(productName, "mahsulot");
   let slug = baseSlug;
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const result = await createFunnelWithProduct(db, actor.email, {
       workspaceId: actor.workspaceId,
+      sellerInfo,
       input: {
         productName,
         mxikCode: "",
@@ -402,35 +435,45 @@ export async function setSellerFunnelActive(
 
 export interface SellerStartSteps {
   product: boolean;
-  telegram: boolean;
   seller: boolean;
   activate: boolean;
+  /** Kamida bitta buyurtma tushgan (o'zi sinab ko'rgani ham hisob). */
+  order: boolean;
+  telegram: boolean;
   /** Ro'yxatdagi bosqichlar shu sahifani ochadi. */
   funnelSlug: string | null;
+  /** Yoqilgan sahifa: sinov buyurtmasi shu yerda beriladi. */
+  activeSlug: string | null;
 }
 
-/** Yangi do'kon uchun 4 qadam. Hammasi bajarilgan bo'lsa null: ro'yxat ko'rinmaydi. */
+/** Yangi do'kon uchun qadamlar. Sahifa yoqilib, birinchi buyurtma tushgach null: ro'yxat ko'rinmaydi. */
 export async function getSellerStartSteps(
   db: SupabaseClient,
   workspaceId: string,
   telegramConnected: boolean,
 ): Promise<SellerStartSteps | null> {
-  const { data, error } = await db
-    .from("funnels")
-    .select("slug, status, content")
-    .eq("workspace_id", workspaceId)
-    .neq("status", "archived")
-    .order("created_at", { ascending: true });
-  if (error) throw new Error(error.message);
-  const funnels = data ?? [];
+  const [pages, orders] = await Promise.all([
+    db
+      .from("funnels")
+      .select("slug, status, content")
+      .eq("workspace_id", workspaceId)
+      .neq("status", "archived")
+      .order("created_at", { ascending: true }),
+    db.from("orders").select("id").eq("workspace_id", workspaceId).limit(1),
+  ]);
+  if (pages.error) throw new Error(pages.error.message);
+  if (orders.error) throw new Error(orders.error.message);
+  const funnels = pages.data ?? [];
+  const active = funnels.find((f) => f.status === "active");
   const steps: SellerStartSteps = {
     product: funnels.length > 0,
-    telegram: telegramConnected,
     seller: funnels.some((f) => isSellerInfoComplete(readSellerInfo(f.content))),
-    activate: funnels.some((f) => f.status === "active"),
+    activate: Boolean(active),
+    order: (orders.data ?? []).length > 0,
+    telegram: telegramConnected,
     funnelSlug: funnels[0] ? String(funnels[0].slug) : null,
+    activeSlug: active ? String(active.slug) : null,
   };
   // Ishlab turgan do'konni bezovta qilmaymiz
-  if (steps.activate) return null;
-  return steps;
+  return steps.activate && steps.order ? null : steps;
 }
