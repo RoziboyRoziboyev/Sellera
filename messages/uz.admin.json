@@ -566,7 +566,11 @@
       "osonPochtaTestModeChanged": "Oson Pochta sinov rejimi",
       "osonPochtaDisconnected": "Oson Pochta uzildi",
       "osonPochtaAutoDeliverChanged": "Oson Pochta auto_deliver",
-      "osonPochtaShipmentDetached": "Buyurtma pochtadan ajratildi"
+      "osonPochtaShipmentDetached": "Buyurtma pochtadan ajratildi",
+      "sellerSignup": "O'zi ro'yxatdan o'tdi",
+      "sellerPlanChanged": "Tarif o'zgartirildi",
+      "sellerBlocked": "Do'kon bloklandi",
+      "sellerUnblocked": "Do'kon blokdan chiqarildi"
     },
     "health": {
       "title": "Tizim holati",
@@ -668,6 +672,15 @@
         "unmatchedCount": "Topilmaganlar: {count} ta (jami sinxronlangan: {total})",
         "colRegion": "Viloyat",
         "colDistrict": "Tuman / shahar"
+      },
+      "signup": {
+        "title": "Ro'yxatdan o'tish",
+        "open": "Ro'yxatdan o'tish ochiq",
+        "closed": "Ro'yxatdan o'tish yopiq: saytdagi tugmalar Telegram'ga olib boradi",
+        "stats": "7 kun: {started} boshlagan, {verified} raqamini tasdiqlagan, {completed} do'kon ochgan",
+        "error": "Ma'lumotni o'qib bo'lmadi",
+        "openButton": "Ochish",
+        "closeButton": "Yopish"
       }
     },
     "pilot": {
@@ -875,6 +888,40 @@
       "doneSummary": "O'chirildi: {orders} ta buyurtma, {workspaces} ta do'kon",
       "resetButton": "Yangi tekshiruv",
       "internalError": "So'rovni bajarishda ichki xatolik yuz berdi"
+    },
+    "plans": {
+      "names": {
+        "start": "Start",
+        "pro": "Pro",
+        "agency": "Agency"
+      },
+      "title": "Tarif",
+      "unlimited": "Muddatsiz (tarifsiz)",
+      "blocked": "Bloklangan",
+      "trialLeft": "Sinov, {days} kun qoldi",
+      "expired": "Muddat tugagan ({date})",
+      "paid": "{plan}, {date} gacha",
+      "owner": "Egasining raqami: {phone}",
+      "usage": "Faol sahifalar: {used} / {max}",
+      "usageUnlimited": "Faol sahifalar: {used}",
+      "overLimit": "Faol sahifalar tarif chegarasidan ko'p. Ular ishlayveradi, lekin yangisini yoqib bo'lmaydi.",
+      "planLabel": "Tarif",
+      "lastDay": "Oxirgi ish kuni",
+      "add30": "+30 kun",
+      "save": "Saqlash",
+      "saving": "Saqlanmoqda...",
+      "saved": "Saqlandi",
+      "block": "Bloklash",
+      "unblock": "Blokdan chiqarish",
+      "blockConfirm": "Do'konning barcha sahifalari yangi buyurtma olmaydi. Ochiq buyurtmalar bilan ishlash davom etadi. Bloklaysizmi?",
+      "confirmYes": "Ha, bloklash",
+      "cancel": "Bekor",
+      "networkError": "Aloqa xatosi, qayta urinib ko'ring",
+      "filterAll": "Hammasi",
+      "filterTrial": "Sinovda",
+      "filterPaid": "Tarifli",
+      "filterExpired": "Tugagan",
+      "filterBlocked": "Bloklangan"
     }
   }
 }

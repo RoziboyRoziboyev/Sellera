@@ -1,6 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { EXPECTED_SCHEMA_VERSION } from "@/config/schema";
+import {
+  parseWorkspaceAccess,
+  UNLIMITED_ACCESS,
+  type WorkspaceAccess,
+} from "@/lib/access";
 import { adminDb } from "@/lib/db/admin";
 import { maskCrmUrlDomain } from "@/lib/integrations/crm-webhook";
 import { computeOsonPochtaVisibleState } from "@/lib/integrations/oson-pochta-service";
@@ -849,6 +854,8 @@ export interface AdminSellerItem {
   createdAt: string;
   telegramConnected: boolean;
   hasConnectCode: boolean;
+  access: WorkspaceAccess;
+  ownerPhone: string | null;
   meta: {
     pixelId: string | null;
     status: string | null;
@@ -901,6 +908,8 @@ export async function getAdminSellers(
             createdAt: "2026-12-13T00:00:00.000Z",
             telegramConnected: false,
             hasConnectCode: true,
+            access: UNLIMITED_ACCESS,
+            ownerPhone: null,
             meta: {
               pixelId: fixture.workspace.metaPixelId,
               status: "connected",
@@ -941,7 +950,7 @@ export async function getAdminSellers(
     db
       .from("workspaces")
       .select(
-        "id, name, slug, created_at, telegram_chat_id, telegram_connect_code, meta_pixel_id",
+        "id, name, slug, created_at, telegram_chat_id, telegram_connect_code, meta_pixel_id, plan, is_trial, access_until, blocked_at, owner_phone",
       )
       .order("created_at", { ascending: true }),
     db
@@ -1063,6 +1072,8 @@ export async function getAdminSellers(
       telegramConnected:
         ws.telegram_chat_id !== null && ws.telegram_chat_id !== undefined,
       hasConnectCode: Boolean(ws.telegram_connect_code),
+      access: parseWorkspaceAccess(ws),
+      ownerPhone: ws.owner_phone ? String(ws.owner_phone) : null,
       meta: {
         pixelId: ws.meta_pixel_id ? String(ws.meta_pixel_id) : null,
         status: ints?.meta?.status ?? null,

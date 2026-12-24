@@ -1,4 +1,4 @@
-import { getGithubActionRunUrl } from "@/config/site";
+import { getGithubActionRunUrl, SITE_CONFIG } from "@/config/site";
 import { tAdmin } from "@/lib/admin/i18n";
 import {
   createTelegramClient,
@@ -23,6 +23,7 @@ import {
   type TelegramOrderPochtaContext,
 } from "@/lib/telegram/render";
 import { renderDailyDigest, renderOpsDigest } from "@/lib/telegram/digest";
+import { tSeller } from "@/lib/seller/i18n";
 
 export const SUPPORTED_OUTBOX_TOPICS = [
   "telegram.send",
@@ -87,9 +88,21 @@ export interface TelegramOrderBundle {
   sendOutboxStatus: string | null;
 }
 
+export interface AccessReminderTarget {
+  shopName: string;
+  isTrial: boolean;
+  accessUntil: string | null;
+  blocked: boolean;
+  ownerTelegramId: number | null;
+  groupChatId: number | null;
+}
+
 export interface TelegramHandlerStore {
   getWorkspaceChatId?(workspaceId: string): Promise<number | null>;
   getOpsChatId?(): Promise<number | null>;
+  getAccessReminderTarget?(
+    workspaceId: string,
+  ): Promise<AccessReminderTarget | null>;
   getOrderBundle(
     workspaceId: string,
     orderId: string,
@@ -352,6 +365,51 @@ export function renderOpsAlertMessage(
   return `⚠️ Pilot ogohlantirishi (${shopSlug})\n${base}/admin/pilot`;
 }
 
+/**
+ * Muddat eslatmasi: egasining shaxsiy chatiga, u botni bloklagan bo'lsa do'kon guruhiga.
+ * Navbatda turgan paytda muddat uzaytirilgan bo'lsa eslatma yuborilmaydi.
+ */
+async function handleAccessReminder(
+  row: OutboxRow,
+  deps: TelegramHandlerDeps,
+): Promise<OutboxHandlerResult> {
+  const target = await deps.store.getAccessReminderTarget?.(row.workspace_id);
+  if (!target?.accessUntil || target.blocked) {
+    return { outcome: "done", note: "skipped" };
+  }
+  if (Math.floor(Date.parse(target.accessUntil) / 1000) !== Number(row.payload.until)) {
+    return { outcome: "done", note: "skipped" };
+  }
+
+  const days = Number(row.payload.days);
+  const shop = escapeHtml(target.shopName);
+  const url = `https://t.me/${SITE_CONFIG.contactTelegram}`;
+  const text =
+    days > 0
+      ? tSeller(
+          target.isTrial ? "seller.access.reminderTrial" : "seller.access.reminderPaid",
+          { shop, days, url },
+        )
+      : tSeller("seller.access.reminderEnded", { shop, url });
+
+  const telegram = deps.telegram ?? createTelegramClient();
+  const chats = [target.ownerTelegramId, target.groupChatId].filter(
+    (id): id is number => id !== null,
+  );
+  for (const [i, chatId] of chats.entries()) {
+    try {
+      await telegram.sendMessage({ chatId, text, parseMode: "HTML" });
+      return { outcome: "done" };
+    } catch (err) {
+      const isLast = i === chats.length - 1;
+      if (isLast || !(err instanceof TelegramApiError && err.kind === "permanent")) {
+        return mapTelegramError(err);
+      }
+    }
+  }
+  return { outcome: "done", note: "skipped" };
+}
+
 export async function handleTelegramOutbox(
   row: OutboxRow,
   deps: TelegramHandlerDeps,
@@ -381,6 +439,10 @@ export async function handleTelegramOutbox(
     } catch (err) {
       return mapTelegramError(err);
     }
+  }
+
+  if (row.topic === "telegram.send" && row.payload?.kind === "access_reminder") {
+    return handleAccessReminder(row, deps);
   }
 
   if (row.topic === "telegram.send" && row.payload?.kind === "daily_digest") {

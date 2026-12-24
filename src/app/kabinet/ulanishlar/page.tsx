@@ -32,6 +32,7 @@ async function ConnectionsContent() {
       active="connections"
       workspaceName={session.workspaceName}
       telegramConnected={data?.telegram.connected ?? session.telegramConnected}
+      access={session.access}
       labels={{
         brand: tSeller("seller.brand"),
         overview: tSeller("seller.nav.overview"),

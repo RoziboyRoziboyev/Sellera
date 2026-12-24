@@ -7,6 +7,8 @@ import {
   Package,
   Settings,
 } from "lucide-react";
+import { getTelegramContactUrl } from "@/config/site";
+import { getAccessState, type WorkspaceAccess } from "@/lib/access";
 import { tSeller } from "@/lib/seller/i18n";
 import { PanelShell } from "@/components/panel/PanelShell";
 
@@ -21,16 +23,64 @@ export interface SellerShellLabels {
   telegramDisconnected: string;
 }
 
+function AccessBanner({
+  access,
+  workspaceName,
+}: {
+  access: WorkspaceAccess;
+  workspaceName: string;
+}) {
+  const state = getAccessState(access);
+  if (state.status === "unlimited") return null;
+  // To'lagan sotuvchini oxirgi haftagacha bezovta qilmaymiz
+  if (state.status === "active" && !access.isTrial && state.daysLeft > 7) return null;
+
+  const isBlocked = state.status === "blocked";
+  const text = isBlocked
+    ? tSeller("seller.access.blocked")
+    : state.status === "expired"
+      ? tSeller(access.isTrial ? "seller.access.trialExpired" : "seller.access.paidExpired")
+      : tSeller(access.isTrial ? "seller.access.trialLeft" : "seller.access.paidLeft", {
+          days: state.daysLeft,
+        });
+  const tone =
+    state.status === "active"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+      : "border-red-200 bg-red-50 text-red-900";
+
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2.5 text-sm lg:px-8 ${tone}`}
+    >
+      <span>{text}</span>
+      <a
+        href={getTelegramContactUrl(
+          tSeller(isBlocked ? "seller.access.contactPrefill" : "seller.access.planPrefill", {
+            shop: workspaceName,
+          }),
+        )}
+        target="_blank"
+        rel="noopener"
+        className="font-semibold underline underline-offset-2"
+      >
+        {tSeller(isBlocked ? "seller.access.contact" : "seller.access.choosePlan")}
+      </a>
+    </div>
+  );
+}
+
 export function SellerShell({
   active,
   workspaceName,
   telegramConnected,
+  access,
   labels,
   children,
 }: {
   active: "overview" | "orders" | "ads" | "funnels" | "connections" | "settings";
   workspaceName: string;
   telegramConnected: boolean;
+  access: WorkspaceAccess;
   labels: SellerShellLabels;
   children: React.ReactNode;
 }) {
@@ -56,12 +106,15 @@ export function SellerShell({
         },
       ]}
       banner={
-        telegramConnected ? null : (
-          <div className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 lg:px-8">
-            <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600" />
-            <span>{labels.telegramDisconnected}</span>
-          </div>
-        )
+        <>
+          <AccessBanner access={access} workspaceName={workspaceName} />
+          {telegramConnected ? null : (
+            <div className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 lg:px-8">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600" />
+              <span>{labels.telegramDisconnected}</span>
+            </div>
+          )}
+        </>
       }
     >
       {children}

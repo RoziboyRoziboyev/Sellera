@@ -13,7 +13,14 @@ import {
   previewCustomerErase,
   type EraseCustomerResult,
 } from "@/lib/admin/privacy";
+import {
+  listFunnelSlugs,
+  setSellerBlocked,
+  setSellerPlan,
+  setSignupEnabled,
+} from "@/lib/admin/plans";
 import { requireAdmin } from "@/lib/admin/require-admin";
+import { SIGNUP_SETTINGS_TAG } from "@/lib/signup/settings";
 import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
 import {
   applyAdminFulfillmentAction,
@@ -673,4 +680,47 @@ export async function detachAdminPochtaShipmentAction(input: {
   revalidatePath(`/kabinet/buyurtmalar/${input.orderNumber}`);
   revalidatePath("/kabinet/buyurtmalar");
   return { ok: true, shipmentId: result.shipmentId };
+}
+
+async function refreshSellerLandings(workspaceId: string, sellerSlug: string): Promise<void> {
+  for (const slug of await listFunnelSlugs(adminDb(), workspaceId)) {
+    updateTag(funnelCacheTag(slug));
+  }
+  revalidatePath(`/admin/sellers/${encodeURIComponent(sellerSlug)}`);
+  revalidatePath("/admin/sellers");
+}
+
+export async function setSellerPlanAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+  plan: string | null;
+  lastDay: string | null;
+}): Promise<{ ok: true } | MutationFailure> {
+  const admin = await requireAdmin();
+  const result = await setSellerPlan(adminDb(), admin.email, input);
+  if (result.ok) await refreshSellerLandings(input.workspaceId, input.sellerSlug);
+  return result;
+}
+
+export async function setSellerBlockedAction(input: {
+  workspaceId: string;
+  sellerSlug: string;
+  blocked: boolean;
+}): Promise<{ ok: true } | MutationFailure> {
+  const admin = await requireAdmin();
+  const result = await setSellerBlocked(adminDb(), admin.email, input);
+  if (result.ok) await refreshSellerLandings(input.workspaceId, input.sellerSlug);
+  return result;
+}
+
+export async function setSignupEnabledAction(input: {
+  enabled: boolean;
+}): Promise<{ ok: true } | MutationFailure> {
+  const admin = await requireAdmin();
+  const result = await setSignupEnabled(adminDb(), admin.email, input.enabled);
+  if (result.ok) {
+    updateTag(SIGNUP_SETTINGS_TAG);
+    revalidatePath("/admin/health");
+  }
+  return result;
 }

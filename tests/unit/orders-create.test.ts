@@ -179,6 +179,24 @@ describe("POST /api/v1/orders (createLeadOrder)", () => {
     expect(json.error.code).toBe("FUNNEL_INACTIVE");
   });
 
+  it("returns 403 SUBSCRIPTION_INACTIVE and logs it when the shop access has ended", async () => {
+    rpcMock.mockImplementation(async (fn: string) =>
+      fn === "create_lead_order"
+        ? { data: null, error: { message: "SUBSCRIPTION_INACTIVE" } }
+        : { data: true, error: null },
+    );
+    const res = await POST(makeOrderRequest(validPayload()));
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.error).toEqual({
+      code: "SUBSCRIPTION_INACTIVE",
+      message: "Bu mahsulot sotuvi vaqtincha to'xtatilgan",
+    });
+    expect(guardInsertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ error: "rejected:subscription_inactive" }),
+    );
+  });
+
   it("returns 422 INVALID_OFFER when offer does not belong to funnel", async () => {
     rpcMock.mockImplementation(async (fn: string) => {
       if (fn === "rate_limit_hit") return { data: true, error: null };

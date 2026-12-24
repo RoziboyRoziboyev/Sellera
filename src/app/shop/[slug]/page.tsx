@@ -143,16 +143,25 @@ export default async function ShopLandingPage({ params }: ShopPageProps) {
             />
           </section>
 
-          <ShopInteractiveSection
-            funnelId={funnel.id}
-            slug={funnel.slug}
-            offers={funnel.offers}
-            fallbackPriceTiyin={funnel.priceTiyin}
-            ctaText={funnel.content.ctaText || t("landing.defaultCta")}
-            privacyUrl={funnel.content.privacyUrl || "/maxfiylik"}
-            metaCurrency={funnel.workspace.metaCurrency}
-            turnstileSiteKey={funnel.e2eTurnstileSiteKey}
-          />
+          {funnel.salesPaused ? (
+            <p
+              role="status"
+              className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-base font-semibold text-slate-800"
+            >
+              {t("errors.salesPaused")}
+            </p>
+          ) : (
+            <ShopInteractiveSection
+              funnelId={funnel.id}
+              slug={funnel.slug}
+              offers={funnel.offers}
+              fallbackPriceTiyin={funnel.priceTiyin}
+              ctaText={funnel.content.ctaText || t("landing.defaultCta")}
+              privacyUrl={funnel.content.privacyUrl || "/maxfiylik"}
+              metaCurrency={funnel.workspace.metaCurrency}
+              turnstileSiteKey={funnel.e2eTurnstileSiteKey}
+            />
+          )}
 
           <DeliveryBanner
             deliveryInfo={funnel.content.deliveryInfo}

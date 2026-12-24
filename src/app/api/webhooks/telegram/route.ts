@@ -1,3 +1,4 @@
+import { handleSignupMessage } from "@/lib/signup/telegram";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { adminDb } from "@/lib/db/admin";
@@ -23,7 +24,7 @@ import {
   limitLogHeaders,
   readWebhookBody,
   WEBHOOK_MAX_BODY_BYTES,
-  webhookLogBody,
+  telegramLogBody,
 } from "@/lib/webhooks/body";
 
 const SECRET_HEADER_KEYS = new Set([
@@ -49,12 +50,20 @@ const telegramChatSchema = z
   })
   .passthrough();
 
+const telegramContactSchema = z
+  .object({
+    phone_number: z.string().max(40),
+    user_id: z.number().int().optional(),
+  })
+  .passthrough();
+
 const telegramMessageSchema = z
   .object({
     message_id: z.number().int().optional(),
     chat: telegramChatSchema,
     from: telegramUserSchema.optional(),
     text: z.string().optional(),
+    contact: telegramContactSchema.optional(),
     migrate_to_chat_id: z.number().int().optional(),
   })
   .passthrough();
@@ -263,7 +272,7 @@ export async function POST(request: Request): Promise<Response> {
       .insert({
         provider: "telegram",
         headers: limitLogHeaders(safeHeaders),
-        body: webhookLogBody(
+        body: telegramLogBody(
           body,
           signatureOk ? WEBHOOK_MAX_BODY_BYTES : UNTRUSTED_LOG_BODY_BYTES,
         ),
@@ -329,6 +338,14 @@ export async function POST(request: Request): Promise<Response> {
         response: responsePayload,
       });
       return Response.json(responsePayload);
+    }
+
+    // 1b. Ro'yxatdan o'tish: faqat shaxsiy chat. Guruhdagi oqimga ta'sir qilmaydi.
+    if (update.message?.chat.type === "private") {
+      const reply = await handleSignupMessage(db, update.update_id, update.message);
+      const payload = reply ?? { ok: true };
+      await finalizeWebhookLog(logId, { response: payload });
+      return Response.json(payload);
     }
 
     // 2. Guruhni ulash (/start <code> yoki ?startgroup=<code>)

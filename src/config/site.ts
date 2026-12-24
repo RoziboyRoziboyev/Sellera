@@ -10,8 +10,14 @@ export const SITE_CONFIG = {
   githubRepoUrl: "https://github.com/RoziboyRoziboyev/Sellera",
 } as const;
 
+export const SIGNUP_PATH = "/royxatdan-otish";
+
+export function getTelegramContactUrl(text: string): string {
+  return `https://t.me/${SITE_CONFIG.contactTelegram}?text=${encodeURIComponent(text)}`;
+}
+
 export function getTelegramTrialUrl(): string {
-  return `https://t.me/${SITE_CONFIG.contactTelegram}?text=${encodeURIComponent(SITE_CONFIG.trialPrefillText)}`;
+  return getTelegramContactUrl(SITE_CONFIG.trialPrefillText);
 }
 
 export function getGithubActionRunUrl(runId: string): string {

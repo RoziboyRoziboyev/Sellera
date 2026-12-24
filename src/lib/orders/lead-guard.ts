@@ -18,6 +18,7 @@ export type LeadGuardCode =
   | "rejected:phone_limit"
   | "rejected:funnel_inactive"
   | "rejected:offer_not_found"
+  | "rejected:subscription_inactive"
   | "rejected:internal";
 
 const LOG_WINDOW_SEC = 60;

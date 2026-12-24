@@ -713,3 +713,12 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `apply_fulfillment_action` ga faqat `'pochta:%'` actor sharti qo'shildi (`diff` 0014 bilan 1 qator); `apply_pochta_status` da `state` = posilka holati, `auto_deliver` default `false` (faqat `/admin/sellers/[slug]` da asoschi boshqaradi), `PRICE_MISMATCH` ichki blokda ushlanadi, `PAYMENT_IN_PROGRESS` rollback/retry.
 - [ ] `/admin/orders/[number]` va `/kabinet/buyurtmalar/[number]` da `OrderPochtaCard`; asoschi uchun ikki bosqichli `"Pochtadan ajratish"` (`error_code = 'detached'`); `/admin/pilot` da `"Pochta orqali"` statistikasi.
 - [ ] `0001`…`0025` + `smoke_m30b.sql` o'tadi; `EXPECTED_SCHEMA_VERSION = 25`; yangi npm paket yo'q.
+
+### M32 (PR-A) — O'zi ro'yxatdan o'tish, 14 kunlik sinov, tariflar (`0026_m32a_signup_trial.sql`)
+
+- [ ] `/royxatdan-otish`: forma → Telegram botda raqam (`request_contact`, faqat o'z kontakti) → parol → `/kabinet`. `platform_settings.signup_enabled` o'chiq bo'lsa yopiq.
+- [ ] Bitta raqamga bitta sinov. Do'kon, egasi (`owner`) va 14 kunlik `pro` sinov bitta tranzaksiyada (`complete_seller_signup`).
+- [ ] `workspace_can_sell`: muddat tugasa yoki bloklansa faqat yangi lid ochilmaydi (`SUBSCRIPTION_INACTIVE`), ochiq buyurtma oxirigacha ishlaydi. `access_until null` — muddatsiz.
+- [ ] Faol sahifalar soni `plan_limits` bo'yicha bazada cheklanadi (`PLAN_LIMIT_FUNNELS`), parallel yoqishda ham.
+- [ ] `webhook_logs` ga ro'yxatdan o'tishdagi telefon va kod yozilmaydi (8-qoidadan ongli istisno).
+

@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { parseWorkspaceAccess, UNLIMITED_ACCESS } from "@/lib/access";
 import { adminDb } from "@/lib/db/admin";
 import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
 import {
@@ -15,6 +16,7 @@ import {
   evaluateSellerAccess,
   isE2ESellerCookieAllowed,
   type SellerAccessDeps,
+  type SellerRole,
   type SellerSession,
 } from "./auth";
 
@@ -41,7 +43,9 @@ export async function loadSellerMembershipByUserId(
 
   const { data: ws, error: wsErr } = await db
     .from("workspaces")
-    .select("id, name, slug, telegram_chat_id")
+    .select(
+      "id, name, slug, telegram_chat_id, plan, is_trial, access_until, blocked_at",
+    )
     .eq("id", member.workspace_id)
     .maybeSingle();
 
@@ -58,10 +62,11 @@ export async function loadSellerMembershipByUserId(
     workspaceId: ws.id,
     workspaceName: ws.name,
     workspaceSlug: ws.slug,
-    role: "viewer",
+    role: member.role as SellerRole,
     mustChangePassword: Boolean(member.must_change_password),
     telegramConnected: Boolean(rawChatId),
     telegramChatLast4: rawChatId ? rawChatId.slice(-4) : null,
+    access: parseWorkspaceAccess(ws),
   };
 }
 
@@ -119,10 +124,11 @@ export async function requireSeller(
           workspaceId: E2E_SELLER_WORKSPACE_ID,
           workspaceName: "E2E Sotuvchi Do'koni",
           workspaceSlug: "e2e-seller",
-          role: "viewer",
+          role: "owner",
           mustChangePassword: false,
           telegramConnected: false,
           telegramChatLast4: null,
+          access: UNLIMITED_ACCESS,
         };
       }
     }

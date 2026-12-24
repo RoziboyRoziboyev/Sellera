@@ -520,4 +520,37 @@ describe("POST /api/webhooks/telegram", () => {
       text: "Bekor qilish sababi noto'g'ri",
     });
   });
+
+  it("shaxsiy chatdagi kontakt raqamni tasdiqlaydi, jurnalga telefon yozilmaydi (M32)", async () => {
+    rpcResponseByFn.verify_signup_contact = "ok";
+    const send = (chat: Record<string, unknown>) =>
+      webhookPost(
+        new Request("http://localhost/api/webhooks/telegram", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-telegram-bot-api-secret-token": "wh-secret-test-123456",
+          },
+          body: JSON.stringify({
+            update_id: 6001,
+            message: {
+              chat,
+              from: { id: 42 },
+              contact: { phone_number: "998901234567", user_id: 42 },
+            },
+          }),
+        }),
+      );
+
+    const res = await send({ id: 42, type: "private" });
+    expect(await res.json()).toMatchObject({ method: "sendMessage", chat_id: 42 });
+    expect(rpcCalls.map((c) => c.fn)).toEqual(["verify_signup_contact"]);
+    expect(JSON.stringify([insertedWebhookLogs, updatedWebhookLogs])).not.toContain(
+      "998901234567",
+    );
+
+    // Guruhga tashlangan kontakt hech narsani tasdiqlamaydi
+    await send({ id: -100999888, type: "supergroup" });
+    expect(rpcCalls).toHaveLength(1);
+  });
 });

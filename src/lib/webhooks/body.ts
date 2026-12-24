@@ -77,3 +77,32 @@ export function limitLogHeaders(
       ]),
   );
 }
+
+const SIGNUP_START_REGEX = /^\/start(@[A-Za-z0-9_]+)?\s+reg_/;
+
+function redactTelegramValue(value: unknown): unknown {
+  if (typeof value === "string") {
+    return SIGNUP_START_REGEX.test(value) ? "/start reg_…" : value;
+  }
+  if (Array.isArray(value)) return value.map(redactTelegramValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, v]) => [
+        key,
+        key === "contact" ? { redacted: true } : redactTelegramValue(v),
+      ]),
+    );
+  }
+  return value;
+}
+
+/**
+ * Telegram update'i jurnalga yoziladi, lekin ro'yxatdan o'tishdagi telefon raqami va bir martalik
+ * kodsiz (AGENTS.md 8-qoidasidan ongli istisno). Kesilgan tana ko'rinishi (`preview`) ham yozilmaydi.
+ */
+export function telegramLogBody(body: WebhookBody, maxLogBytes: number): unknown {
+  if (body.kind === "json" && body.bytes <= maxLogBytes) {
+    return redactTelegramValue(body.value);
+  }
+  return webhookLogBody({ ...body, text: "" }, maxLogBytes);
+}

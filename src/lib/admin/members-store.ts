@@ -56,7 +56,7 @@ export function createSupabaseSellerMemberStore(): SellerMemberStore {
       const { error } = await db.from("workspace_members").insert({
         workspace_id: record.workspaceId,
         user_id: record.userId,
-        role: "viewer",
+        role: "owner",
         email: record.email,
         must_change_password: true,
         created_by_email: record.createdByEmail,

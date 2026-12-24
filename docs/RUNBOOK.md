@@ -680,3 +680,23 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 2. Reklama nomi ko'rinishi uchun `/kabinet/ulanishlar` dagi URL parametrlari Ads Manager'da e'lonning "URL parameters" maydoniga qo'yiladi. Belgisiz lidlar alohida qatorda.
 3. Davr lid kelgan kun bo'yicha. Yetkazish foizi = yetkazilgan / (yetkazilgan + qaytgan).
 4. Reklama xarajati, CPL va bitta sotuv narxi hozircha yo'q: Meta Marketing API (`ads_read`) kerak.
+
+## 29. Ro'yxatdan o'tish, sinov muddati va tariflar (M32 PR-A, `0026_m32a_signup_trial.sql`)
+
+1. **Production'ga qo'llash:** 16-bo'limdagi tartib. Keyin:
+   ```sql
+   select public.schema_version(); -- 26
+   select
+     has_table_privilege('anon', 'public.signup_requests', 'SELECT') as anon_sr,
+     has_table_privilege('authenticated', 'public.plan_limits', 'SELECT') as auth_pl,
+     has_function_privilege('anon', 'public.complete_seller_signup(text,uuid,text,text,text)', 'EXECUTE') as anon_cs,
+     has_function_privilege('anon', 'public.set_workspace_plan(uuid,text,timestamptz,text)', 'EXECUTE') as anon_sp;
+   -- hammasi false
+   select count(*) from public.workspaces where plan is not null or access_until is not null; -- 0: eski do'konlar muddatsiz
+   ```
+2. **Ro'yxatni ochish:** `/admin/health` → "Ro'yxatdan o'tish" → "Ochish". Yopiq paytda saytdagi tugmalar Telegram'ga olib boradi. Yopish boshlab qo'yganlarni to'xtatmaydi (30 daqiqa).
+3. **To'lov keldi:** `/admin/sellers/[slug]` → "Tarif": tarifni tanlang, "+30 kun", "Saqlash". Muddat tanlangan kun oxirigacha (Toshkent). Sahifalar shu zahoti qayta sotadi.
+4. **Muddat tugasa:** sahifa yangi buyurtma olmaydi. Kabinet, ochiq buyurtmalar, to'lov, jo'natish va Meta Purchase ishlayveradi. Eslatma 3 kun, 1 kun qolganda va tugaganda egasining Telegram'iga boradi (`sellera-daily-digest` cron ichida).
+5. **Shubhali do'kon:** "Bloklash". Natija muddat tugaganidek, sotuvchi buni o'zi ocholmaydi.
+6. **Chegaralar** `plan_limits` jadvalida. Tarif pasaysa ortiqcha faol sahifalar o'chmaydi, yangisini yoqib bo'lmaydi.
+7. **Mijoz ro'yxatdan o'ta olmayapti:** `/admin/health` dagi "boshlagan → tasdiqlagan → ochgan" sonlariga qarang. "Raqamda do'kon bor" bo'lsa, `/admin/sellers` dan raqam bo'yicha toping. Parolni unutgan bo'lsa, 11-bo'limdagidek tiklanadi.

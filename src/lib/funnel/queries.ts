@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
+import { canSell, parseWorkspaceAccess } from "@/lib/access";
 import { adminDb } from "@/lib/db/admin";
 import {
   getE2EFixtureFunnel,
@@ -42,6 +43,8 @@ export interface LandingFunnelData {
   };
   content: FunnelContent;
   offers: LandingOffer[];
+  /** Do'kon muddati tugagan yoki bloklangan: forma o'rnida izoh chiqadi. */
+  salesPaused?: boolean;
   /** Faqat E2E fixture testlari uchun (haqiqiy DB so'rovlarida hech qachon to'ldirilmaydi). */
   e2eTurnstileSiteKey?: string;
 }
@@ -98,7 +101,9 @@ async function fetchActiveFunnelCached(
   const [workspaceRes, productRes, offersRes, capiIntRes] = await Promise.all([
     db
       .from("workspaces")
-      .select("id, name, slug, meta_pixel_id")
+      .select(
+        "id, name, slug, meta_pixel_id, plan, is_trial, access_until, blocked_at",
+      )
       .eq("id", workspaceId)
       .maybeSingle(),
     db
@@ -179,6 +184,7 @@ async function fetchActiveFunnelCached(
     },
     content,
     offers,
+    salesPaused: !canSell(parseWorkspaceAccess(workspace), Date.now()),
   };
 }
 

@@ -4,6 +4,8 @@ import { connection } from "next/server";
 import { GenericStatusBadge } from "@/components/admin/AdminBadges";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
 import { OpsAlertCard } from "@/components/admin/OpsAlertCard";
+import { SignupToggleCard } from "@/components/admin/SignupToggleCard";
+import { getSignupHealth } from "@/lib/admin/plans";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getGithubActionRunUrl } from "@/config/site";
 import { getAdminHealth } from "@/lib/admin/queries";
@@ -14,7 +16,7 @@ import { tAdmin } from "@/lib/admin/i18n";
 async function HealthContent() {
   await connection();
   const admin = await requireAdmin({ allowE2EFixtureReadOnly: true });
-  const data = await getAdminHealth();
+  const [data, signup] = await Promise.all([getAdminHealth(), getSignupHealth()]);
 
   const oldestPendingSec = data.outboxSummary.reduce<number | null>(
     (max, item) => {
@@ -30,6 +32,28 @@ async function HealthContent() {
       <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
         {tAdmin("admin.health.title")}
       </h1>
+
+      <div className="mt-4">
+        <SignupToggleCard
+          enabled={signup.enabled}
+          labels={{
+            title: tAdmin("admin.health.signup.title"),
+            statusText: signup.enabled
+              ? tAdmin("admin.health.signup.open")
+              : tAdmin("admin.health.signup.closed"),
+            statsText: signup.ok
+              ? tAdmin("admin.health.signup.stats", {
+                  started: signup.started7d,
+                  verified: signup.verified7d,
+                  completed: signup.completed7d,
+                })
+              : tAdmin("admin.health.signup.error"),
+            open: tAdmin("admin.health.signup.openButton"),
+            close: tAdmin("admin.health.signup.closeButton"),
+            networkError: tAdmin("admin.plans.networkError"),
+          }}
+        />
+      </div>
 
       <div className="mt-4">
         <OpsAlertCard

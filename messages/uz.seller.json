@@ -23,7 +23,7 @@
       "submitting": "Tekshirilmoqda...",
       "invalidCredentials": "Email yoki parol noto'g'ri",
       "rateLimited": "Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring.",
-      "noAccess": "Bu akkauntga do'kon biriktirilmagan. Asoschi bilan bog'laning.",
+      "noAccess": "Bu akkauntga do'kon biriktirilmagan.",
       "unavailable": "Kirish vaqtincha mavjud emas"
     },
     "adminOnly": {
@@ -48,7 +48,7 @@
       "error": "Parolni yangilab bo'lmadi. Qayta urinib ko'ring."
     },
     "banner": {
-      "telegramDisconnected": "Telegram guruh ulanmagan — yangi lidlar Telegram'ga bormaydi. Asoschi bilan bog'lanib guruhni ulang."
+      "telegramDisconnected": "Telegram guruh ulanmagan — yangi lidlar Telegram'ga bormaydi. \"Ulanishlar\" bo'limida guruhni ulang."
     },
     "periods": {
       "today": "Bugun",
@@ -435,6 +435,78 @@
       "tooMany": "Bu davrda buyurtma juda ko'p. Qisqaroq davrni tanlang.",
       "hint": "Davr lid kelgan kun bo'yicha. Yetkazish % faqat yetkazilgan va qaytgan buyurtmalardan hisoblanadi.",
       "setup": "Reklama nomi ko'rinishi uchun \"Ulanishlar\" sahifasidagi URL parametrlarini Ads Manager'dagi e'longa qo'ying."
+    },
+    "signup": {
+      "metaTitle": "14 kun bepul sinash | Sellera",
+      "title": "Do'koningizni oching",
+      "subtitle": "14 kun bepul. Karta kerak emas.",
+      "stepForm": "Ma'lumot",
+      "stepTelegram": "Telegram",
+      "stepPassword": "Parol",
+      "nameLabel": "Ismingiz",
+      "namePlaceholder": "Dilshod",
+      "shopLabel": "Do'kon nomi",
+      "shopPlaceholder": "Dilshod Shop",
+      "emailLabel": "Email (kabinetga shu bilan kirasiz)",
+      "emailPlaceholder": "siz@misol.uz",
+      "termsOffer": "Oferta",
+      "termsAnd": "va",
+      "termsPrivacy": "maxfiylik",
+      "termsAfter": "shartlariga roziman",
+      "submit": "Davom etish",
+      "submitting": "Tekshirilmoqda...",
+      "telegramTitle": "Raqamingizni tasdiqlang",
+      "telegramText": "Botda \"Raqamni yuborish\" tugmasini bosing, keyin shu sahifaga qayting.",
+      "telegramButton": "Telegram botni ochish",
+      "waiting": "Tasdiqlashni kutyapmiz...",
+      "restart": "Boshidan boshlash",
+      "passwordTitle": "Raqam tasdiqlandi. Parol o'ylab toping",
+      "passwordLabel": "Parol (kamida 10 ta belgi)",
+      "finish": "Do'konni ochish",
+      "finishing": "Do'kon ochilmoqda...",
+      "expired": "Tasdiqlash vaqti tugadi. Boshidan boshlang.",
+      "haveAccount": "Akkauntingiz bormi?",
+      "login": "Kirish",
+      "closedTitle": "Ro'yxatdan o'tish tez orada ochiladi",
+      "closedText": "Hozircha sinov davriga Telegram orqali yozamiz: do'koningizni o'zimiz ochib beramiz.",
+      "closedButton": "Telegram'da yozish",
+      "closedError": "Ro'yxatdan o'tish hozircha yopiq",
+      "bot": {
+        "askContact": "«{shop}» do'konini ochish uchun raqamingizni tasdiqlang.\n\nBu so'rovni siz yubormagan bo'lsangiz, tugmani bosmang.",
+        "contactButton": "📱 Raqamni yuborish",
+        "verified": "✅ Raqam tasdiqlandi. Saytga qayting va parol o'ylab toping.",
+        "phoneTaken": "Bu raqamda do'kon bor. Kirish: https://sellera.uz/login",
+        "foreignContact": "Boshqa odamning raqami qabul qilinmaydi. Pastdagi \"Raqamni yuborish\" tugmasini bosing.",
+        "badPhone": "Faqat O'zbekiston mobil raqami qabul qilinadi. Yordam kerak bo'lsa: https://t.me/roziboy_marketolog",
+        "expired": "Havola eskirgan. Saytda qaytadan boshlang: https://sellera.uz/royxatdan-otish"
+      },
+      "errors": {
+        "name": "Ismingizni yozing",
+        "shopName": "Do'kon nomini yozing (2–80 belgi)",
+        "email": "Email to'g'ri yozilmagan",
+        "terms": "Davom etish uchun shartlarga rozilik bering",
+        "turnstile": "Robot emasligingiz tekshiruvi o'tmadi. Qayta urinib ko'ring.",
+        "rateLimited": "Juda ko'p urinish. Bir soatdan keyin qayta urinib ko'ring.",
+        "emailUnavailable": "Bu email bilan akkaunt ochib bo'lmadi. Boshqa email yozing yoki kabinetga kiring.",
+        "phoneTaken": "Bu raqamda do'kon bor. Kabinetga kiring.",
+        "notVerified": "Avval Telegram botda raqamni tasdiqlang",
+        "expired": "Tasdiqlash vaqti tugadi. Boshidan boshlang.",
+        "generic": "Xatolik yuz berdi. Birozdan keyin qayta urinib ko'ring."
+      }
+    },
+    "access": {
+      "trialLeft": "Sinov davri: {days} kun qoldi",
+      "paidLeft": "Tarif muddati: {days} kun qoldi",
+      "trialExpired": "Sinov davri tugadi. Sahifangiz yangi buyurtma olmayapti, eski buyurtmalar bilan ishlayverasiz.",
+      "paidExpired": "Tarif muddati tugadi. Sahifangiz yangi buyurtma olmayapti, eski buyurtmalar bilan ishlayverasiz.",
+      "blocked": "Do'kon to'xtatilgan: sahifangiz yangi buyurtma olmayapti. Sabab uchun biz bilan bog'laning.",
+      "choosePlan": "Tarifni tanlash",
+      "contact": "Bog'lanish",
+      "planPrefill": "Assalomu alaykum! \"{shop}\" do'koni uchun tarif olmoqchiman.",
+      "contactPrefill": "Assalomu alaykum! \"{shop}\" do'koni to'xtatilgan, sababini bilmoqchiman.",
+      "reminderTrial": "⏳ «{shop}»: bepul sinov davri tugashiga {days} kun qoldi.\n\nSahifangiz to'xtamasligi uchun tarif tanlang: {url}",
+      "reminderPaid": "⏳ «{shop}»: tarif muddati tugashiga {days} kun qoldi.\n\nSahifangiz to'xtamasligi uchun muddatni uzaytiring: {url}",
+      "reminderEnded": "⛔️ «{shop}»: muddat tugadi, sahifangiz yangi buyurtma olmayapti.\n\nKabinet va eski buyurtmalar ishlaydi. Davom etish: {url}"
     }
   }
 }

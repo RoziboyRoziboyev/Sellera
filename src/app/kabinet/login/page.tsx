@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SellerLoginForm } from "@/components/seller/SellerLoginForm";
-import { getTelegramTrialUrl } from "@/config/site";
+import { getTelegramTrialUrl, SIGNUP_PATH } from "@/config/site";
+import { isSignupEnabledCached } from "@/lib/signup/settings";
 import { tSeller } from "@/lib/seller/i18n";
 
 async function LoginContent({
@@ -15,6 +16,10 @@ async function LoginContent({
   const errParam = Array.isArray(q.error) ? q.error[0] : q.error;
   const initialError =
     errParam === "no_access" ? tSeller("seller.login.noAccess") : null;
+
+  const trialLink = (await isSignupEnabledCached())
+    ? { href: SIGNUP_PATH }
+    : { href: getTelegramTrialUrl(), target: "_blank", rel: "noopener" };
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4 py-12">
@@ -42,9 +47,7 @@ async function LoginContent({
           <p className="mt-5 border-t border-slate-200 pt-4 text-center text-sm text-slate-600">
             {tSeller("seller.login.noAccount")}{" "}
             <a
-              href={getTelegramTrialUrl()}
-              target="_blank"
-              rel="noopener"
+              {...trialLink}
               className="font-medium text-emerald-700 hover:underline"
             >
               {tSeller("seller.login.trial")}
