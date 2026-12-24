@@ -36,7 +36,7 @@ test.describe("M36 — GAPI ovozli agenti panel kartasi", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/shop/test");
     await expect(
-      page.getByText("tasdiqlash uchun qo'ng'iroq qilinishi mumkin."),
+      page.getByText("Tasdiqlash uchun qo'ng'iroq qilamiz."),
     ).toBeVisible();
 
     const overflow = await page.evaluate(
