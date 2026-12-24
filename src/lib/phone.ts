@@ -63,10 +63,32 @@ export function masked(phone: string): string {
   return `+998 ${phone.slice(3, 5)} *** ** ${phone.slice(10, 12)}`;
 }
 
-/** Foydalanuvchi kiritayotgan raqamni "+998 90 123 45 67" ko'rinishiga formatlaydi. */
-export function formatInput(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  const local = digits.startsWith("998") ? digits.slice(3, 12) : digits.slice(0, 9);
+const LOCAL_PHONE_LENGTH = 9;
+
+function localDigits(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  return digits.startsWith("998") ? digits.slice(3) : digits;
+}
+
+/**
+ * Foydalanuvchi kiritayotgan raqamni "+998 90 123 45 67" ko'rinishiga formatlaydi.
+ *
+ * `previous` — maydonning oldingi qiymati. Telefon klaviaturasi yarim yozilgan raqam ustiga
+ * to'liq raqamni qo'shib yuborishi mumkin ("99" + "995042206"); oxirini kesish noto'g'ri,
+ * lekin haqiqiyga o'xshagan raqam beradi va lid yo'qoladi. Bunda qo'shilgan raqam olinadi.
+ */
+export function formatInput(raw: string, previous = ""): string {
+  let local = localDigits(raw);
+  if (local.length > LOCAL_PHONE_LENGTH) {
+    const inserted = local.length - localDigits(previous).length;
+    if (inserted >= LOCAL_PHONE_LENGTH) {
+      local = local.slice(-LOCAL_PHONE_LENGTH);
+    } else if (local.startsWith("998")) {
+      // Mamlakat kodi ikkinchi marta qo'lda yozilgan: "+998 998 99 504…"
+      local = local.slice(3);
+    }
+    local = local.slice(0, LOCAL_PHONE_LENGTH);
+  }
   if (local.length === 0) return "+998 ";
   const parts: string[] = [];
   if (local.length > 0) parts.push(local.slice(0, 2));

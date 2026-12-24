@@ -48,6 +48,7 @@ const CONTENT_KEYS: (keyof FunnelContent)[] = [
   "ctaText",
   "deliveryInfo",
   "privacyUrl",
+  "seller",
 ];
 
 /**

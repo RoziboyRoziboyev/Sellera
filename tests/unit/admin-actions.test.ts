@@ -191,6 +191,7 @@ describe("admin server actions protection & cache invalidation", () => {
         ctaText: "Buyurtma berish",
         deliveryInfo: "",
         privacyUrl: "/maxfiylik",
+        seller: { legalName: "", phone: "", address: "", email: "", returnPolicy: "" },
       },
     });
 

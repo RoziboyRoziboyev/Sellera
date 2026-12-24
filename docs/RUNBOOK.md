@@ -70,7 +70,7 @@ npm run funnel:content:prod -- --dir pilots/namuna --prod
 ```
 
 
-**Tayyorlik kartasi (M18):** `/admin/sellers/<slug>` tepasidagi "Pilotga tayyorlik" kartasi hammasi ✅ bo'lguncha real reklamani yoqmang.
+**Tayyorlik kartasi (M18):** `/admin/sellers/<slug>` tepasidagi "Pilotga tayyorlik" kartasi hammasi ✅ bo'lguncha real reklamani yoqmang. "Sotuvchi rekvizitlari" qatori ❌ bo'lsa: voronka mazmuni sahifasida nom, telefon, manzil, email va qaytarish tartibini kiriting (xaridor ularni `/shop/<slug>/shartlar` da ko'radi).
 
 ---
 
@@ -673,3 +673,10 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
    - Faqat asoschi `/admin/orders/[number]` sahifasidagi **Oson Pochta jo'natmasi** kartasidan ikki bosqichli tasdiq bilan ajrata oladi (`error_code = 'detached'`).
    - **Diqqat:** bu amal Oson Pochtadagi haqiqiy jo'natmani bekor qilmaydi — zarur bo'lsa Oson Pochta kabinetida qo'lda bekor qiling.
 5. **Ulanishni uzish:** haqiqiy ochiq (`creating`/`active`, `is_test = false`) jo'natma bor do'konda "Uzish" bloklanadi (`Avval ochiq jo'natmalarni yakunlang`). Kalit almashtirish ruxsat, lekin ogohlantirish chiqadi.
+
+## Reklama tahlili (`/admin/reklama`, `/kabinet/reklama`)
+
+1. Kampaniya, ad set va e'lon bo'yicha: lid, tasdiqlangan, yetkazilgan, qaytgan, bekor va yetkazilgan summa. Manba faqat `orders`, Meta'dan so'ralmaydi.
+2. Reklama nomi ko'rinishi uchun `/kabinet/ulanishlar` dagi URL parametrlari Ads Manager'da e'lonning "URL parameters" maydoniga qo'yiladi. Belgisiz lidlar alohida qatorda.
+3. Davr lid kelgan kun bo'yicha. Yetkazish foizi = yetkazilgan / (yetkazilgan + qaytgan).
+4. Reklama xarajati, CPL va bitta sotuv narxi hozircha yo'q: Meta Marketing API (`ads_read`) kerak.

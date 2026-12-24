@@ -1,6 +1,7 @@
 import {
   Activity,
   FlaskConical,
+  ChartColumn,
   LayoutDashboard,
   Package,
   ShieldCheck,
@@ -12,6 +13,7 @@ import { tAdmin } from "@/lib/admin/i18n";
 export type AdminNavKey =
   | "overview"
   | "orders"
+  | "ads"
   | "sellers"
   | "pilot"
   | "health"
@@ -35,6 +37,7 @@ export function AdminShell({
       items: [
         { key: "overview", href: "/admin", label: tAdmin("admin.nav.overview"), icon: LayoutDashboard },
         { key: "orders", href: "/admin/orders", label: tAdmin("admin.nav.orders"), icon: Package },
+        { key: "ads", href: "/admin/reklama", label: tAdmin("admin.nav.ads"), icon: ChartColumn },
         { key: "sellers", href: "/admin/sellers", label: tAdmin("admin.nav.sellers"), icon: Store },
       ],
     },

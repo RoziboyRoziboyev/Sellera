@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { display, masked, normalize } from "@/lib/phone";
+import { display, masked, normalize, formatInput } from "@/lib/phone";
 
 describe("phone.normalize", () => {
   it.each([
@@ -34,5 +34,34 @@ describe("phone display", () => {
   it("formats and masks", () => {
     expect(display("998901234567")).toBe("+998 90 123 45 67");
     expect(masked("998901234567")).toBe("+998 90 *** ** 67");
+  });
+});
+
+describe("phone formatInput", () => {
+  const typeAll = (text: string) =>
+    [...text].reduce((value, char) => formatInput(value + char, value), "+998 ");
+
+  it.each([
+    ["995042206", "+998 99 504 22 06"],
+    ["+998995042206", "+998 99 504 22 06"],
+    ["998995042206", "+998 99 504 22 06"],
+  ])("types %s one key at a time", (typed, expected) => {
+    expect(typeAll(typed)).toBe(expected);
+  });
+
+  it("ignores one extra digit after a full number", () => {
+    expect(formatInput("+998 99 504 22 061", "+998 99 504 22 06")).toBe(
+      "+998 99 504 22 06",
+    );
+  });
+
+  it.each([
+    ["+998 99995042206", "+998 99"],
+    ["+998 99+998995042206", "+998 99"],
+    ["+998 +998995042206", "+998 "],
+    ["+998 99 504 22 06995042206", "+998 99 504 22 06"],
+    ["+998995042206", "+998 99"],
+  ])("keeps the full number suggested by the keyboard: %s", (raw, previous) => {
+    expect(formatInput(raw, previous)).toBe("+998 99 504 22 06");
   });
 });
