@@ -127,7 +127,7 @@ export async function handleSellerLogin(
             };
           },
           async signOut() {
-            await supabase.auth.signOut();
+            await supabase.auth.signOut({ scope: "local" });
           },
         };
       })();
@@ -138,7 +138,13 @@ export async function handleSellerLogin(
   }
 
   const getMembership = deps?.getMembership ?? loadSellerMembershipByUserId;
-  const membership = await getMembership(signInRes.user.id);
+  let membership: SellerSession | null;
+  try {
+    membership = await getMembership(signInRes.user.id);
+  } catch (err) {
+    console.error("[seller:login]", err instanceof Error ? err.message : "Noma'lum xato");
+    return noStoreJson({ error: tSeller("seller.login.unavailable") }, 503);
+  }
   if (!membership) {
     if (isAllowedAdminEmail(signInRes.user.email, deps?.adminEmailsEnv)) {
       const adminNotice = noStoreJson(
@@ -206,7 +212,8 @@ export async function handleSellerLogout(
       await deps.signOut(request, response);
     } else {
       const supabase = createAdminAuthRouteClient(request, response);
-      await supabase.auth.signOut();
+      // Faqat shu qurilma: telefonda chiqish kompyuterdagi sessiyani yopmasin
+      await supabase.auth.signOut({ scope: "local" });
     }
   }
 

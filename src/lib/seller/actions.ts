@@ -153,6 +153,10 @@ export async function changeSellerPasswordAction(
     return { error: tSeller("seller.password.error") };
   }
 
+  // Parol almashsa, boshqa qurilmalardagi sessiyalar yopiladi (parol birovga ma'lum bo'lgan bo'lishi mumkin)
+  const { error: othersErr } = await supabase.auth.signOut({ scope: "others" });
+  if (othersErr) console.error("[seller:password] boshqa sessiyalar yopilmadi:", othersErr.code);
+
   const { error: memErr } = await db
     .from("workspace_members")
     .update({ must_change_password: false })
