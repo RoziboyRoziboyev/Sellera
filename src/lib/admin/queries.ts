@@ -7,6 +7,14 @@ import {
   type WorkspaceAccess,
 } from "@/lib/access";
 import { adminDb } from "@/lib/db/admin";
+import {
+  AGENT_VERSION,
+} from "@/lib/agent/definition";
+import {
+  parseAvailableLines,
+  type GapiAdminSnapshot,
+} from "@/lib/agent/service";
+import { loadAgentCallView, type AgentCallView } from "@/lib/agent/call-view";
 import { maskCrmUrlDomain } from "@/lib/integrations/crm-webhook";
 import { computeOsonPochtaVisibleState } from "@/lib/integrations/oson-pochta-service";
 import type {
@@ -502,6 +510,7 @@ export interface AdminOrderDetailData {
     eventTime: string;
   }>;
   pochtaShipment: PochtaShipmentSummary | null;
+  agentCall: AgentCallView | null;
 }
 export async function getAdminOrderDetail(
   orderNumber: number,
@@ -569,6 +578,7 @@ export async function getAdminOrderDetail(
       outbox: [],
       capiEvents: [],
       pochtaShipment: null,
+      agentCall: null,
     };
   }
   const db = dbOverride ?? adminDb();
@@ -585,7 +595,8 @@ export async function getAdminOrderDetail(
   if (!orderRow) return null;
   const orderId = String(orderRow.id);
   const workspaceId = String(orderRow.workspace_id);
-  const [eventsRes, paymentsRes, outboxRes, capiRes, pochtaShipRes, customerHistory] =
+
+  const [eventsRes, paymentsRes, outboxRes, capiRes, pochtaShipRes, agentCall, customerHistory] =
     await Promise.all([
       db
         .from("order_events")
@@ -621,6 +632,10 @@ export async function getAdminOrderDetail(
         .order("seq", { ascending: false })
         .limit(1)
         .maybeSingle(),
+      loadAgentCallView(db, workspaceId, orderId, {
+        erased: isErasedPhone(String(orderRow.customer_phone)),
+        withTranscript: true,
+      }),
       getCustomerHistorySafe(db, {
         workspaceId,
         customerId: String(orderRow.customer_id),
@@ -634,6 +649,7 @@ export async function getAdminOrderDetail(
   if (outboxRes.error) throw new Error(outboxRes.error.message);
   if (capiRes.error) throw new Error(capiRes.error.message);
   if (pochtaShipRes.error) throw new Error(pochtaShipRes.error.message);
+
   const ws = firstRelation(
     orderRow.workspaces as
       | { name?: string; slug?: string }
@@ -803,6 +819,7 @@ export async function getAdminOrderDetail(
           updatedAt: String(pochtaShipRes.data.updated_at),
         }
       : null,
+    agentCall,
   };
 }
 export interface AdminSellerItem {
@@ -1566,6 +1583,7 @@ export interface AdminSellerDetailData {
     unitWeightG: number | null;
     lastWebhookAt: string | null;
   };
+  gapi: GapiAdminSnapshot;
   products: {
     id: string;
     name: string;
@@ -1645,6 +1663,53 @@ export async function getAdminSellerDetail(
             unitWeightG: null,
             lastWebhookAt: null,
           },
+          gapi: {
+            configured: true,
+            status: "connected",
+            lastError: null,
+            lineId: "line-e2e-1",
+            lineNumber: "+998 71 200 00 01",
+            availableLines: [
+              {
+                id: "line-e2e-1",
+                number: "+998 71 200 00 01",
+                registration: "verified",
+              },
+              {
+                id: "line-e2e-2",
+                number: "+998 71 200 00 02",
+                registration: null,
+              },
+            ],
+            agentId: "agent-e2e-1",
+            agentVersion: AGENT_VERSION,
+            currentAgentVersion: AGENT_VERSION,
+            promptOutdated: false,
+            verifiedAt: "2026-12-24T05:00:00.000Z",
+            lastTestOkAt: "2026-12-24T05:10:00.000Z",
+            autoAbandoned: false,
+            autoCod: false,
+            autoForm: false,
+            planAllowed: true,
+            dailyCallLimit: 30,
+            todayStats: {
+              calls: 2,
+              durationMinutes: 1.5,
+              chargedG: 5.2,
+            },
+            lastTestCall: {
+              id: "call-e2e-test-1",
+              state: "ended",
+              endReason: "agent_hung_up",
+              errorCode: null,
+              durationSeconds: 42,
+              decision: "confirmed",
+              heardAddress: "Chilonzor 5-kvartal, 12-uy",
+              heardNote: null,
+              callbackText: null,
+              createdAt: "2026-12-24T05:10:00.000Z",
+            },
+          },
           products: [
             {
               id: fixture.product.id,
@@ -1703,7 +1768,8 @@ export async function getAdminSellerDetail(
   }
   const workspaceId = String(ws.id);
   const sevenDaysAgoIso = getTashkentPeriodStartIso("7d");
-  const [productsRes, funnelsRes, offersRes, auditRes, intRes, membersRes, pendingTgRes] =
+
+  const [productsRes, funnelsRes, offersRes, auditRes, intRes, membersRes, pendingTgRes, agentTodayRes, agentTestRes, planRes] =
     await Promise.all([
       db
         .from("products")
@@ -1732,9 +1798,9 @@ export async function getAdminSellerDetail(
         .limit(20),
       db
         .from("integrations")
-        .select("provider, status, config, secret_id")
+        .select("provider, status, config, secret_id, last_error")
         .eq("workspace_id", workspaceId)
-        .in("provider", ["meta_capi", "atmos", "crm_webhook", "oson_pochta"]),
+        .in("provider", ["meta_capi", "atmos", "crm_webhook", "oson_pochta", "gapi"]),
       db
         .from("workspace_members")
         .select("user_id, email, must_change_password, created_at")
@@ -1748,11 +1814,29 @@ export async function getAdminSellerDetail(
           .eq("topic", "telegram.send")
           .eq("status", "pending"),
       ),
+      db
+        .from("agent_calls")
+        .select("state, duration_seconds, charged_g")
+        .eq("workspace_id", workspaceId)
+        .in("kind", ["abandoned", "cod", "form"])
+        .gte("created_at", getTashkentPeriodStartIso("today")),
+      db
+        .from("agent_calls")
+        .select(
+          "id, state, end_reason, error_code, duration_seconds, decision, heard_address, heard_note, callback_text, created_at",
+        )
+        .eq("workspace_id", workspaceId)
+        .eq("kind", "test")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      db.rpc("workspace_can_use_agent", { p_workspace_id: workspaceId }),
     ]);
   if (productsRes.error) throw new Error(productsRes.error.message);
   if (funnelsRes.error) throw new Error(funnelsRes.error.message);
   if (offersRes.error) throw new Error(offersRes.error.message);
   if (auditRes.error) throw new Error(auditRes.error.message);
+  const planAllowed = !planRes.error && planRes.data === true;
   if (intRes.error) throw new Error(intRes.error.message);
   let metaRow: {
     status: string;
@@ -1772,6 +1856,12 @@ export async function getAdminSellerDetail(
     config: Record<string, unknown>;
     hasSecret: boolean;
   } | null = null;
+  let gapiRow: {
+    status: string;
+    config: Record<string, unknown>;
+    lastError: string | null;
+  } | null = null;
+
   for (const row of intRes.data ?? []) {
     const cfg =
       row.config && typeof row.config === "object"
@@ -1798,6 +1888,12 @@ export async function getAdminSellerDetail(
         status: String(row.status),
         config: cfg,
         hasSecret: row.secret_id !== null && row.secret_id !== undefined,
+      };
+    } else if (row.provider === "gapi") {
+      gapiRow = {
+        status: String(row.status),
+        config: cfg,
+        lastError: row.last_error ? String(row.last_error) : null,
       };
     }
   }
@@ -1933,6 +2029,127 @@ export async function getAdminSellerDetail(
         autoDeliver,
         unitWeightG,
         lastWebhookAt,
+      };
+    })(),
+    gapi: ((): GapiAdminSnapshot => {
+      const todayRows = agentTodayRes.error ? [] : (agentTodayRes.data ?? []);
+      const countedRows = todayRows.filter(
+        (r) => String(r.state) !== "skipped",
+      );
+      const totalSeconds = countedRows.reduce(
+        (acc, r) => acc + (r.duration_seconds != null ? Number(r.duration_seconds) : 0),
+        0,
+      );
+      const totalChargedG = countedRows.reduce(
+        (acc, r) => acc + (r.charged_g != null ? Number(r.charged_g) : 0),
+        0,
+      );
+      const lastTestRow = agentTestRes.error ? null : agentTestRes.data;
+      const lastTestCall: GapiAdminSnapshot["lastTestCall"] = lastTestRow
+        ? {
+            id: String(lastTestRow.id),
+            state: String(lastTestRow.state),
+            endReason: lastTestRow.end_reason
+              ? String(lastTestRow.end_reason)
+              : null,
+            errorCode: lastTestRow.error_code
+              ? String(lastTestRow.error_code)
+              : null,
+            durationSeconds:
+              lastTestRow.duration_seconds != null
+                ? Number(lastTestRow.duration_seconds)
+                : null,
+            decision: lastTestRow.decision ? String(lastTestRow.decision) : null,
+            heardAddress: lastTestRow.heard_address
+              ? String(lastTestRow.heard_address)
+              : null,
+            heardNote: lastTestRow.heard_note
+              ? String(lastTestRow.heard_note)
+              : null,
+            callbackText: lastTestRow.callback_text
+              ? String(lastTestRow.callback_text)
+              : null,
+            createdAt: String(lastTestRow.created_at),
+          }
+        : null;
+
+      if (!gapiRow) {
+        return {
+          configured: false,
+          status: "not_connected",
+          lastError: null,
+          lineId: null,
+          lineNumber: null,
+          availableLines: [],
+          agentId: null,
+          agentVersion: null,
+          currentAgentVersion: AGENT_VERSION,
+          promptOutdated: false,
+          verifiedAt: null,
+          lastTestOkAt: null,
+          autoAbandoned: false,
+          autoCod: false,
+          autoForm: false,
+          planAllowed,
+          dailyCallLimit: 30,
+          todayStats: { calls: 0, durationMinutes: 0, chargedG: 0 },
+          lastTestCall: null,
+        };
+      }
+      const cfg = gapiRow.config;
+      const agentVersion =
+        typeof cfg.agent_version === "number" ? cfg.agent_version : null;
+      const status =
+        gapiRow.status === "connected" ||
+        gapiRow.status === "error" ||
+        gapiRow.status === "disabled"
+          ? gapiRow.status
+          : "not_connected";
+      return {
+        configured: true,
+        status,
+        lastError: gapiRow.lastError,
+        lineId:
+          typeof cfg.line_id === "string" && cfg.line_id.trim()
+            ? cfg.line_id.trim()
+            : null,
+        lineNumber:
+          typeof cfg.line_number === "string" && cfg.line_number.trim()
+            ? cfg.line_number.trim()
+            : null,
+        availableLines: parseAvailableLines(cfg.available_lines),
+        agentId:
+          typeof cfg.agent_id === "string" && cfg.agent_id.trim()
+            ? cfg.agent_id.trim()
+            : null,
+        agentVersion,
+        currentAgentVersion: AGENT_VERSION,
+        promptOutdated:
+          agentVersion !== null && agentVersion < AGENT_VERSION,
+        verifiedAt:
+          typeof cfg.verified_at === "string" && cfg.verified_at.trim()
+            ? cfg.verified_at.trim()
+            : null,
+        lastTestOkAt:
+          typeof cfg.last_test_ok_at === "string" && cfg.last_test_ok_at.trim()
+            ? cfg.last_test_ok_at.trim()
+            : null,
+        autoAbandoned: cfg.auto_abandoned === true,
+        autoCod: cfg.auto_cod === true,
+        autoForm: cfg.auto_form === true,
+        planAllowed,
+        dailyCallLimit:
+          typeof cfg.daily_call_limit === "number" &&
+          cfg.daily_call_limit >= 1 &&
+          cfg.daily_call_limit <= 200
+            ? Math.trunc(cfg.daily_call_limit)
+            : 30,
+        todayStats: {
+          calls: countedRows.length,
+          durationMinutes: Math.round((totalSeconds / 60) * 10) / 10,
+          chargedG: Math.round(totalChargedG * 100) / 100,
+        },
+        lastTestCall,
       };
     })(),
     products: (productsRes.data ?? []).map((p) => ({

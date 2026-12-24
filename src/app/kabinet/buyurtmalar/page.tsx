@@ -249,6 +249,17 @@ async function OrdersContent({
                                 {displayPhone(order.customerPhone)}
                               </div>
                             )}
+                            {order.agentDecision && (
+                              <div
+                                className={`text-xs font-medium ${
+                                  order.agentDecision === "confirmed"
+                                    ? "text-emerald-700"
+                                    : "text-slate-600"
+                                }`}
+                              >
+                                🤖 {tSellerDynamic(`seller.agentCard.decisions.${order.agentDecision}`)}
+                              </div>
+                            )}
                             {order.callbackAt && order.fulfillmentStatus === "new" && (
                               <div
                                 className={`text-xs font-medium ${

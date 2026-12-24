@@ -11,6 +11,7 @@ import {
   StatusBadge,
 } from "@/components/panel/StatusBadge";
 import { OrderAddressCard } from "@/components/admin/OrderAddressCard";
+import { OrderAgentCard } from "@/components/panel/OrderAgentCard";
 import { OrderPochtaCard } from "@/components/panel/OrderPochtaCard";
 import { OrderOperatorCard } from "@/components/seller/OrderOperatorCard";
 import { SellerShell } from "@/components/seller/SellerShell";
@@ -417,6 +418,24 @@ async function OrderDetailContent({
             networkError: tSeller("seller.addressCard.networkError"),
           }}
         />
+
+        {order.agentCall ? (
+          <OrderAgentCard
+            agentCall={order.agentCall}
+            labels={{
+              title: tSeller("seller.agentCard.title"),
+              hint: tSeller("seller.agentCard.hint"),
+              attemptLabel: tSeller("seller.agentCard.attemptLabel"),
+              durationLabel: tSeller("seller.agentCard.durationLabel"),
+              heardAddressLabel: tSeller("seller.agentCard.heardAddressLabel"),
+              heardNoteLabel: tSeller("seller.agentCard.heardNoteLabel"),
+              callbackTextLabel: tSeller("seller.agentCard.callbackTextLabel"),
+              transcriptLabel: tSeller("seller.agentCard.transcriptLabel"),
+              transcriptAgent: tSeller("seller.agentCard.transcriptAgent"),
+              transcriptCustomer: tSeller("seller.agentCard.transcriptCustomer"),
+            }}
+          />
+        ) : null}
 
         {order.pochtaShipment ? (
           <OrderPochtaCard

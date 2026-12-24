@@ -219,6 +219,15 @@ Xaridor shaxsiy ma'lumotlarini o'chirishni so'raganda qo'lda SQL **ishlatmang** 
 
 ---
 
+**GAPI agenti gaplashgan bo'lsa:** `erase_customer_data` Sellera'dagi suhbat matnini o'chiradi, lekin yozuv va matn GAPI'da qoladi. O'chirishdan **oldin** qo'ng'iroq raqamlarini oling va yozuvlarni GAPI tomonida alohida o'chirtiring:
+
+```sql
+select ac.gapi_call_id
+from public.agent_calls ac
+join public.orders o on o.id = ac.order_id
+where o.customer_phone = '998XXXXXXXXX' and ac.gapi_call_id is not null;
+```
+
 ## 9. Zaxira nusxa (Backup va tiklash)
 
 Supabase Free tarifida avtomatik kunlik backup bo'lmagani uchun, `.github/workflows/db-backup.yml` har kecha (`22:17 UTC` = **03:17 Toshkent**) `public` sxemasini shifrlangan holda GitHub Artifact sifatida **14 kun** saqlaydi.
@@ -713,3 +722,23 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 - Sotuvchi: "Ulanishlar" → "Forma lidlari" → sahifa → "Manzil olish" → manzilni yuboraman.uz yoki Make'ning webhook maydoniga qo'yadi (POST, JSON).
 - Lid kelmasa: `webhook_logs` da `provider = 'lead_form'`. `not_found` — kalit eski yoki uzilgan; `fields_not_found` — ism/telefon maydoni topilmadi, `body.shape` dagi nomlarni `src/lib/leads/payload.ts` ro'yxatiga qo'shish kerak.
 - Kalit tarqalib ketsa: "Yangi manzil", eskisi darhol ishlamaydi.
+
+## 32. GAPI ovozli agenti (M36) (`0030_m36_gapi_agent.sql`)
+
+1. **Migratsiyani qo'llash va tekshirish:**
+   - `0030_m36_gapi_agent.sql` ni production'ga faqat asoschi "ha" degandan keyin xesh bilan qo'llang.
+   - Tekshiruv SQL: `select public.schema_version();` (`30`), `has_table_privilege('anon', 'public.agent_calls', 'SELECT')` (`false`), `has_function_privilege('anon', 'public.enqueue_due_agent_calls(int,timestamptz)', 'EXECUTE')` (`false`).
+   - Yangi cron kerak emas — `enqueue_due_agent_calls` mavjud `outbox` cron boshida chaqiriladi.
+2. **Sotuvchi uchun GAPI ulash (`/admin/sellers/[slug]`):**
+   - Tokenni kiriting va **Saqlash** bosing (token qayta ko'rsatilmaydi; `function_secret` Vault'da avtomatik yaratiladi).
+   - Bir nechta raqam bo'lsa ro'yxatdan keraklisini tanlang (`line_selection_required`).
+   - **Sinov qo'ng'irog'i** (10 daqiqada ko'pi bilan 3 ta, istalgan vaqtda ketadi) bilan 3 ta ssenariyni tekshiring: rozi, "qimmat, olmayman", "keyinroq".
+   - Sinov muvaffaqiyatli (`ended` + `decision`) bo'lgach `auto_abandoned` va `auto_cod` ni yoqing; boshlanishida **kunlik chegara = 5**. Birinchi 10 ta yozuvni GAPI kabinetida tinglab, keyin chegarani oshiring.
+3. **Prompt versiyasi o'zgarganda:** panelda `"Agent matni yangilandi"` chiqadi — **Yangilash** tugmasini bosing (`last_test_ok_at` tozalanadi, kalitlar o'chadi), qayta sinov qilib yoqing.
+4. **Muammolar:** `voice_not_available` / `access_identify_required` — GAPI balansini to'ldiring; `unknown_dial` — POST timeout/5xx dan keyin shart yoki ish vaqti o'zgarganda GAPI kabinetida qo'ng'iroq ketgan-ketmaganini tekshiring.
+   - `agent_not_found` — token boshqa GAPI loyihasidan; agent 1–2 daqiqada o'zi qayta yaratiladi.
+   - `test_expired` — sinov 15 daqiqada ketmadi (odatda balans); balansni tekshirib qayta bosing.
+   - `NO_ACTIVE_FUNNEL` — sinovda haqiqiy narx aytiladi, avval sahifani yoqing.
+5. **Kim qo'ng'iroq qiladi:** sinovdan keyin sotuvchi `/kabinet/ulanishlar` da o'zi tanlaydi. "AI agent" uch turdagi lidga ham yoqadi (tashlab ketilgan, COD, Facebook formasi). "O'zim" bosilsa navbatdagi qo'ng'iroqlar ham to'xtaydi. Tarif: Pro va Agency, sinov davrida yopiq.
+6. **Facebook formasi:** forma lidlari saytdagi qo'ng'iroqqa rozilik matnini ko'rmaydi. Agentni yoqishdan oldin Facebook formasining maxfiylik qismiga "sun'iy intellekt yordamchisi qo'ng'iroq qilishi mumkin" deb qo'shing.
+7. **Suhbat matni:** qo'ng'iroqdan 15 soniya keyin olinadi, 4 urinishda ham bo'lmasa GAPI kabinetida qoladi. Mijoz o'chirilsa Sellera'dagi matn ham o'chadi.

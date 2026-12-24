@@ -19,6 +19,7 @@ import type {
 import {
   renderLateReplyMessage,
   renderOrderMessage,
+  type TelegramOrderAgentCallContext,
   type TelegramOrderAuditEvent,
   type TelegramOrderPochtaContext,
 } from "@/lib/telegram/render";
@@ -85,6 +86,7 @@ export interface TelegramOrderBundle {
   auditEvents: TelegramOrderAuditEvent[];
   customerHistory?: CustomerOrderHistory | null;
   pochta?: TelegramOrderPochtaContext | null;
+  agentCall?: TelegramOrderAgentCallContext | null;
   sendOutboxStatus: string | null;
 }
 
@@ -162,6 +164,7 @@ function toRenderInput(bundle: TelegramOrderBundle, nowMs: number) {
     auditEvents: bundle.auditEvents,
     customerHistory: bundle.customerHistory ?? null,
     pochta: bundle.pochta ?? null,
+    agentCall: bundle.agentCall ?? null,
     now: nowMs,
   };
 }

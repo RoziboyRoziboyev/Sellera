@@ -1,3 +1,4 @@
+import { describeAgentCall, type AgentCallView } from "@/lib/agent/call-view";
 import {
   formatPochtaShipmentError,
   formatPochtaStatusLabel,
@@ -50,6 +51,8 @@ export interface TelegramOrderPochtaContext {
   } | null;
 }
 
+export type TelegramOrderAgentCallContext = AgentCallView;
+
 export interface RenderOrderMessageInput {
   orderId: string;
   orderNumber: number;
@@ -78,6 +81,7 @@ export interface RenderOrderMessageInput {
   auditEvents?: TelegramOrderAuditEvent[];
   customerHistory?: CustomerOrderHistory | null;
   pochta?: TelegramOrderPochtaContext | null;
+  agentCall?: TelegramOrderAgentCallContext | null;
   now?: Date | number;
 }
 
@@ -500,6 +504,38 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
       : typeof input.now === "number"
         ? input.now
         : Date.now();
+
+  // M36: GAPI ovozli agent qatori — yakuniy buyurtmalarda ko'rsatilmaydi;
+  // Tuzatish #5: decision state dan ustun.
+  const isFinalFulfillment =
+    input.fulfillmentStatus === "delivered" ||
+    input.fulfillmentStatus === "returned" ||
+    input.fulfillmentStatus === "cancelled";
+  const agentCall = input.agentCall ?? null;
+  if (agentCall && !erased && !isFinalFulfillment) {
+    const cleanAgentText = (val: string | null | undefined): string => {
+      if (!val) return "";
+      const single = val.replace(/\s+/g, " ").trim();
+      if (!single) return "";
+      return single.length > 200 ? `${single.slice(0, 199)}…` : single;
+    };
+
+    let line = describeAgentCall(agentCall, nowMs);
+    const extra = cleanAgentText(
+      agentCall.decision === "refused"
+        ? agentCall.heardNote
+        : agentCall.decision === "callback"
+          ? agentCall.callbackText
+          : null,
+    );
+    if (extra) line += ` — ${escapeHtml(extra)}`;
+    lines.push(line);
+    const addr = cleanAgentText(agentCall.heardAddress);
+    if (agentCall.decision === "confirmed" && addr) {
+      lines.push(`📍 Agent eshitgan manzil: ${escapeHtml(addr)}`);
+    }
+  }
+
 
   return {
     text: lines.join("\n"),

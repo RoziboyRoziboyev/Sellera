@@ -180,7 +180,8 @@
         "doneMessage": "Buyurtma holati yangilandi"
       },
       "eventTypes": {
-        "address": "Manzil yangilandi"
+        "address": "Manzil yangilandi",
+        "agentCall": "AI agent qo'ng'irog'i"
       },
       "addressFields": {
         "region": "Viloyat",
@@ -406,6 +407,79 @@
           "detachDone": "Buyurtma pochtadan ajratildi",
           "networkError": "Tarmoq xatosi",
           "openShipmentAddressHint": "Ochiq pochta jo'natmasi bor — manzilni tahrirlash uchun avval jo'natmani bekor qiling."
+        },
+        "gapi": {
+          "title": "GAPI ovozli agenti",
+          "adminTag": "Faqat asoschi",
+          "statusLabel": "Holat",
+          "statusNotConnected": "Ulanmagan",
+          "statusConnected": "Ulangan",
+          "statusError": "Xato",
+          "statusDisabled": "Uzilgan",
+          "errorInvalidToken": "GAPI tokeni noto'g'ri yoki bekor qilingan",
+          "errorVoiceNotAvailable": "Ovoz xizmati yopiq yoki GAPI balansi to'ldirilmagan",
+          "errorAccessIdentify": "GAPI hisobida tasdiqlash yoki balans talab qilinadi",
+          "errorLineSelection": "Bir nechta raqam topildi — quyidan kerakli raqamni tanlang",
+          "errorLineNotFound": "GAPI hisobida faol raqam topilmadi",
+          "errorRemoteUnavailable": "GAPI vaqtincha javob bermayapti",
+          "errorAgentNotFound": "Agent qayta yaratilmoqda, 1–2 daqiqadan keyin sahifani yangilang",
+          "errorGeneric": "GAPI xatosi",
+          "tokenLabel": "GAPI token (faqat yozish)",
+          "tokenPlaceholder": "Yangi GAPI loyiha tokenini kiriting",
+          "saveToken": "Saqlash",
+          "savingToken": "Saqlanmoqda…",
+          "tokenSaved": "Token saqlandi. Agent sozlash navbatga qo'yildi",
+          "lineTitle": "Chiquvchi raqam",
+          "lineLabel": "GAPI raqamini tanlang",
+          "linePlaceholder": "Raqamni tanlang",
+          "lineNoReg": "ro'yxatdan o'tish ko'rsatilmagan",
+          "saveLine": "Raqamni saqlash",
+          "savingLine": "Saqlanmoqda…",
+          "lineSaved": "Raqam saqlandi. Agent yangilanmoqda",
+          "promptOutdated": "Agent matni yangilandi — yangilab qayta sinov qiling",
+          "refreshAgent": "Yangilash",
+          "refreshingAgent": "Yangilanmoqda…",
+          "refreshedAgent": "Agent yangilash navbatga qo'yildi",
+          "testTitle": "Sinov qo'ng'irog'i (10 daqiqada max 3 ta)",
+          "testPhoneLabel": "Sinov telefon raqami",
+          "testPhonePlaceholder": "+998 90 123 45 67",
+          "testButton": "Sinov qo'ng'irog'i",
+          "testConfirmTitle": "Diqqat",
+          "testConfirmBody": "Haqiqiy, pullik qo'ng'iroq bo'ladi. Davom etasizmi?",
+          "testConfirmYes": "Ha, qo'ng'iroq qilish",
+          "testConfirmCancel": "Bekor qilish",
+          "testSending": "Yuborilmoqda…",
+          "testQueued": "Sinov qo'ng'irog'i navbatga qo'yildi",
+          "lastTestTitle": "Oxirgi sinov natijasi",
+          "lastTestState": "Holat",
+          "lastTestDuration": "Davomiylik",
+          "lastTestDecision": "Natija",
+          "lastTestAddress": "Eshitilgan manzil",
+          "settingsTitle": "Avtomatik qo'ng'iroqlar (09:00–20:00 Toshkent)",
+          "autoAbandonedLabel": "Tashlab ketilgan lidlarga",
+          "autoCodLabel": "COD buyurtmani tasdiqlashga",
+          "autoFormLabel": "Facebook forma lidlariga",
+          "planLockedHint": "Agent faqat Pro va Agency tarifida ishlaydi (sinov davrida yopiq).",
+          "testErrors": {
+            "expired": "Sinov vaqtida ketmadi. GAPI balansini tekshirib, qayta bosing",
+            "unknownDial": "Qo'ng'iroq ketgan-ketmagani noma'lum. GAPI kabinetidan tekshiring",
+            "noFunnel": "Avval voronkani faollashtiring"
+          },
+          "autoLockedHint": "Avtomatik qo'ng'iroqni yoqish uchun avval muvaffaqiyatli sinov qo'ng'irog'i kerak (yoki agent matni yangilangan bo'lsa — Yangilash).",
+          "dailyLimitLabel": "Kunlik chegara (1–200)",
+          "saveSettings": "Sozlamalarni saqlash",
+          "savingSettings": "Saqlanmoqda…",
+          "settingsSaved": "GAPI sozlamalari saqlandi",
+          "statsTitle": "Bugungi statistika",
+          "statsCalls": "Qo'ng'iroq",
+          "statsMinutes": "Daqiqa",
+          "statsCharged": "charged_g",
+          "disconnectButton": "Uzish",
+          "disconnectConfirm": "GAPI uziladi va navbatdagi qo'ng'iroqlar to'xtatiladi. Davom etasizmi?",
+          "disconnectYes": "Ha, uzish",
+          "disconnecting": "Uzilmoqda…",
+          "disconnected": "GAPI uzildi",
+          "networkError": "Tarmoq xatosi, qayta urinib ko'ring"
         }
       }
     },
@@ -570,7 +644,13 @@
       "sellerSignup": "O'zi ro'yxatdan o'tdi",
       "sellerPlanChanged": "Tarif o'zgartirildi",
       "sellerBlocked": "Do'kon bloklandi",
-      "sellerUnblocked": "Do'kon blokdan chiqarildi"
+      "sellerUnblocked": "Do'kon blokdan chiqarildi",
+      "gapiTokenSaved": "GAPI tokeni saqlandi",
+      "gapiLineSelected": "GAPI raqami tanlandi",
+      "gapiAgentRefreshed": "GAPI agenti yangilandi",
+      "gapiTestCallEnqueued": "GAPI sinov qo'ng'irog'i",
+      "gapiSettingsUpdated": "GAPI sozlamalari",
+      "gapiDisconnected": "GAPI uzildi"
     },
     "health": {
       "title": "Tizim holati",
@@ -923,6 +1003,31 @@
       "filterExpired": "Tugagan",
       "filterBlocked": "Bloklangan",
       "newPage": "Yangi sahifa"
+    },
+    "agentCard": {
+      "title": "GAPI ovozli agenti",
+      "hint": "Agent eshitgani, tekshirib kiriting",
+      "transcriptLabel": "Suhbat matni",
+      "transcriptAgent": "Agent",
+      "transcriptCustomer": "Mijoz",
+      "attemptLabel": "Urinish",
+      "durationLabel": "Davomiylik",
+      "heardAddressLabel": "Agent eshitgan manzil",
+      "heardNoteLabel": "Agent izohi",
+      "callbackTextLabel": "Qayta qo'ng'iroq vaqti",
+      "states": {
+        "queued": "Navbatda",
+        "dialing": "Qo'ng'iroq qilmoqda",
+        "ended": "Yakunlandi",
+        "failed": "Xato",
+        "skipped": "O'tkazib yuborildi"
+      },
+      "decisions": {
+        "confirmed": "Xaridor rozi",
+        "refused": "Rad etdi",
+        "callback": "Keyinroq so'radi",
+        "do_not_call": "Boshqa qo'ng'iroq qilmang"
+      }
     }
   }
 }

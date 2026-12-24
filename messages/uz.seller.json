@@ -253,7 +253,8 @@
       "fulfillment": "Yetkazish holati o'zgardi",
       "payment": "To'lov holati o'zgardi",
       "address": "Manzil yangilandi",
-      "followup": "Izoh yoki qayta aloqa yangilandi"
+      "followup": "Izoh yoki qayta aloqa yangilandi",
+      "agent_call": "AI agent qo'ng'irog'i"
     },
     "errors": {
       "forbidden": "Ruxsat yo'q",
@@ -425,6 +426,23 @@
         "lastSyncedLabel": "Oxirgi tekshiruv",
         "errorLabel": "Xato",
         "openTrackingLink": "Kuzatish"
+      },
+      "caller": {
+        "title": "Mijozga kim qo'ng'iroq qiladi",
+        "hint": "Yangi lid, tugallanmagan buyurtma va olganda to'lash buyurtmalari uchun. Buyurtmani baribir siz tasdiqlaysiz.",
+        "seller": "O'zim qo'ng'iroq qilaman",
+        "sellerHint": "Lid tushadi, siz yoki operatoringiz gaplashasiz.",
+        "agent": "AI agent qo'ng'iroq qiladi",
+        "agentHint": "09:00–20:00 da agent gaplashadi, javob va suhbat matni buyurtma sahifasida chiqadi. Siz birinchi bo'lib gaplashsangiz, agent aralashmaydi.",
+        "line": "Raqam: {number}. Kuniga ko'pi bilan {limit} ta qo'ng'iroq.",
+        "saved": "Saqlandi",
+        "saving": "Saqlanmoqda...",
+        "blocked": {
+          "not_connected": "AI agent hali ulanmagan. Ulash uchun biz bilan bog'laning.",
+          "plan": "AI agent Pro va Agency tarifida ishlaydi.",
+          "not_tested": "Agent ulangan, sinov qo'ng'irog'i kutilmoqda. Tayyor bo'lgach yoqasiz."
+        },
+        "contact": "Bog'lanish"
       },
       "leadForm": {
         "title": "Forma lidlari",
@@ -727,6 +745,24 @@
         "testSuffix": " (sinov)",
         "askSend": "Oson Pochta'da jo'natma ochiladi. Manzil va telefon to'g'rimi?",
         "askCancel": "Oson Pochta'dagi jo'natma bekor qilinadimi?"
+      }
+    },
+    "agentCard": {
+      "title": "AI ovozli agenti",
+      "hint": "Agent eshitgani, tekshirib kiriting",
+      "transcriptLabel": "Suhbat matni",
+      "transcriptAgent": "Agent",
+      "transcriptCustomer": "Mijoz",
+      "attemptLabel": "Urinish",
+      "durationLabel": "Davomiylik",
+      "heardAddressLabel": "Agent eshitgan manzil",
+      "heardNoteLabel": "Agent izohi",
+      "callbackTextLabel": "Qayta qo'ng'iroq vaqti",
+      "decisions": {
+        "confirmed": "Xaridor rozi",
+        "refused": "Rad etdi",
+        "callback": "Keyinroq so'radi",
+        "do_not_call": "Boshqa qo'ng'iroq qilmang"
       }
     }
   }
