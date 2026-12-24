@@ -1,8 +1,9 @@
+import { cn } from "cn";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ExternalLink } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
 import {
   GENERIC_STATUS_TONE,
   StatusBadge,
@@ -59,94 +60,63 @@ async function FunnelsContent() {
           </Link>
         </PageHeader>
 
-        <Card>
-          <CardContent>
-            {funnels.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-500">
-                {tSeller("seller.funnels.empty")}
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-xs text-slate-500">
-                      <th className="py-2 pr-3">
-                        {tSeller("seller.funnels.columns.title")}
-                      </th>
-                      <th className="py-2 pr-3">
-                        {tSeller("seller.funnels.columns.slug")}
-                      </th>
-                      <th className="py-2 pr-3">
-                        {tSeller("seller.funnels.columns.status")}
-                      </th>
-                      <th className="py-2 pr-3">
-                        {tSeller("seller.funnels.columns.price")}
-                      </th>
-                      <th className="py-2 pr-3">
-                        {tSeller("seller.funnels.columns.visits")}
-                      </th>
-                      <th className="py-2 pr-3">
-                        {tSeller("seller.funnels.columns.orders")}
-                      </th>
-                      <th className="py-2">
-                        {tSeller("seller.funnels.columns.link")}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {funnels.map((f) => (
-                      <tr key={f.id} className="border-b border-slate-100">
-                        <td className="py-2.5 pr-3 font-medium">
-                          <Link
-                            href={`/kabinet/voronkalar/${encodeURIComponent(f.slug)}`}
-                            className="text-emerald-800 underline-offset-2 hover:underline"
-                          >
-                            {f.productTitle}
-                          </Link>
-                        </td>
-                        <td className="py-2.5 pr-3 text-slate-600">
-                          /shop/{f.slug}
-                        </td>
-                        <td className="py-2.5 pr-3 text-xs">
-                          <StatusBadge
-                            label={tSellerDynamic(`seller.funnelStatuses.${f.status}`)}
-                            tone={GENERIC_STATUS_TONE[f.status]}
-                          />
-                        </td>
-                        <td className="py-2.5 pr-3 whitespace-nowrap">
-                          {formatMoney(parseDbTiyin(f.priceTiyin))}
-                        </td>
-                        <td className="py-2.5 pr-3">{f.visits30d}</td>
-                        <td className="py-2.5 pr-3">{f.orders30d}</td>
-                        <td className="py-2.5">
-                          <span className="flex items-center gap-4 whitespace-nowrap">
-                            <Link
-                              href={`/kabinet/voronkalar/${encodeURIComponent(f.slug)}`}
-                              className="text-emerald-700 hover:underline"
-                            >
-                              {tSeller("seller.funnels.edit")}
-                            </Link>
-                            {f.status === "active" ? (
-                              <Link
-                                href={`/shop/${f.slug}`}
-                                target="_blank"
-                                rel="noopener"
-                                className="inline-flex items-center gap-1 text-emerald-700 hover:underline"
-                              >
-                                {tSeller("seller.funnels.openLanding")}
-                                <ExternalLink className="h-3.5 w-3.5" />
-                              </Link>
-                            ) : null}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          {funnels.length === 0 ? (
+            <p className="px-4 py-12 text-center text-sm text-slate-600">
+              {tSeller("seller.funnels.empty")}
+            </p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {funnels.map((f) => (
+                <li
+                  key={f.id}
+                  className="flex flex-col gap-3 px-4 py-4 lg:flex-row lg:items-center lg:justify-between lg:px-5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/kabinet/voronkalar/${encodeURIComponent(f.slug)}`}
+                        className="text-base font-semibold text-slate-900 underline-offset-4 hover:underline"
+                      >
+                        {f.productTitle}
+                      </Link>
+                      <StatusBadge
+                        label={tSellerDynamic(`seller.funnelStatuses.${f.status}`)}
+                        tone={GENERIC_STATUS_TONE[f.status]}
+                      />
+                    </div>
+                    <p className="mt-1 text-sm text-slate-600">
+                      <span className="font-semibold text-slate-900 tabular-nums">
+                        {formatMoney(parseDbTiyin(f.priceTiyin))}
+                      </span>
+                      {" · "}
+                      {tSeller("seller.funnels.stats", { visits: f.visits30d, orders: f.orders30d })}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Link
+                      href={`/kabinet/voronkalar/${encodeURIComponent(f.slug)}`}
+                      className={cn(buttonVariants({ variant: "outline" }), "h-11 flex-1 px-4 lg:h-10")}
+                    >
+                      {tSeller("seller.funnels.edit")}
+                    </Link>
+                    {f.status === "active" ? (
+                      <Link
+                        href={`/shop/${f.slug}`}
+                        target="_blank"
+                        rel="noopener"
+                        className={cn(buttonVariants({ variant: "outline" }), "h-11 flex-1 px-4 lg:h-10")}
+                      >
+                        {tSeller("seller.funnels.openLanding")}
+                        <ExternalLink aria-hidden="true" className="size-4" />
+                      </Link>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </SellerShell>
   );

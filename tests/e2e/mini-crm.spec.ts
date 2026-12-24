@@ -16,7 +16,7 @@ test.describe("Mini CRM (/kabinet/buyurtmalar)", () => {
     await expect(page).toHaveURL(/tab=new/);
     await expect(page.getByText("#1001")).toBeVisible();
     await tabs.getByRole("link", { name: /Tasdiqlangan/ }).click();
-    await expect(page.getByText("Mos buyurtmalar topilmadi")).toBeVisible();
+    await expect(page.getByText("Bu yerda buyurtma yo'q")).toBeVisible();
 
     await page.goto("/kabinet/buyurtmalar/1001");
     await page.getByRole("button", { name: "Bekor qilish" }).click();
@@ -24,7 +24,7 @@ test.describe("Mini CRM (/kabinet/buyurtmalar)", () => {
     await page.getByRole("button", { name: "Orqaga", exact: true }).click();
     await page.getByRole("button", { name: "Tasdiqlash" }).click();
     await expect(page.getByRole("button", { name: "Ha", exact: true })).toBeVisible();
-    await expect(page.getByLabel("Qayta aloqa vaqti")).toBeVisible();
+    await expect(page.getByLabel("Keyinroq qo'ng'iroq qilish")).toBeVisible();
     await expect(page.getByRole("button", { name: "Izohni saqlash" })).toBeDisabled();
     await page.getByLabel(/Izoh \(mijoz/).fill("sovg'aga olyapti");
     await expect(page.getByRole("button", { name: "Izohni saqlash" })).toBeEnabled();

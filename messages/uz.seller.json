@@ -3,7 +3,7 @@
     "brand": "Sellera — Sotuvchi kabineti",
     "nav": {
       "password": "Parol",
-      "overview": "Umumiy ko'rinish",
+      "overview": "Asosiy",
       "orders": "Buyurtmalar",
       "ads": "Reklama",
       "funnels": "Sahifalar",
@@ -49,8 +49,8 @@
       "error": "Parolni yangilab bo'lmadi. Qayta urinib ko'ring."
     },
     "banner": {
-      "telegramDisconnected": "Telegram guruh ulanmagan. Yangi lidlar shu yerda, \"Buyurtmalar\" bo'limida ko'rinadi.",
-      "telegramConnectLink": "Guruhni ulash (ixtiyoriy)"
+      "telegramDisconnected": "Yangi lidlar haqida Telegram'da xabar oling.",
+      "telegramConnectLink": "Guruhni ulash"
     },
     "periods": {
       "today": "Bugun",
@@ -58,23 +58,21 @@
       "30d": "30 kun"
     },
     "overview": {
-      "title": "Umumiy ko'rinish",
-      "subtitle": "{shop} do'koni ko'rsatkichlari",
-      "visits": "Tashriflar",
-      "leads": "Lidlar",
-      "orders": "Buyurtmalar",
-      "paid": "To'langan",
-      "abandoned": "Tashlab ketilgan",
-      "conversion": "Lid → buyurtma",
-      "recentOrders": "Oxirgi 20 ta buyurtma",
-      "viewAllOrders": "Barcha buyurtmalar",
-      "emptyOrders": "Hozircha buyurtmalar yo'q",
+      "title": "Bugungi ishlar",
+      "visits": "Sahifani ko'rdi",
+      "leads": "Yangi lidlar",
+      "orders": "Buyurtma berdi",
+      "paid": "To'ladi",
+      "abandoned": "Yo'lda to'xtab qoldi",
+      "conversion": "Liddan buyurtma",
+      "recentOrders": "Oxirgi buyurtmalar",
+      "viewAllOrders": "Hammasi",
+      "emptyOrders": "Hali buyurtma yo'q",
       "cancelReasons": {
-        "title": "Bekor qilish sabablari",
-        "subtitle": "Shu davrda kelgan lidlardan",
-        "totalLabel": "Jami bekor qilingan",
-        "unspecified": "Sabab ko'rsatilmagan",
-        "empty": "Bu davrda bekor qilingan buyurtmalar yo'q",
+        "title": "Nega bekor qilishdi",
+        "totalLabel": "Jami",
+        "unspecified": "Sababsiz",
+        "empty": "Bekor qilingan buyurtma yo'q",
         "no_answer": "Javob bermadi",
         "refused": "Fikridan qaytdi",
         "expensive": "Qimmat",
@@ -82,133 +80,105 @@
         "other": "Boshqa"
       },
       "chartTitle": "Kunlik lidlar",
-      "chartDescription": "Oxirgi {days} kun, lid kelgan kun bo'yicha",
-      "chartLeads": "Lidlar",
-      "chartPlaced": "Rasmiylashgan",
-      "chartUnavailable": "Grafikni yuklab bo'lmadi. Qolgan raqamlar to'g'ri.",
-      "funnelTitle": "Voronka",
-      "funnelDescription": "Tanlangan davr"
+      "chartDescription": "Oxirgi {days} kun",
+      "chartLeads": "Lid",
+      "chartPlaced": "Buyurtma",
+      "chartUnavailable": "Grafik ochilmadi. Sahifani yangilang.",
+      "funnelTitle": "Xaridor qayerda to'xtayapti",
+      "resultsTitle": "Natijalar"
     },
     "orders": {
       "title": "Buyurtmalar",
-      "searchPlaceholder": "Buyurtma raqami, ism yoki telefon...",
-      "filterStage": "Bosqich",
+      "searchPlaceholder": "Ism, telefon yoki raqam",
+      "filterStage": "Lid holati",
       "filterPayment": "To'lov",
-      "filterFulfillment": "Bajarish",
+      "filterFulfillment": "Yetkazish",
       "all": "Barchasi",
-      "apply": "Qo'llash",
-      "reset": "Tozalash",
-      "empty": "Mos buyurtmalar topilmadi",
-      "countInfo": "Jami: {total} ta (sahifa {page} / {pages})",
+      "apply": "Qidirish",
+      "reset": "Filtrni tozalash",
+      "empty": "Bu yerda buyurtma yo'q",
+      "countInfo": "{total} ta buyurtma, {page}/{pages}-sahifa",
       "prev": "Oldingi",
       "next": "Keyingi",
-      "columns": {
-        "number": "Raqam",
-        "date": "Sana",
-        "customer": "Xaridor",
-        "product": "Mahsulot",
-        "amount": "Summa",
-        "stage": "Bosqich",
-        "payment": "To'lov",
-        "fulfillment": "Holat"
-      },
       "openShipmentAddressHint": "Ochiq pochta jo'natmasi bor — manzilni tahrirlash uchun avval jo'natmani bekor qiling.",
       "tabs": {
         "label": "Buyurtma bo'limlari",
         "all": "Hammasi",
         "new": "Yangi",
-        "callback": "Qayta aloqa",
+        "callback": "Qayta qo'ng'iroq",
         "confirmed": "Tasdiqlangan",
         "shipped": "Yo'lda",
-        "closed": "Yakunlangan"
+        "closed": "Tugagan"
       },
-      "callbackAt": "Qayta aloqa: {date}",
-      "callbackLate": "Vaqti o'tdi: {date}"
+      "callbackAt": "{date} da qo'ng'iroq",
+      "callbackLate": "{date} da qo'ng'iroq kerak edi",
+      "emptyAll": "Hali buyurtma yo'q. Reklama yoqilgach, lidlar shu yerga tushadi.",
+      "filters": "Filtr"
     },
     "orderDetail": {
-      "back": "Buyurtmalarga qaytish",
+      "back": "Buyurtmalar",
       "title": "Buyurtma #{number}",
-      "createdAt": "Yaratilgan: {date}",
-      "shippedAt": "Jo'natilgan: {date}",
-      "deliveredAt": "Yetkazilgan: {date}",
-      "returnedAt": "Qaytarilgan: {date}",
-      "customerTitle": "Xaridor va yetkazish",
-      "name": "Ism",
+      "shippedAt": "Jo'natildi: {date}",
+      "deliveredAt": "Yetkazildi: {date}",
+      "returnedAt": "Qaytdi: {date}",
+      "customerTitle": "Mijoz",
       "phone": "Telefon",
       "erasedPhone": "O'chirilgan",
       "region": "Viloyat",
       "district": "Tuman",
       "address": "Manzil",
       "comment": "Izoh",
-      "customerHistoryTitle": "Mijoz tarixi (shu do'konda)",
-      "historySummary": "Avval: {total} ta",
-      "historyDelivered": "Yetkazilgan: {count}",
-      "historyReturned": "Qaytgan: {count}",
-      "historyCancelled": "Bekor qilingan: {count}",
-      "historyOpen": "Ochiq buyurtmasi bor: {count} ta",
-      "historyReturnWarning": "Avval qaytarish bo'lgan",
-      "historyEmpty": "Birinchi buyurtma",
-      "cancelReasonLabel": "Bekor qilish sababi",
-      "amountTitle": "Buyurtma tarkibi va summa",
+      "customerHistoryTitle": "Avvalgi buyurtmalari",
+      "historySummary": "{total} ta buyurtma",
+      "historyDelivered": "{count} ta oldi",
+      "historyReturned": "{count} ta qaytardi",
+      "historyCancelled": "{count} ta bekor",
+      "historyOpen": "Yana {count} ta ochiq buyurtmasi bor",
+      "historyReturnWarning": "Oldin qaytargan",
+      "historyEmpty": "Birinchi marta",
+      "cancelReasonLabel": "Bekor sababi",
+      "amountTitle": "Buyurtma",
       "product": "Mahsulot",
       "offer": "Paket",
       "quantity": "Soni",
-      "unitPrice": "Narx",
+      "unitPrice": "Narxi",
       "discount": "Chegirma",
-      "delivery": "Yetkazib berish",
+      "delivery": "Yetkazish",
       "total": "Jami",
       "prepay": "Oldindan to'lov",
-      "paymentMethod": "To'lov usuli",
-      "timelineTitle": "Hodisalar tarixi",
+      "paymentMethod": "To'lov",
+      "timelineTitle": "Buyurtma tarixi",
       "emptyTimeline": "Hodisalar yo'q",
-      "paymentsTitle": "To'lovlar",
-      "emptyPayments": "To'lov urinishlari yo'q",
-      "telegramNote": "Tugmalar Telegram guruhdagi bilan bir xil: qayerda bossangiz ham holat ikkala joyda yangilanadi.",
-      "adSource": "Reklama"
+      "paymentsTitle": "Onlayn to'lovlar",
+      "adSource": "Reklama",
+      "freeDelivery": "Bepul"
     },
     "funnels": {
       "title": "Mahsulot sahifalari",
       "subtitle": "Reklamadan kelgan xaridor shu sahifalarga tushadi",
       "empty": "Hali sahifa yo'q. Birinchi mahsulotingizni qo'shing.",
-      "columns": {
-        "title": "Voronka / Mahsulot",
-        "slug": "Manzil",
-        "status": "Holat",
-        "price": "Narx",
-        "visits": "Tashrif (30 kun)",
-        "orders": "Buyurtma (30 kun)",
-        "link": "Havola"
-      },
       "openLanding": "Ochish",
       "newButton": "Yangi sahifa",
       "edit": "Tahrirlash",
-      "usage": "Tarifda {max} ta faol sahifa, hozir {used} ta faol"
+      "usage": "Tarifda {max} ta sahifa, {used} tasi yoqilgan",
+      "stats": "30 kunda {visits} ta tashrif, {orders} ta buyurtma"
     },
     "settings": {
       "title": "Sozlamalar",
-      "subtitle": "Do'kon ma'lumotlari va ulanish holati",
-      "shopName": "Do'kon nomi",
-      "shopSlug": "Do'kon slug",
-      "accountEmail": "Kabinet email",
+      "shopName": "Do'kon",
+      "accountEmail": "Kirish emaili",
       "telegramTitle": "Telegram guruh",
-      "telegramConnected": "Ulangan (oxirgi 4 raqam: {last4})",
-      "telegramDisconnected": "Ulanmagan",
-      "metaTitle": "Meta Pixel va CAPI",
-      "pixelLabel": "Pixel ID",
-      "pixelMissing": "O'rnatilmagan",
-      "capiConnected": "Ulangan",
-      "capiDisconnected": "Ulanmagan",
-      "currencyLabel": "Meta valyutasi",
-      "atmosTitle": "Atmos onlayn to'lov",
-      "atmosConnected": "Ulangan",
-      "atmosDisconnected": "Ulanmagan",
+      "metaTitle": "Meta reklama",
+      "atmosTitle": "Onlayn to'lov (Atmos)",
       "changePasswordLink": "Parolni almashtirish",
-      "readOnlyNote": "Telegram, Meta, CRM va pochtani \"Ulanishlar\" bo'limida ulaysiz."
+      "connected": "Ulangan",
+      "notConnected": "Ulanmagan",
+      "openConnections": "Ulanishlarni ochish"
     },
     "operators": {
       "title": "Operatorlar",
-      "description": "Operator faqat buyurtmalarni ko'radi: qo'ng'iroq qiladi, tasdiqlaydi, jo'natadi. Statistika, sahifalar, ulanishlar va sozlamalarga kira olmaydi.",
-      "used": "Tarifingizda: {used} / {max}",
+      "description": "Faqat buyurtmalarni ko'radi va ular bilan ishlaydi.",
+      "used": "{max} tadan {used} tasi band.",
       "emailLabel": "Operator emaili",
       "emailPlaceholder": "operator@misol.uz",
       "add": "Operator qo'shish",
@@ -312,7 +282,7 @@
     },
     "connections": {
       "title": "Ulanishlar",
-      "subtitle": "Telegram guruh, Meta Pixel/CAPI va reklama havolalarini o'zingiz sozlang",
+      "subtitle": "Telegram, reklama va pochtani shu yerda ulaysiz",
       "statusConnected": "Ulangan",
       "statusDisconnected": "Ulanmagan",
       "statusError": "Xato",
@@ -457,12 +427,12 @@
       },
       "caller": {
         "title": "Mijozga kim qo'ng'iroq qiladi",
-        "hint": "Yangi lid, tugallanmagan buyurtma va olganda to'lash buyurtmalari uchun. Jo'natishni har doim siz bosasiz.",
+        "hint": "Yangi lidlar bilan kim gaplashadi. Jo'natish tugmasini baribir siz bosasiz.",
         "seller": "O'zim qo'ng'iroq qilaman",
-        "sellerHint": "Lid tushadi, siz yoki operatoringiz gaplashasiz.",
+        "sellerHint": "Siz yoki operatoringiz.",
         "agent": "AI agent qo'ng'iroq qiladi",
-        "agentHint": "09:00–20:00 da agent gaplashadi, mijoz rozi bo'lsa buyurtmani o'zi tasdiqlaydi. Suhbat matni buyurtma sahifasida chiqadi. Siz birinchi bo'lib gaplashsangiz, agent aralashmaydi.",
-        "line": "Raqam: {number}. Kuniga ko'pi bilan {limit} ta qo'ng'iroq.",
+        "agentHint": "09:00–20:00 orasida. Mijoz rozi bo'lsa, buyurtmani tasdiqlaydi va suhbatni yozib qoldiradi.",
+        "line": "{number} raqamidan, kuniga {limit} tagacha.",
         "saved": "Saqlandi",
         "saving": "Saqlanmoqda...",
         "blocked": {
@@ -474,7 +444,7 @@
       },
       "leadForm": {
         "title": "Forma lidlari",
-        "hint": "Facebook formasini to'ldirgan odam shu yerga buyurtma bo'lib tushadi. Manzilni yuboraman.uz, Make yoki boshqa xizmatning webhook maydoniga qo'ying.",
+        "hint": "Facebook formasini to'ldirgan odam shu yerga lid bo'lib tushadi. Manzilni oling va formani ulaydigan xizmatga (yuboraman.uz yoki Make) qo'ying.",
         "funnelLabel": "Qaysi mahsulotga yozilsin",
         "funnelPlaceholder": "Sahifani tanlang",
         "inactiveSuffix": " (yoqilmagan)",
@@ -740,39 +710,74 @@
       "activate": "Sahifani yoqing"
     },
     "operator": {
-      "title": "Buyurtmani boshqarish",
       "callButton": "Qo'ng'iroq qilish",
-      "calledButton": "Qo'ng'iroq qildim",
+      "calledButton": "Gaplashdim",
       "confirm": "Tasdiqlash",
       "cancel": "Bekor qilish",
       "ship": "Jo'natildi",
       "deliver": "Yetkazildi",
       "return": "Qaytdi",
-      "askConfirm": "Mijoz rozi bo'ldimi? Buyurtma \"yetkazganda to'lash\" bilan tasdiqlanadi.",
-      "askConfirmPlaced": "Mijoz rozi bo'ldimi? Buyurtma tasdiqlanadi.",
+      "askConfirm": "Mijoz rozi bo'ldimi? Pulni yetkazganda to'laydi.",
+      "askConfirmPlaced": "Mijoz rozi bo'ldimi?",
       "askShip": "Buyurtma jo'natildimi?",
-      "askDeliver": "Mijoz oldi va pul olindimi? Meta'ga xarid yuboriladi, ortga qaytarib bo'lmaydi.",
-      "askReturn": "Buyurtma qaytib keldimi? Ortga qaytarib bo'lmaydi.",
-      "askCancel": "Bekor qilish sababini tanlang",
+      "askDeliver": "Mijoz oldi va pul olindimi? Buni ortga qaytarib bo'lmaydi.",
+      "askReturn": "Buyurtma qaytib keldimi? Buni ortga qaytarib bo'lmaydi.",
+      "askCancel": "Nega bekor qilinyapti?",
       "yes": "Ha",
       "no": "Orqaga",
       "saving": "Saqlanmoqda...",
       "done": "Saqlandi",
-      "unchanged": "Holat avval o'zgartirilgan",
-      "payingHint": "Mijoz hozir onlayn to'layapti. Tasdiqlash uchun to'lov tugashini kuting.",
-      "closedHint": "Buyurtma yakunlangan.",
+      "unchanged": "Buni boshqa odam allaqachon o'zgartirgan",
       "noteLabel": "Izoh (mijoz ko'rmaydi)",
-      "notePlaceholder": "Masalan: kechki payt qo'ng'iroq qilish",
-      "callbackLabel": "Qayta aloqa vaqti",
+      "notePlaceholder": "Masalan: kechqurun bo'sh bo'ladi",
+      "callbackLabel": "Keyinroq qo'ng'iroq qilish",
       "saveNote": "Izohni saqlash",
-      "networkError": "Tarmoq xatosi, qayta urinib ko'ring",
+      "networkError": "Internet uzildi, qayta bosing",
       "pochta": {
         "send": "Pochtaga berish",
         "retry": "Pochtaga qayta yuborish",
         "cancel": "Pochtadan bekor qilish",
         "testSuffix": " (sinov)",
-        "askSend": "Oson Pochta'da jo'natma ochiladi. Manzil va telefon to'g'rimi?",
-        "askCancel": "Oson Pochta'dagi jo'natma bekor qilinadimi?"
+        "askSend": "Manzil va telefon to'g'rimi? Oson Pochta'ga jo'natma ochiladi.",
+        "askCancel": "Oson Pochta'dagi jo'natma bekor qilinsinmi?"
+      },
+      "steps": {
+        "call": {
+          "title": "Mijozga qo'ng'iroq qiling",
+          "hint": "Rozi bo'lsa, \"Tasdiqlash\"ni bosing."
+        },
+        "stopped": {
+          "title": "Mijozga qo'ng'iroq qiling",
+          "hint": "Ariza qoldirgan, lekin buyurtmani oxiriga yetkazmagan."
+        },
+        "confirm": {
+          "title": "Buyurtmani tasdiqlang",
+          "hint": "Mijozga qo'ng'iroq qilib, manzilni aniqlab oling."
+        },
+        "paying": {
+          "title": "Mijoz hozir to'layapti",
+          "hint": "To'lov tugashini kuting, keyin tasdiqlaysiz."
+        },
+        "ship": {
+          "title": "Buyurtmani jo'nating",
+          "hint": "Avval manzil to'liq ekanini tekshiring."
+        },
+        "shipped": {
+          "title": "Buyurtma yo'lda",
+          "hint": "Mijoz olib, pulini to'lagach \"Yetkazildi\"ni bosing."
+        },
+        "delivered": {
+          "title": "Yetkazildi, pul olindi",
+          "hint": ""
+        },
+        "returned": {
+          "title": "Buyurtma qaytib keldi",
+          "hint": ""
+        },
+        "cancelled": {
+          "title": "Buyurtma bekor qilingan",
+          "hint": ""
+        }
       }
     },
     "agentCard": {
@@ -792,6 +797,23 @@
         "callback": "Keyinroq so'radi",
         "do_not_call": "Boshqa qo'ng'iroq qilmang"
       }
+    },
+    "todo": {
+      "title": "Bugun qilinadigan ishlar",
+      "new": "Qo'ng'iroq qilish kerak",
+      "callback": "Qayta qo'ng'iroq",
+      "confirmed": "Jo'natish kerak"
+    },
+    "steps": {
+      "paying": "Hozir to'layapti",
+      "call": "Qo'ng'iroq qiling",
+      "stopped": "To'xtab qolgan",
+      "confirm": "Tasdiqlang",
+      "ship": "Jo'nating",
+      "shipped": "Yo'lda",
+      "delivered": "Yetkazildi",
+      "returned": "Qaytdi",
+      "cancelled": "Bekor"
     }
   }
 }

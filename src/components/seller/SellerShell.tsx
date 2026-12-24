@@ -2,7 +2,7 @@ import Link from "next/link";
 import {
   ChartColumn,
   KeyRound,
-  LayoutDashboard,
+  House,
   Link2,
   Megaphone,
   Package,
@@ -94,6 +94,8 @@ export function SellerShell({
       subtitle={tSeller("seller.nav.subtitle")}
       navLabel={labels.brand}
       active={active}
+      bottomNav
+      mobileActive={active === "connections" ? "settings" : active}
       logoutAction="/api/kabinet/logout"
       logoutLabel={labels.logout}
       groups={[
@@ -103,11 +105,11 @@ export function SellerShell({
             { key: "orders", href: "/kabinet/buyurtmalar", label: labels.orders, icon: Package },
             { key: "password", href: "/kabinet/parol", label: tSeller("seller.nav.password"), icon: KeyRound },
           ] : [
-            { key: "overview", href: "/kabinet", label: labels.overview, icon: LayoutDashboard },
+            { key: "overview", href: "/kabinet", label: labels.overview, icon: House },
             { key: "orders", href: "/kabinet/buyurtmalar", label: labels.orders, icon: Package },
             { key: "ads", href: "/kabinet/reklama", label: tSeller("seller.nav.ads"), icon: ChartColumn },
             { key: "funnels", href: "/kabinet/voronkalar", label: labels.funnels, icon: Megaphone },
-            { key: "connections", href: "/kabinet/ulanishlar", label: labels.connections ?? tSeller("seller.nav.connections"), icon: Link2 },
+            { key: "connections", href: "/kabinet/ulanishlar", label: labels.connections ?? tSeller("seller.nav.connections"), icon: Link2, desktopOnly: true },
             { key: "settings", href: "/kabinet/sozlamalar", label: labels.settings, icon: Settings },
           ],
         },
@@ -115,7 +117,7 @@ export function SellerShell({
       banner={operator ? null : (
         <>
           <AccessBanner access={access} workspaceName={workspaceName} />
-          {telegramConnected || (active !== "overview" && active !== "orders") ? null : (
+          {telegramConnected || active !== "overview" ? null : (
             <div className="border-b border-slate-200 bg-slate-100 px-4 py-2.5 text-sm text-slate-700 lg:px-8">
               {labels.telegramDisconnected}{" "}
               <Link
