@@ -69,18 +69,30 @@ export default function Home() {
           >
             {SITE_CONFIG.name}
           </Link>
-          <a
-            href={telegramUrl}
-            target="_blank"
-            rel="noopener"
-            className={cn(
-              buttonVariants({ size: "sm" }),
-              "h-9 rounded-xl bg-brand px-3.5 text-xs font-semibold text-white hover:bg-brand-strong",
-            )}
-          >
-            <Send className="size-3.5" aria-hidden="true" />
-            {t("home.hero.primaryCta")}
-          </a>
+          <div className="flex items-center gap-1.5">
+            <Link
+              href="/kabinet/login"
+              prefetch={false}
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "sm" }),
+                "h-9 rounded-xl px-3 text-sm font-semibold text-slate-700",
+              )}
+            >
+              {t("home.login")}
+            </Link>
+            <a
+              href={telegramUrl}
+              target="_blank"
+              rel="noopener"
+              className={cn(
+                buttonVariants({ size: "sm" }),
+                "h-9 rounded-xl bg-brand px-3.5 text-xs font-semibold text-white hover:bg-brand-strong",
+              )}
+            >
+              <Send className="size-3.5" aria-hidden="true" />
+              {t("home.hero.primaryCta")}
+            </a>
+          </div>
         </div>
       </header>
 

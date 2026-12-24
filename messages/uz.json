@@ -42,6 +42,7 @@
     "providerError": "To'lov tizimiga ulanishda xatolik yuz berdi. Qayta urinib ko'ring."
   },
   "home": {
+    "login": "Kirish",
     "metaTitle": "Sellera — reklamadan kelgan lidni sotuvga aylantiring",
     "metaDescription": "Sellera — Instagram va Facebook reklamasi uchun tayyor sotuv sahifasi. Xaridor ism va telefonini qoldiradi, buyurtma beradi, to'lamaganlari esa 3 daqiqada sotuv bo'limingizga — Telegram guruhga tushadi.",
     "hero": {
