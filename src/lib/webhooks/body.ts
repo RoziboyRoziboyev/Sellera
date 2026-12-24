@@ -78,11 +78,12 @@ export function limitLogHeaders(
   );
 }
 
-const SIGNUP_START_REGEX = /^\/start(@[A-Za-z0-9_]+)?\s+reg_/;
+const SECRET_START_REGEX = /^\/start(@[A-Za-z0-9_]+)?\s+(reg|rst)_/;
 
 function redactTelegramValue(value: unknown): unknown {
   if (typeof value === "string") {
-    return SIGNUP_START_REGEX.test(value) ? "/start reg_…" : value;
+    const match = SECRET_START_REGEX.exec(value);
+    return match ? `/start ${match[2]}_…` : value;
   }
   if (Array.isArray(value)) return value.map(redactTelegramValue);
   if (value && typeof value === "object") {

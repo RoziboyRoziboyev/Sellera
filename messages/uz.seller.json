@@ -25,7 +25,8 @@
       "invalidCredentials": "Email yoki parol noto'g'ri",
       "rateLimited": "Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring.",
       "noAccess": "Bu akkauntga do'kon biriktirilmagan.",
-      "unavailable": "Kirish vaqtincha mavjud emas"
+      "unavailable": "Kirish vaqtincha mavjud emas",
+      "forgot": "Parolni unutdingizmi?"
     },
     "adminOnly": {
       "title": "Bu bo'lim sotuvchilar uchun",
@@ -831,6 +832,30 @@
       "delivered": "Yetkazildi",
       "returned": "Qaytdi",
       "cancelled": "Bekor"
+    },
+    "reset": {
+      "title": "Parolni tiklash",
+      "emailText": "Kabinetga kiradigan emailingizni yozing. Kod Telegram botga keladi.",
+      "submit": "Davom etish",
+      "submitting": "Tekshirilmoqda...",
+      "botText": "Botni oching va \"Start\"ni bosing. Bot 6 xonali kod yuboradi, uni shu yerga yozing.",
+      "codeLabel": "Botdagi kod",
+      "finish": "Yangi parolni saqlash",
+      "finishing": "Saqlanmoqda...",
+      "back": "Kirish sahifasiga qaytish",
+      "help": "Kod kelmadimi yoki operatormisiz? Operator parolini do'kon egasi yangilaydi.",
+      "helpPrefill": "Assalomu alaykum! Sellera kabinetiga kira olmayapman.",
+      "errors": {
+        "wrong": "Kod noto'g'ri. Botdagi 6 ta raqamni yozing.",
+        "locked": "Kod 5 marta noto'g'ri yozildi. Boshidan boshlang.",
+        "expired": "Kod muddati tugadi. Boshidan boshlang.",
+        "failed": "Parol saqlanmadi. Boshidan boshlang."
+      },
+      "bot": {
+        "code": "Parolni tiklash kodi: <code>{code}</code>\n\n15 daqiqa ishlaydi. Kodni hech kimga bermang, Sellera xodimi ham so'ramaydi.\n\nBuni siz so'ramagan bo'lsangiz, hech narsa qilmang: parolingiz o'zgarmaydi.",
+        "notOwner": "Bu Telegram akkauntga bog'langan do'kon topilmadi. Ro'yxatdan o'tgan Telegram akkauntingizdan kiring yoki yozing: https://t.me/roziboy_marketolog",
+        "expired": "Havola eskirgan. Saytda qaytadan boshlang: https://sellera.uz/kabinet/parolni-tiklash"
+      }
     }
   }
 }

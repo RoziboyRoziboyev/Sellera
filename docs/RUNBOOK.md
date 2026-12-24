@@ -749,3 +749,10 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 - Operator parolini unutsa: egasi "Sozlamalar" → "Operatorlar" → "Yangi parol". Asoschi ham `/admin/sellers/[slug]` dan qila oladi.
 - Ishdan ketgan operator: "O'chirish". Ochiq turgan sahifasi ham keyingi bosishda yopiladi.
 - Operator "Yetkazildi" ni bosa oladi, bu to'lovni yozadi va Meta'ga Purchase yuboradi (Telegram guruhidagi tartib bilan bir xil).
+
+## 34. Parolni tiklash (M42, `0032_m42_password_reset.sql`)
+
+- Migratsiya merge'dan OLDIN qo'llanadi.
+- Sotuvchi "kod kelmadi" desa: do'kon bot orqali ro'yxatdan o'tganmi (`workspaces.owner_telegram_id` bo'sh emasmi) tekshiring. Bo'sh bo'lsa parolni `/admin/sellers/[slug]` dan yangilang.
+- Boshqa Telegram akkauntidan kirsa bot kod bermaydi: bu to'g'ri ishlash. Egasi ekanini boshqa yo'l bilan aniqlamasdan parol bermang.
+- Kodni hech kim, Sellera xodimi ham so'ramaydi.
