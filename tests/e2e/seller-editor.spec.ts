@@ -19,16 +19,17 @@ test.describe("Sotuvchi sahifasini o'zi yaratadi (kabinet)", () => {
     await expectNoSideScroll(page);
   });
 
-  test("tahrir: yetishmaydigani ko'rinadi, paket qo'shiladi, yoqish yopiq", async ({ page }) => {
+  test("tahrir: Telegram'siz ham yoqish ochiq, saqlanmagan o'zgarishda yopiq", async ({ page }) => {
     await page.goto("/kabinet/voronkalar/test-mahsulot");
-    await expect(page.getByText("Yoqish uchun qoldi")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Sahifani yoqish" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Sahifani yoqish" })).toBeEnabled();
+    await expect(page.getByText("Yoqish uchun qoldi")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Saqlash", exact: true })).toBeDisabled();
 
     const packs = page.locator("fieldset");
     const before = await packs.count();
     await page.getByRole("button", { name: "Paket qo'shish" }).click();
     await expect(packs).toHaveCount(before + 1);
+    await expect(page.getByRole("button", { name: "Sahifani yoqish" })).toBeDisabled();
     await expect(page.getByText("Saqlanmagan o'zgarish bor")).toBeVisible();
     await expect(page.getByRole("button", { name: "Saqlash", exact: true })).toBeEnabled();
     await expectNoSideScroll(page);

@@ -35,6 +35,12 @@ import {
   updateOrderAddress,
   type OrderAddressField,
 } from "@/lib/orders/address";
+import type { CancelReasonCode } from "@/lib/orders/cancel-reasons";
+import {
+  applyOperatorAction,
+  saveOrderFollowup,
+  type OperatorAction,
+} from "@/lib/orders/operator-actions";
 import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
 import { checkRateLimit, hitPostgresRateLimit } from "@/lib/rate-limit";
 import { sellerPasswordRateLimitKey } from "./auth";
@@ -601,5 +607,55 @@ export async function updateSellerOrderAddressAction(input: {
     revalidatePath(`/kabinet/buyurtmalar/${input.orderNumber}`);
   }
 
+  return result;
+}
+
+function refreshOrderViews(orderNumber: number) {
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${orderNumber}`);
+  revalidatePath("/kabinet");
+  revalidatePath("/kabinet/buyurtmalar");
+  revalidatePath(`/kabinet/buyurtmalar/${orderNumber}`);
+}
+
+export async function applySellerOrderAction(input: {
+  orderId: string;
+  orderNumber: number;
+  action: OperatorAction;
+  cancelReason?: CancelReasonCode | null;
+}): Promise<SellerActionResult<{ changed: boolean }>> {
+  const session = await requireSeller();
+  const result = await applyOperatorAction(adminDb(), {
+    workspaceId: session.workspaceId,
+    orderId: input.orderId,
+    action: input.action,
+    cancelReason: input.cancelReason,
+    actor: `seller:${session.email}`,
+  });
+  // Summa xatosida ham ops xabari navbatda turadi
+  if (result.ok ? result.changed : result.code === "CONFLICT") {
+    scheduleAfter(() => runOrderOutboxFastPath(input.orderId));
+  }
+  if (!result.ok) return handleSellerMutationFailure("order.action", result);
+  refreshOrderViews(input.orderNumber);
+  return result;
+}
+
+export async function saveSellerOrderFollowupAction(input: {
+  orderId: string;
+  orderNumber: number;
+  note: string;
+  callbackLocal: string;
+}): Promise<SellerActionResult<{ changed: boolean }>> {
+  const session = await requireSeller();
+  const result = await saveOrderFollowup(adminDb(), {
+    workspaceId: session.workspaceId,
+    orderId: input.orderId,
+    note: input.note,
+    callbackLocal: input.callbackLocal,
+    actor: `seller:${session.email}`,
+  });
+  if (!result.ok) return handleSellerMutationFailure("order.followup", result);
+  refreshOrderViews(input.orderNumber);
   return result;
 }

@@ -139,3 +139,11 @@ export function buildOverviewSummary(
     },
   };
 }
+
+/** ISO vaqt → `datetime-local` qiymati, Toshkent (UTC+5, yozgi vaqt yo'q). */
+export function toTashkentLocal(iso: string): string {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms)
+    ? new Date(ms + 5 * 3_600_000).toISOString().slice(0, 16)
+    : "";
+}

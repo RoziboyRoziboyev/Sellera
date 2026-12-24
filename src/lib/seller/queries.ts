@@ -55,6 +55,8 @@ export interface SellerOrderSummary {
   stage: string;
   paymentStatus: string;
   fulfillmentStatus: string;
+  callbackAt: string | null;
+  callbackLate: boolean;
 }
 
 export interface SellerOverviewData {
@@ -69,7 +71,18 @@ export interface SellerOverviewData {
   recentOrders: SellerOrderSummary[];
 }
 
+/** Kabinetdagi tezkor bo'limlar */
+export const SELLER_ORDER_TABS = [
+  "new",
+  "callback",
+  "confirmed",
+  "shipped",
+  "closed",
+] as const;
+export type SellerOrderTab = (typeof SELLER_ORDER_TABS)[number];
+
 export interface SellerOrdersFilter {
+  tab?: SellerOrderTab;
   q?: string;
   stage?: OrderStage;
   paymentStatus?: PaymentStatus;
@@ -105,6 +118,9 @@ export interface SellerOrderDetail {
   district: string | null;
   address: string | null;
   comment: string | null;
+  operatorNote: string | null;
+  callbackAt: string | null;
+  adSource: string | null;
   productTitle: string;
   offerTitle: string | null;
   quantity: number;
@@ -154,6 +170,7 @@ export interface SellerSettingsData {
 }
 
 const sellerOrdersFilterSchema = z.object({
+  tab: z.enum(SELLER_ORDER_TABS).optional(),
   q: z.string().trim().max(100).optional(),
   stage: z.enum(ORDER_STAGES).optional(),
   paymentStatus: z.enum(PAYMENT_STATUSES).optional(),
@@ -171,6 +188,7 @@ export function parseSellerOrdersSearchParams(
   const first = (v: string | string[] | undefined) =>
     Array.isArray(v) ? v[0] : v;
   const parsed = sellerOrdersFilterSchema.safeParse({
+    tab: first(raw.tab) || undefined,
     q: first(raw.q) || undefined,
     stage: first(raw.stage) || undefined,
     paymentStatus: first(raw.payment) || undefined,
@@ -211,6 +229,9 @@ function getE2ESellerFixtureOrders(): SellerOrderDetail[] {
       district: "Chilonzor tumani",
       address: null,
       comment: null,
+      operatorNote: null,
+      callbackAt: null,
+      adSource: null,
       productTitle: "Aqlli soat Pro",
       offerTitle: "1 dona",
       quantity: 1,
@@ -249,6 +270,7 @@ function toOrderSummary(row: {
   stage: string;
   payment_status: string;
   fulfillment_status: string;
+  callback_at?: string | null;
   customers?: { name?: string | null; phone?: string | null } | { name?: string | null; phone?: string | null }[] | null;
   products?: { name?: string | null } | { name?: string | null }[] | null;
 }): SellerOrderSummary {
@@ -270,6 +292,8 @@ function toOrderSummary(row: {
     stage: row.stage,
     paymentStatus: row.payment_status,
     fulfillmentStatus: row.fulfillment_status,
+    callbackAt: row.callback_at ?? null,
+    callbackLate: Boolean(row.callback_at) && Date.parse(row.callback_at!) < Date.now(),
   };
 }
 
@@ -296,6 +320,8 @@ export async function getSellerOverview(
       stage: o.stage,
       paymentStatus: o.paymentStatus,
       fulfillmentStatus: o.fulfillmentStatus,
+      callbackAt: o.callbackAt,
+      callbackLate: false,
     }));
     return {
       period,
@@ -361,7 +387,7 @@ export async function getSellerOverview(
     db
       .from("orders")
       .select(
-        "id, number, created_at, total_tiyin, stage, payment_status, fulfillment_status, customers(name, phone), products(name)",
+        "id, number, created_at, total_tiyin, stage, payment_status, fulfillment_status, callback_at, customers(name, phone), products(name)",
       )
       .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false })
@@ -431,6 +457,79 @@ export async function getSellerDailyStats(
   return getDailyOrderStats(dbOverride ?? adminDb(), { workspaceId, days });
 }
 
+export function getSellerOrderTab(order: {
+  fulfillmentStatus: string;
+  callbackAt: string | null;
+}): SellerOrderTab {
+  if (order.fulfillmentStatus === "new") return order.callbackAt ? "callback" : "new";
+  if (order.fulfillmentStatus === "confirmed") return "confirmed";
+  if (order.fulfillmentStatus === "shipped") return "shipped";
+  return "closed";
+}
+
+interface TabFilterable {
+  eq(column: string, value: string): TabFilterable;
+  is(column: string, value: null): TabFilterable;
+  not(column: string, operator: string, value: null): TabFilterable;
+  in(column: string, values: readonly string[]): TabFilterable;
+}
+
+/** Supabase filtrlari o'sha builder'ni qaytaradi; to'liq generic TS2589 beradi. */
+function applySellerOrderTab<Q>(builder: Q, tab: SellerOrderTab): Q {
+  return tabFilter(builder as unknown as TabFilterable, tab) as unknown as Q;
+}
+
+function tabFilter(query: TabFilterable, tab: SellerOrderTab): TabFilterable {
+  switch (tab) {
+    case "new":
+      return query.eq("fulfillment_status", "new").is("callback_at", null);
+    case "callback":
+      return query.eq("fulfillment_status", "new").not("callback_at", "is", null);
+    case "closed":
+      return query.in("fulfillment_status", ["delivered", "returned", "cancelled"]);
+    default:
+      return query.eq("fulfillment_status", tab);
+  }
+}
+
+export async function getSellerOrderTabCounts(
+  workspaceId: string,
+  dbOverride?: SupabaseClient,
+): Promise<Record<SellerOrderTab, number>> {
+  const counts: Record<SellerOrderTab, number> = {
+    new: 0,
+    callback: 0,
+    confirmed: 0,
+    shipped: 0,
+    closed: 0,
+  };
+  if (
+    !dbOverride &&
+    isE2EFixturesEnabled() &&
+    workspaceId === E2E_SELLER_WORKSPACE_ID &&
+    (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+      !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  ) {
+    for (const o of getE2ESellerFixtureOrders()) counts[getSellerOrderTab(o)] += 1;
+    return counts;
+  }
+  const db = dbOverride ?? adminDb();
+  await Promise.all(
+    SELLER_ORDER_TABS.map(async (tab) => {
+      const { count, error } = await applySellerOrderTab(
+        db
+          .from("orders")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", workspaceId),
+        tab,
+      );
+      if (error) throw new Error(`Seller bo'lim sonlari xatosi: ${error.message}`);
+      counts[tab] = count ?? 0;
+    }),
+  );
+  return counts;
+}
+
 export async function getSellerOrders(
   workspaceId: string,
   filter: SellerOrdersFilter,
@@ -456,8 +555,11 @@ export async function getSellerOrders(
       stage: o.stage,
       paymentStatus: o.paymentStatus,
       fulfillmentStatus: o.fulfillmentStatus,
+      callbackAt: o.callbackAt,
+      callbackLate: false,
     }));
     const filtered = all.filter((item) => {
+      if (filter.tab && getSellerOrderTab(item) !== filter.tab) return false;
       if (filter.stage && item.stage !== filter.stage) return false;
       if (filter.paymentStatus && item.paymentStatus !== filter.paymentStatus)
         return false;
@@ -513,11 +615,12 @@ export async function getSellerOrders(
   let query = db
     .from("orders")
     .select(
-      "id, number, created_at, total_tiyin, stage, payment_status, fulfillment_status, customers(name, phone), products(name)",
+      "id, number, created_at, total_tiyin, stage, payment_status, fulfillment_status, callback_at, customers(name, phone), products(name)",
       { count: "exact" },
     )
     .eq("workspace_id", workspaceId);
 
+  if (filter.tab) query = applySellerOrderTab(query, filter.tab);
   if (filter.stage) query = query.eq("stage", filter.stage);
   if (filter.paymentStatus)
     query = query.eq("payment_status", filter.paymentStatus);
@@ -536,9 +639,11 @@ export async function getSellerOrders(
 
   const from = (filter.page - 1) * pageSize;
   const to = from + pageSize - 1;
-  const { data, count, error } = await query
-    .order("created_at", { ascending: false })
-    .range(from, to);
+  // Qayta aloqada eng yaqin vaqt birinchi turadi
+  const { data, count, error } = await (filter.tab === "callback"
+    ? query.order("callback_at", { ascending: true })
+    : query.order("created_at", { ascending: false })
+  ).range(from, to);
 
   if (error) {
     throw new Error(`Seller buyurtmalar so'rovida xato: ${error.message}`);
@@ -589,7 +694,7 @@ export async function getSellerOrderDetail(
   const { data: order, error } = await db
     .from("orders")
     .select(
-      "id, number, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, customer_comment, customer_id, product_id, offer_id",
+      "id, number, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, customer_comment, operator_note, callback_at, utm_source, utm_campaign, utm_content, customer_id, product_id, offer_id",
     )
     .eq("workspace_id", workspaceId)
     .eq("number", orderNumber)
@@ -695,6 +800,12 @@ export async function getSellerOrderDetail(
     district: order.district,
     address: order.address,
     comment: order.customer_comment,
+    operatorNote: order.operator_note ?? null,
+    callbackAt: order.callback_at ?? null,
+    adSource:
+      [order.utm_source, order.utm_campaign, order.utm_content]
+        .filter((v): v is string => typeof v === "string" && v.trim() !== "")
+        .join(" / ") || null,
     productTitle: productRes.data?.name ?? "—",
     offerTitle: offerRes.data?.title ?? null,
     quantity: order.quantity,

@@ -10,6 +10,7 @@ import {
   STAGE_TONE,
   StatusBadge,
 } from "@/components/panel/StatusBadge";
+import { AutoRefresh } from "@/components/seller/AutoRefresh";
 import { SellerShell } from "@/components/seller/SellerShell";
 import {
   FULFILLMENT_STATUSES,
@@ -22,7 +23,9 @@ import { display as displayPhone } from "@/lib/phone";
 import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 import {
   getSellerOrders,
+  getSellerOrderTabCounts,
   parseSellerOrdersSearchParams,
+  SELLER_ORDER_TABS,
 } from "@/lib/seller/queries";
 import { requireSeller } from "@/lib/seller/require-seller";
 
@@ -44,7 +47,18 @@ async function OrdersContent({
   const session = await requireSeller({ allowE2EFixtureReadOnly: true });
   const raw = await searchParams;
   const filter = parseSellerOrdersSearchParams(raw);
-  const data = await getSellerOrders(session.workspaceId, filter);
+  const [data, tabCounts] = await Promise.all([
+    getSellerOrders(session.workspaceId, filter),
+    getSellerOrderTabCounts(session.workspaceId),
+  ]);
+  const tabs = [
+    { key: undefined, label: tSeller("seller.orders.tabs.all"), count: null },
+    ...SELLER_ORDER_TABS.map((tab) => ({
+      key: tab,
+      label: tSellerDynamic(`seller.orders.tabs.${tab}`),
+      count: tabCounts[tab],
+    })),
+  ];
 
   return (
     <SellerShell
@@ -66,6 +80,33 @@ async function OrdersContent({
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
           {tSeller("seller.orders.title")}
         </h1>
+        <AutoRefresh />
+
+        <nav
+          aria-label={tSeller("seller.orders.tabs.label")}
+          className="flex flex-wrap gap-2"
+        >
+          {tabs.map((tab) => {
+            const isActive = filter.tab === tab.key;
+            return (
+              <Link
+                key={tab.key ?? "all"}
+                href={buildOrdersHref({ tab: tab.key })}
+                aria-current={isActive ? "page" : undefined}
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium ${
+                  isActive
+                    ? "border-emerald-700 bg-emerald-700 text-white"
+                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                {tab.label}
+                {tab.count === null ? null : (
+                  <span className="tabular-nums">{tab.count}</span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
 
         <Card>
           <CardContent>
@@ -74,6 +115,7 @@ async function OrdersContent({
               action="/kabinet/buyurtmalar"
               className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5"
             >
+              {filter.tab ? <input type="hidden" name="tab" value={filter.tab} /> : null}
               <Input
                 name="q"
                 defaultValue={filter.q ?? ""}
@@ -207,6 +249,22 @@ async function OrdersContent({
                                 {displayPhone(order.customerPhone)}
                               </div>
                             )}
+                            {order.callbackAt && order.fulfillmentStatus === "new" && (
+                              <div
+                                className={`text-xs font-medium ${
+                                  order.callbackLate
+                                    ? "text-red-700"
+                                    : "text-amber-800"
+                                }`}
+                              >
+                                {tSeller(
+                                  order.callbackLate
+                                    ? "seller.orders.callbackLate"
+                                    : "seller.orders.callbackAt",
+                                  { date: formatTashkentDateTime(order.callbackAt) },
+                                )}
+                              </div>
+                            )}
                           </td>
                           <td className="hidden py-2.5 pr-3 text-slate-700 lg:table-cell">
                             {order.productTitle}
@@ -250,6 +308,7 @@ async function OrdersContent({
                     {data.page > 1 && (
                       <Link
                         href={buildOrdersHref({
+                          tab: filter.tab,
                           q: filter.q,
                           stage: filter.stage,
                           payment: filter.paymentStatus,
@@ -267,6 +326,7 @@ async function OrdersContent({
                     {data.page < data.totalPages && (
                       <Link
                         href={buildOrdersHref({
+                          tab: filter.tab,
                           q: filter.q,
                           stage: filter.stage,
                           payment: filter.paymentStatus,

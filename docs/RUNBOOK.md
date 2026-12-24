@@ -700,3 +700,10 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 5. **Shubhali do'kon:** "Bloklash". Natija muddat tugaganidek, sotuvchi buni o'zi ocholmaydi.
 6. **Chegaralar** `plan_limits` jadvalida. Tarif pasaysa ortiqcha faol sahifalar o'chmaydi, yangisini yoqib bo'lmaydi.
 7. **Mijoz ro'yxatdan o'ta olmayapti:** `/admin/health` dagi "boshlagan → tasdiqlagan → ochgan" sonlariga qarang. "Raqamda do'kon bor" bo'lsa, `/admin/sellers` dan raqam bo'yicha toping. Parolni unutgan bo'lsa, 11-bo'limdagidek tiklanadi.
+
+## 30. Mini CRM va Telegram'siz do'kon (M33, `0027_m33_mini_crm.sql`)
+
+- Sotuvchi buyurtmani kabinetda ham, Telegram'da ham boshqaradi; holat bitta.
+- Guruh ulanmagan do'konda yangi lid haqida push xabar yo'q: sotuvchi kabinetni ochib turishi kerak.
+- Kabinetdan "Yetkazildi" bosilsa pul olingan deb yoziladi va Meta'ga Purchase ketadi. Xato bosilgani ortga qaytmaydi (16-moduldagi tartib).
+- Migratsiya merge'dan OLDIN qo'llanadi: yangi kod `operator_note` va `callback_at` ustunlarini so'raydi.

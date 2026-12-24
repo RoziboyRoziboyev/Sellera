@@ -107,42 +107,12 @@ function makeMockTelegram(): TelegramClient & {
 }
 
 describe("handleTelegramOutbox", () => {
-  it("retries with 300s (and expires after 24h) when workspace has no telegram_chat_id", async () => {
+  it("closes the row without HTTP when workspace has no telegram_chat_id (M33)", async () => {
     for (const topic of ["telegram.send", "telegram.edit", "telegram.reply"] as const) {
       const { store } = makeStore(makeBundle({ chatId: null }));
       const telegram = makeMockTelegram();
-
-      const res = await handleTelegramOutbox(
-        makeRow({ topic, created_at: "2026-12-01T10:00:00.000Z" }),
-        {
-          store,
-          telegram,
-          now: () => Date.parse("2026-12-01T10:05:00.000Z"),
-        },
-      );
-
-      expect(res).toEqual({
-        outcome: "retry",
-        error: "Telegram guruh ulanmagan",
-        countAttempt: false,
-        retryAfterSec: 300,
-      });
-
-      const expiredRes = await handleTelegramOutbox(
-        makeRow({ topic, created_at: "2026-12-01T10:00:00.000Z" }),
-        {
-          store,
-          telegram,
-          now: () => Date.parse("2026-12-02T10:00:01.000Z"),
-        },
-      );
-
-      expect(expiredRes).toEqual({
-        outcome: "retry",
-        error: "message_id kutish muddati tugadi",
-        countAttempt: false,
-        forceDead: true,
-      });
+      const res = await handleTelegramOutbox(makeRow({ topic }), { store, telegram });
+      expect(res).toEqual({ outcome: "done", note: "no_chat" });
       expect(telegram.sendMessage).not.toHaveBeenCalled();
       expect(telegram.editMessageText).not.toHaveBeenCalled();
     }

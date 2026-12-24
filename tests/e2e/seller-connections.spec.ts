@@ -59,7 +59,7 @@ test.describe("Seller connections & address edit (M29 PR-A + M30 PR-A)", () => {
     const editBtn = page.getByRole("button", { name: "Manzilni kiritish" });
     await expect(editBtn).toBeVisible();
     await editBtn.click();
-    await expect(page.getByRole("button", { name: "Saqlash" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Saqlash", exact: true })).toBeVisible();
 
     await page.goto("/kabinet/buyurtmalar/1002");
     await expect(page.getByText("Buyurtma #1002")).toBeVisible();

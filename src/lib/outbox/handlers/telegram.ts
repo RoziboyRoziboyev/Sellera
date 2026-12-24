@@ -416,6 +416,9 @@ async function handleAccessReminder(
   return { outcome: "done", note: "skipped" };
 }
 
+/** 0027 dagi outbox_complete va qayta navbatga qo'yish triggeri shu belgiga qaraydi. */
+export const TELEGRAM_NO_CHAT_NOTE = "no_chat";
+
 export async function handleTelegramOutbox(
   row: OutboxRow,
   deps: TelegramHandlerDeps,
@@ -540,23 +543,9 @@ export async function handleTelegramOutbox(
 
   const chatId = bundle.workspace.telegramChatId;
   const nowMs = (deps.now ?? Date.now)();
-  if (chatId == null) {
-    const createdMs = Date.parse(row.created_at);
-    if (Number.isFinite(createdMs) && nowMs - createdMs >= MAX_DEFER_MS) {
-      return {
-        outcome: "retry",
-        error: "message_id kutish muddati tugadi",
-        countAttempt: false,
-        forceDead: true,
-      };
-    }
-    return {
-      outcome: "retry",
-      error: "Telegram guruh ulanmagan",
-      countAttempt: false,
-      retryAfterSec: 300,
-    };
-  }
+  // Guruh ixtiyoriy: ulanmagan bo'lsa buyurtma kabinetda boshqariladi. Keyin ulansa,
+  // oxirgi 24 soatdagi ochiq lidlarni 0027 triggeri navbatga qaytaradi.
+  if (chatId == null) return { outcome: "done", note: TELEGRAM_NO_CHAT_NOTE };
 
   const telegram = deps.telegram ?? createTelegramClient();
 

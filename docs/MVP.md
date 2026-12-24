@@ -730,3 +730,10 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Yoqish sharti: rasm, sotuvchi rekvizitlari, Telegram guruh; tarif chegarasi va muddat bazada tekshiriladi.
 - [ ] Yangi yoqilgan sahifa haqida ops guruhiga bitta xabar (`seller_page_live`).
 
+### M33 — Mini CRM va ixtiyoriy Telegram (`0027_m33_mini_crm.sql`)
+
+- [ ] `/kabinet/buyurtmalar`: bo'limlar (Yangi, Qayta aloqa, Tasdiqlangan, Yo'lda, Yakunlangan) soni bilan; ochiq sahifa 30 soniyada yangilanadi.
+- [ ] `/kabinet/buyurtmalar/[number]`: Tasdiqlash, Bekor qilish (sabab bilan), Jo'natildi, Yetkazildi, Qaytdi, "Qo'ng'iroq qildim". Telegram tugmalari bilan bir xil RPC'lar; `workspace_id` faqat sessiyadan.
+- [ ] Operator izohi (500 belgi) va qayta aloqa vaqti (`set_order_followup`). Izoh matni hodisa, audit va Telegram'ga yozilmaydi, mijoz o'chirilganda o'chadi.
+- [ ] Telegram guruh ixtiyoriy: usiz ham sahifa yoqiladi, xabar `no_chat` bilan yopiladi va lid "yo'qolgan" sanalmaydi. Guruh keyin ulansa, oxirgi 24 soatdagi ochiq lidlar (ko'pi bilan 20 ta) guruhga boradi. M15 dagi "24 soat kutish" va M32 dagi "yoqish uchun guruh shart" o'rnini bosadi.
+- [ ] `apply_fulfillment_action` ga faqat `seller:%` actor sharti qo'shildi (`diff` 0025 bilan 1 shart).

@@ -287,7 +287,7 @@ describe("yoqish", () => {
       active: true,
     });
 
-  it("rekvizitsiz, rasmsiz yoki Telegram'siz yoqilmaydi, sababi yoziladi", async () => {
+  it("rekvizitsiz yoki rasmsiz yoqilmaydi; Telegram talab qilinmaydi (M33)", async () => {
     getFunnelForEdit.mockResolvedValue(
       funnel({
         telegramConnected: false,
@@ -299,7 +299,7 @@ describe("yoqish", () => {
     if (!res.ok) {
       expect(res.error).toContain("rasm");
       expect(res.error).toContain("Sotuvchi ma'lumotlarini");
-      expect(res.error).toContain("Telegram");
+      expect(res.error).not.toContain("Telegram");
     }
     expect(changeFunnelStatus).not.toHaveBeenCalled();
   });

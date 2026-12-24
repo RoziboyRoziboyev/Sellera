@@ -82,6 +82,8 @@ export async function loadReadinessInput(
         .eq("workspace_id", workspaceId)
         .like("topic", "telegram.%")
         .eq("status", "done")
+        // Guruhsiz yopilgan xabarda done_at yo'q (0027)
+        .not("done_at", "is", null)
         .gte("created_at", sevenDaysAgo)
         // Buyurtma xabarlari yoki test xabar; kunlik xulosa/ops xabarlari hisobga olinmaydi
         .or("order_id.not.is.null,payload->>kind.eq.test"),

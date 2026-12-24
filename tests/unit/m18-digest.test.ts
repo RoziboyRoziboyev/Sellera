@@ -268,7 +268,7 @@ describe("M18 computeSellerReadiness", () => {
     const byId = Object.fromEntries(r.checks.map((c) => [c.id, c.status]));
     expect(byId).toMatchObject({
       funnelActive: "fail",
-      telegramConnected: "fail",
+      telegramConnected: "warn",
       telegramDelivered: "warn",
       lostLeads: "fail",
       pixel: "warn",

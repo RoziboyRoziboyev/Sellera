@@ -272,17 +272,6 @@ export function FunnelEditor({
               {needs.map((need) => (
                 <li key={need}>
                   {labels.need[need]}
-                  {need === "telegram" ? (
-                    <>
-                      {" "}
-                      <Link
-                        href="/kabinet/ulanishlar"
-                        className="font-semibold underline underline-offset-2"
-                      >
-                        {labels.connectTelegram}
-                      </Link>
-                    </>
-                  ) : null}
                 </li>
               ))}
             </ul>

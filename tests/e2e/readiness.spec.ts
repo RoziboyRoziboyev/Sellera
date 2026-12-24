@@ -38,7 +38,7 @@ test.describe("M18 — Pilotga tayyorlik kartasi (/admin/sellers)", () => {
     ).toContainText("✅");
     await expect(
       rows.filter({ hasText: "Telegram guruhi ulangan" }),
-    ).toContainText("❌");
+    ).toContainText("ixtiyoriy");
 
     const rowTexts = await rows.allInnerTexts();
     const nonOkCount = rowTexts.filter((txt) => !txt.includes("✅")).length;
