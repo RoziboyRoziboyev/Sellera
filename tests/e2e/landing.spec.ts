@@ -126,4 +126,12 @@ test.describe("M1 — Landing (/shop/[slug])", () => {
     );
     expect(visitFired).toBe(false);
   });
+
+  test("pastdagi buyurtma paneli ekran chetiga yopishadi", async ({ page }) => {
+    await page.goto("/shop/test");
+    const gap = await page
+      .getByTestId("sticky-cta-button")
+      .evaluate((el) => window.innerHeight - el.closest(".fixed")!.getBoundingClientRect().bottom);
+    expect(gap).toBe(0);
+  });
 });
