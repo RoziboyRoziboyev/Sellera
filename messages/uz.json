@@ -45,78 +45,73 @@
   "home": {
     "login": "Kirish",
     "metaTitle": "Sellera — reklamadan kelgan lidni sotuvga aylantiring",
-    "metaDescription": "Sellera — Instagram va Facebook reklamasi uchun tayyor sotuv sahifasi. Xaridor ism va telefonini qoldiradi, buyurtma beradi, to'lamaganlari esa 3 daqiqada sotuv bo'limingizga — Telegram guruhga tushadi.",
+    "metaDescription": "Instagram va Facebook reklamasi uchun tayyor sotuv sahifasi va buyurtmalar kabineti. Qaysi reklama yetkazilgan buyurtma keltirganini ko'rasiz.",
     "hero": {
-      "title": "Reklamadan kelgan har bir lid — sotuvga",
-      "subtitle": "Sellera — Instagram va Facebook reklamasi uchun tayyor sotuv sahifasi. Xaridor ism va telefonini qoldiradi, buyurtma beradi, to'lamaganlari esa 3 daqiqada sotuv bo'limingizga — Telegram guruhga tushadi.",
-      "primaryCta": "Sinov davriga yozilish",
+      "title": "Reklamadan kelgan lidni yo'qotmang",
+      "subtitle": "Xaridor reklamani bosadi, sahifangizda buyurtma beradi. Siz qo'ng'iroq qilasiz, jo'natasiz va qaysi reklama pul keltirganini ko'rasiz.",
+      "primaryCta": "14 kun bepul sinash",
       "secondaryCta": "Namunani ko'rish",
-      "note": "Sinov davri bepul. Sahifani o'zimiz tayyorlab beramiz."
+      "noteOpen": "Karta kerak emas. Sahifa 10 daqiqada tayyor.",
+      "noteClosed": "Karta kerak emas. Sahifani o'zimiz tayyorlab beramiz."
     },
-    "problems": {
-      "title": "Tanish muammo?",
-      "items": [
+    "demo": {
+      "title": "Bugungi ishlar",
+      "call": "Qo'ng'iroq qilish kerak",
+      "ship": "Jo'natish kerak",
+      "label": "Namuna: sotuvchi kabinetidagi buyurtmalar",
+      "orders": [
         {
-          "title": "Lidlar yo'qoladi",
-          "text": "Direct, izohlar, Google Forma: kimdir yozdi, kimdir javob kutib qoldi."
+          "name": "Dilnoza",
+          "what": "398 000 so'm · Aqlli soat",
+          "step": "Qo'ng'iroq qiling"
         },
         {
-          "title": "Operator kech qo'ng'iroq qiladi",
-          "text": "Xaridor 2 soatdan keyin mahsulotni allaqachon unutgan yoki boshqadan olgan."
+          "name": "Jasur",
+          "what": "199 000 so'm · Aqlli soat",
+          "step": "Jo'nating"
         },
         {
-          "title": "Reklama noto'g'ri o'rganadi",
-          "text": "Meta faqat \"lid\" ni ko'radi, kim haqiqatan buyurtma berganini bilmaydi."
+          "name": "Malika",
+          "what": "349 000 so'm · Aqlli soat",
+          "step": "Yetkazildi"
         }
       ]
     },
-    "howItWorks": {
+    "how": {
       "title": "Qanday ishlaydi",
       "steps": [
         {
-          "title": "Reklama",
-          "text": "Xaridor Instagram yoki Facebook reklamasini bosadi."
+          "title": "Sahifa ochasiz",
+          "text": "Mahsulot nomi, narxi va rasmini qo'yasiz. Sayt yoki dasturchi kerak emas."
         },
         {
-          "title": "Sotuv sahifasi",
-          "text": "Tez ochiladigan mobil sahifa: rasmlar, paketlar, taymer. Xaridor ism va telefonini qoldiradi."
+          "title": "Havolani reklamaga qo'yasiz",
+          "text": "Xaridor ism, telefon va manzilini yozadi. Facebook formasidan kelgan lid ham shu yerga tushadi."
         },
         {
-          "title": "Buyurtma",
-          "text": "Xaridor viloyat va tumanni tanlab, \"yetkazganda to'lash\" bilan buyurtma beradi. Onlayn to'lov — tez orada."
-        },
-        {
-          "title": "Telegram guruh",
-          "text": "Har bir lid va buyurtma darhol guruhingizga keladi. 3 daqiqada buyurtma bermaganlar alohida belgilanadi — operator aynan ularga qo'ng'iroq qiladi."
+          "title": "Buyurtmani yakunlaysiz",
+          "text": "Kabinet har buyurtmada keyingi ishni aytadi: qo'ng'iroq qiling, tasdiqlang, jo'nating."
         }
       ]
     },
-    "benefits": {
-      "title": "Nima beradi",
+    "features": {
+      "title": "Lid yo'qolmaydi, reklama puli ko'rinadi",
       "items": [
         {
-          "title": "3 daqiqalik qoida",
-          "text": "Buyurtma bermagan xaridor 3 daqiqada sotuv bo'limida."
+          "title": "Buyurtmani tashlab ketgan xaridor ham qoladi",
+          "text": "Ism va telefonini yozib, oxirigacha bormagan bo'lsa, 3 daqiqada sizga qo'ng'iroq ro'yxatida chiqadi."
         },
         {
-          "title": "Telegram tugmalari",
-          "text": "\"Qo'ng'iroq qildim\", \"Tasdiqlash\", \"Bekor\" — kim nima qilgani guruhda ko'rinadi."
+          "title": "Qaysi reklama sotdi, ko'rasiz",
+          "text": "Har e'lon bo'yicha nechta lid, nechtasi tasdiqlandi, nechtasi yetkazildi va qancha pul keldi."
         },
         {
-          "title": "Takror qo'ng'iroq yo'q",
-          "text": "Xaridor keyin o'zi buyurtma bersa, guruhga \"qo'ng'iroq qilmang\" xabari keladi."
+          "title": "Facebook haqiqiy xaridorni o'rganadi",
+          "text": "Xarid signali faqat pul olinganda yuboriladi, har lidda emas."
         },
         {
-          "title": "Meta Pixel va Conversions API",
-          "text": "Reklama haqiqiy buyurtmalar bo'yicha o'rganadi."
-        },
-        {
-          "title": "UTM va reklama ma'lumotlari",
-          "text": "Har bir lid qaysi reklamadan kelgani saqlanadi."
-        },
-        {
-          "title": "Spam himoyasi",
-          "text": "Soxta va takroriy arizalar filtrlanadi."
+          "title": "Operatorlaringiz bilan ishlaydi",
+          "text": "Har operatorga alohida kirish. Kim nima qilgani ko'rinadi. Xohlasangiz, xabarlar Telegram guruhga ham keladi."
         }
       ]
     },
@@ -125,37 +120,42 @@
       "items": [
         {
           "title": "Sotuvchilar",
-          "text": "Bitta yoki bir nechta mahsulotni reklama orqali ko'p sotadiganlar."
+          "text": "Mahsulotini Instagram va Facebook reklamasi orqali sotadiganlar."
         },
         {
-          "title": "Targetologlar va agentliklar",
-          "text": "Mijozlariga lidni yo'qotmaydigan voronka kerak bo'lganlar."
+          "title": "Targetologlar",
+          "text": "Mijoziga lid emas, yetkazilgan buyurtma ko'rsatmoqchi bo'lganlar."
         }
       ]
     },
     "trial": {
-      "title": "Sinov davri — bepul",
-      "text": "Dastlabki sotuvchilarni bepul ulaymiz: sotuv sahifangizni tayyorlaymiz, Telegram guruhingizni ulaymiz va reklamangizga moslab beramiz. Joylar cheklangan.",
-      "cta": "Telegram'da yozish"
+      "title": "14 kun bepul sinab ko'ring",
+      "textOpen": "Ro'yxatdan o'ting, birinchi sahifangizni oching va o'zingiz buyurtma berib ko'ring.",
+      "textClosed": "Telegram'da yozing: do'koningizni ochamiz va birinchi sahifani birga tayyorlaymiz.",
+      "ctaClosed": "Telegram'da yozish"
     },
     "faq": {
-      "title": "Ko'p so'raladigan savollar",
+      "title": "Savollar",
       "items": [
         {
           "question": "Menda sayt bo'lishi kerakmi?",
-          "answer": "Yo'q. Sahifa sellera.uz da tayyorlanadi, havolasini reklamaga qo'yasiz."
+          "answer": "Yo'q. Sahifa sellera.uz da ochiladi, havolasini reklamaga qo'yasiz."
         },
         {
-          "question": "Onlayn to'lov bormi?",
-          "answer": "Tez orada (Uzcard, Humo, Visa, Mastercard). Hozir xaridor yetkazganda to'laydi."
+          "question": "Xaridor qanday to'laydi?",
+          "answer": "Mahsulotni olganda, naqd. Onlayn to'lov ustida ishlayapmiz."
         },
         {
-          "question": "CRM bilan ishlaydimi?",
-          "answer": "Hozir hamma lidlar Telegram guruhga tushadi. 5crm bilan ulanish tez orada."
+          "question": "Telegram guruh shartmi?",
+          "answer": "Yo'q. Hamma buyurtma kabinetda turadi. Xohlasangiz, guruhni ulaysiz va xabarlar u yerga ham keladi."
         },
         {
-          "question": "Sinov davridan keyin qancha turadi?",
-          "answer": "Oylik obuna. Narxlarni sinov davri oxirida kelishamiz."
+          "question": "O'z CRM'im bor, ulanadimi?",
+          "answer": "Ha. CRM'ingiz webhook qabul qilsa, buyurtmalar unga ham yuboriladi."
+        },
+        {
+          "question": "14 kundan keyin nima bo'ladi?",
+          "answer": "Tarif tanlaysiz. Tanlamasangiz sahifa yangi buyurtma olmaydi, kabinet va eski buyurtmalar ochiq qoladi."
         }
       ]
     },

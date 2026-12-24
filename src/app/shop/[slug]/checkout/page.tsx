@@ -14,7 +14,7 @@ import { computeCheckoutOptions } from "@/lib/orders/pricing";
 import { isAtmosConnected } from "@/lib/payments/atmos";
 
 export const metadata: Metadata = {
-  title: `${t("checkout.title")} — ${t("common.appName")}`,
+  title: `${t("checkout.summaryTitle")} — ${t("common.appName")}`,
   robots: { index: false, follow: false },
 };
 
