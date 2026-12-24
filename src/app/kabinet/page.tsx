@@ -61,6 +61,7 @@ async function OverviewContent({
       active="overview"
       workspaceName={session.workspaceName}
       telegramConnected={session.telegramConnected}
+      access={session.access}
       labels={{
         brand: tSeller("seller.brand"),
         overview: tSeller("seller.nav.overview"),

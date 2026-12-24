@@ -300,7 +300,9 @@ export async function createLeadOrder(
         ? "rejected:funnel_inactive"
         : rpcError.message.includes("OFFER_NOT_FOUND")
           ? "rejected:offer_not_found"
-          : "rejected:internal",
+          : rpcError.message.includes("SUBSCRIPTION_INACTIVE")
+            ? "rejected:subscription_inactive"
+            : "rejected:internal",
       { funnelId: funnel.id, workspaceId: funnel.workspace_id },
     );
     if (rpcError.message.includes("FUNNEL_INACTIVE")) {
@@ -308,6 +310,9 @@ export async function createLeadOrder(
     }
     if (rpcError.message.includes("OFFER_NOT_FOUND")) {
       throw new AppError("INVALID_OFFER", t("errors.invalidOffer"));
+    }
+    if (rpcError.message.includes("SUBSCRIPTION_INACTIVE")) {
+      throw new AppError("SUBSCRIPTION_INACTIVE", t("errors.salesPaused"));
     }
     throw new AppError("INTERNAL", t("errors.generic"), rpcError.message);
   }

@@ -4,17 +4,39 @@ import { connection } from "next/server";
 import { GenericStatusBadge } from "@/components/admin/AdminBadges";
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PeriodTabs } from "@/components/panel/PanelParts";
+import { ACCESS_FILTERS, describeAccess } from "@/lib/admin/access-label";
 import { getAdminSellers } from "@/lib/admin/queries";
+import { display as displayPhone } from "@/lib/phone";
 import { getSellerReadinessSafe } from "@/lib/admin/readiness";
 import { ReadinessBadge } from "@/components/admin/SellerReadinessCard";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
 import { tAdmin } from "@/lib/admin/i18n";
 
-async function SellersContent() {
+interface SellersPageProps {
+  searchParams: Promise<{ holat?: string | string[] }>;
+}
+
+const FILTER_LABELS = {
+  trial: "admin.plans.filterTrial",
+  paid: "admin.plans.filterPaid",
+  expired: "admin.plans.filterExpired",
+  blocked: "admin.plans.filterBlocked",
+} as const;
+
+async function SellersContent({ searchParams }: SellersPageProps) {
   await connection();
   const admin = await requireAdmin({ allowE2EFixtureReadOnly: true });
-  const sellers = await getAdminSellers();
+  const { holat } = await searchParams;
+  const filter = ACCESS_FILTERS.find((f) => f === holat) ?? null;
+  const allSellers = await getAdminSellers();
+  const accessById = new Map(
+    allSellers.map((s) => [s.id, describeAccess(s.access)]),
+  );
+  const sellers = filter
+    ? allSellers.filter((s) => accessById.get(s.id)?.filter === filter)
+    : allSellers;
   const readinessList = await Promise.all(
     sellers.map((s) => getSellerReadinessSafe(s.id)),
   );
@@ -32,6 +54,25 @@ async function SellersContent() {
         >
           + {tAdmin("admin.sellers.newButton")}
         </Link>
+      </div>
+
+      <div className="mt-4 overflow-x-auto">
+        <PeriodTabs
+          items={[
+            {
+              key: "all",
+              href: "/admin/sellers",
+              label: tAdmin("admin.plans.filterAll"),
+              active: filter === null,
+            },
+            ...ACCESS_FILTERS.map((f) => ({
+              key: f,
+              href: `/admin/sellers?holat=${f}`,
+              label: tAdmin(FILTER_LABELS[f]),
+              active: filter === f,
+            })),
+          ]}
+        />
       </div>
 
       {sellers.length === 0 ? (
@@ -58,6 +99,14 @@ async function SellersContent() {
                     </span>
                   </CardTitle>
                   <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <span className="font-medium text-slate-700">
+                      {accessById.get(seller.id)?.text}
+                    </span>
+                    {seller.ownerPhone ? (
+                      <span className="text-slate-600">
+                        {displayPhone(seller.ownerPhone)}
+                      </span>
+                    ) : null}
                     {readinessById.get(seller.id) ? (
                       <ReadinessBadge readiness={readinessById.get(seller.id)!} />
                     ) : null}
@@ -249,10 +298,10 @@ async function SellersContent() {
   );
 }
 
-export default function AdminSellersPage() {
+export default function AdminSellersPage({ searchParams }: SellersPageProps) {
   return (
     <Suspense fallback={<AdminPageSkeleton />}>
-      <SellersContent />
+      <SellersContent searchParams={searchParams} />
     </Suspense>
   );
 }

@@ -28,6 +28,7 @@
     "platformNote": "Mahsulotni yuqoridagi sotuvchi sotadi. Sellera faqat sahifa va buyurtma tizimini taqdim etadi."
   },
   "errors": {
+    "salesPaused": "Bu mahsulot sotuvi vaqtincha to'xtatilgan",
     "phone": {
       "empty": "Telefon raqamini kiriting",
       "format": "Telefon raqami noto'g'ri. Masalan: +998 90 123 45 67",

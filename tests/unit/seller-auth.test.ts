@@ -1,3 +1,4 @@
+import { UNLIMITED_ACCESS } from "@/lib/access";
 import { describe, expect, it, vi } from "vitest";
 import {
   evaluateSellerAccess,
@@ -14,10 +15,11 @@ const SAMPLE_SESSION: SellerSession = {
   workspaceId: "ws-1",
   workspaceName: "Test Do'kon",
   workspaceSlug: "test-dokon",
-  role: "viewer",
+  role: "owner",
   mustChangePassword: false,
   telegramConnected: true,
   telegramChatLast4: "1234",
+      access: UNLIMITED_ACCESS,
 };
 
 describe("seller auth helpers", () => {

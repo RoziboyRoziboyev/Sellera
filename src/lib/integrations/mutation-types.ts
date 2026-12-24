@@ -5,7 +5,9 @@ export type MutationFailureCode =
   | "CONFIRM_OPEN_ORDERS"
   | "DRAFT_ONLY"
   | "PARTIAL_FAILURE"
-  | "DB_ERROR";
+  | "DB_ERROR"
+  | "PLAN_LIMIT"
+  | "SUBSCRIPTION_INACTIVE";
 
 export type MutationFailure = {
   ok: false;

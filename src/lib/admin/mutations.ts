@@ -1024,6 +1024,21 @@ export async function changeFunnelStatus(
     .eq("updated_at", options.expectedUpdatedAt)
     .select("id, slug, status, updated_at");
 
+  if (updErr?.message.includes("PLAN_LIMIT_FUNNELS")) {
+    const max = Number(updErr.details) || 1;
+    return {
+      ok: false,
+      code: "PLAN_LIMIT",
+      error: `Tarifda ${max} ta faol sahifa mumkin. Birini to'xtating yoki tarifni oshiring`,
+    };
+  }
+  if (updErr?.message.includes("SUBSCRIPTION_INACTIVE")) {
+    return {
+      ok: false,
+      code: "SUBSCRIPTION_INACTIVE",
+      error: "Do'kon muddati tugagan yoki to'xtatilgan, sahifani yoqib bo'lmaydi",
+    };
+  }
   if (updErr) {
     return {
       ok: false,

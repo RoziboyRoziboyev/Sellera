@@ -67,6 +67,18 @@ export async function POST(
 
     if (job === "daily-digest") {
       const db = adminDb();
+      // Muddat eslatmasi alohida: uning xatosi kunlik xulosani to'xtatmaydi
+      let reminders: number | null = null;
+      try {
+        const res = await db.rpc("enqueue_access_reminders");
+        if (res.error) throw new Error(res.error.message);
+        reminders = Number(res.data ?? 0);
+      } catch (err) {
+        console.error(
+          "[cron:daily-digest] muddat eslatmasi xatosi:",
+          err instanceof Error ? err.message : "Noma'lum xato",
+        );
+      }
       const { data, error } = await db.rpc("enqueue_daily_digests");
       if (error) {
         throw new AppError(
@@ -75,7 +87,7 @@ export async function POST(
           error.message,
         );
       }
-      return jsonOk({ job, enqueued: Number(data ?? 0) });
+      return jsonOk({ job, enqueued: Number(data ?? 0), reminders });
     }
 
     if (job === "rate-limits-cleanup") {

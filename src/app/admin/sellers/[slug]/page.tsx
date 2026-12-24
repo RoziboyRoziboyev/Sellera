@@ -8,12 +8,16 @@ import { SellerAtmosCard } from "@/components/admin/SellerAtmosCard";
 import { SellerEditForm } from "@/components/admin/SellerEditForm";
 import { SellerMembersCard } from "@/components/admin/SellerMembersCard";
 import { SellerMetaCard } from "@/components/admin/SellerMetaCard";
+import { SellerPlanCard } from "@/components/admin/SellerPlanCard";
 import { SellerOsonPochtaCard } from "@/components/admin/SellerOsonPochtaCard";
 import { SellerReadinessCard } from "@/components/admin/SellerReadinessCard";
 import { SellerTelegramCard } from "@/components/admin/SellerTelegramCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { tAdmin, type AdminMessageKey } from "@/lib/admin/i18n";
+import { describeAccess, toTashkentDay } from "@/lib/admin/access-label";
+import { getSellerPlanInfo } from "@/lib/admin/plans";
 import { getAdminSellerDetail } from "@/lib/admin/queries";
+import { display as displayPhone } from "@/lib/phone";
 import { getSellerReadinessSafe } from "@/lib/admin/readiness";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
@@ -24,6 +28,10 @@ interface AdminSellerDetailPageProps {
 
 const AUDIT_ACTION_KEYS: Record<string, AdminMessageKey> = {
   "seller.created": "admin.auditActions.sellerCreated",
+  "seller.signup": "admin.auditActions.sellerSignup",
+  "seller.plan_changed": "admin.auditActions.sellerPlanChanged",
+  "seller.blocked": "admin.auditActions.sellerBlocked",
+  "seller.unblocked": "admin.auditActions.sellerUnblocked",
   "seller.updated": "admin.auditActions.sellerUpdated",
   "funnel.created": "admin.auditActions.funnelCreated",
   "funnel.settings_updated": "admin.auditActions.funnelSettingsUpdated",
@@ -79,7 +87,11 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
     auditLog,
     members,
   } = detail;
-  const readiness = await getSellerReadinessSafe(workspace.id);
+  const [readiness, planInfo] = await Promise.all([
+    getSellerReadinessSafe(workspace.id),
+    getSellerPlanInfo(workspace.id),
+  ]);
+  const limit = planInfo.limits.find((l) => l.plan === planInfo.access.plan);
 
   return (
     <AdminShell activeNav="sellers" adminEmail={admin.email}>
@@ -146,6 +158,54 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
             </div>
           </CardContent>
         </Card>
+
+        <SellerPlanCard
+          key={`${planInfo.access.plan}:${planInfo.access.accessUntil}`}
+          workspaceId={workspace.id}
+          sellerSlug={workspace.slug}
+          initialPlan={planInfo.access.plan}
+          initialLastDay={
+            planInfo.access.accessUntil
+              ? toTashkentDay(Date.parse(planInfo.access.accessUntil) - 1)
+              : null
+          }
+          today={toTashkentDay()}
+          blocked={planInfo.access.blocked}
+          plans={planInfo.limits.map((l) => ({
+            value: l.plan,
+            label: tAdmin(`admin.plans.names.${l.plan}`),
+          }))}
+          labels={{
+            title: tAdmin("admin.plans.title"),
+            statusText: describeAccess(planInfo.access).text,
+            ownerText: planInfo.ownerPhone
+              ? tAdmin("admin.plans.owner", { phone: displayPhone(planInfo.ownerPhone) })
+              : null,
+            usageText: limit
+              ? tAdmin("admin.plans.usage", {
+                  used: activeFunnelsCount,
+                  max: limit.maxActiveFunnels,
+                })
+              : tAdmin("admin.plans.usageUnlimited", { used: activeFunnelsCount }),
+            overLimitText:
+              limit && activeFunnelsCount > limit.maxActiveFunnels
+                ? tAdmin("admin.plans.overLimit")
+                : null,
+            planLabel: tAdmin("admin.plans.planLabel"),
+            unlimited: tAdmin("admin.plans.unlimited"),
+            lastDayLabel: tAdmin("admin.plans.lastDay"),
+            add30: tAdmin("admin.plans.add30"),
+            save: tAdmin("admin.plans.save"),
+            saving: tAdmin("admin.plans.saving"),
+            saved: tAdmin("admin.plans.saved"),
+            block: tAdmin("admin.plans.block"),
+            unblock: tAdmin("admin.plans.unblock"),
+            blockConfirm: tAdmin("admin.plans.blockConfirm"),
+            confirmYes: tAdmin("admin.plans.confirmYes"),
+            cancel: tAdmin("admin.plans.cancel"),
+            networkError: tAdmin("admin.plans.networkError"),
+          }}
+        />
 
         <SellerTelegramCard
           workspaceId={workspace.id}

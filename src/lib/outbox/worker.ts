@@ -142,6 +142,29 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
       return Number(ws.telegram_chat_id);
     },
 
+    async getAccessReminderTarget(workspaceId: string) {
+      const { data: ws, error } = await db
+        .from("workspaces")
+        .select(
+          "name, is_trial, access_until, blocked_at, owner_telegram_id, telegram_chat_id",
+        )
+        .eq("id", workspaceId)
+        .maybeSingle();
+      if (error) {
+        throw new Error(`getAccessReminderTarget xatosi: ${error.message}`);
+      }
+      if (!ws) return null;
+      return {
+        shopName: String(ws.name),
+        isTrial: ws.is_trial === true,
+        accessUntil: ws.access_until ? String(ws.access_until) : null,
+        blocked: Boolean(ws.blocked_at),
+        ownerTelegramId:
+          ws.owner_telegram_id != null ? Number(ws.owner_telegram_id) : null,
+        groupChatId: ws.telegram_chat_id != null ? Number(ws.telegram_chat_id) : null,
+      };
+    },
+
     async getOpsChatId(): Promise<number | null> {
       const { data, error } = await db
         .from("platform_settings")

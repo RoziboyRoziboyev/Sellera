@@ -151,7 +151,7 @@ export async function addSellerMember(
     workspaceId: input.workspaceId,
     action: "sellerMemberAdded",
     entityId: userId,
-    after: { email, role: "viewer" },
+    after: { email, role: "owner" },
   });
 
   return { ok: true, userId, email, temporaryPassword };

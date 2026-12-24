@@ -23,8 +23,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { getTelegramTrialUrl, SITE_CONFIG } from "@/config/site";
+import { getTelegramTrialUrl, SIGNUP_PATH, SITE_CONFIG } from "@/config/site";
 import { getMessages, t } from "@/lib/i18n";
+import { isSignupEnabledCached } from "@/lib/signup/settings";
 import { cn } from "cn";
 
 const metaTitle = t("home.metaTitle");
@@ -55,9 +56,13 @@ const BENEFIT_ICONS = [
 ] as const;
 const AUDIENCE_ICONS = [Store, Megaphone] as const;
 
-export default function Home() {
+export default async function Home() {
   const { home } = getMessages();
   const telegramUrl = getTelegramTrialUrl();
+  // Ro'yxatdan o'tish yopiq paytda tugmalar avvalgidek Telegram'ga olib boradi
+  const trialLink = (await isSignupEnabledCached())
+    ? { href: SIGNUP_PATH }
+    : { href: telegramUrl, target: "_blank", rel: "noopener" };
 
   return (
     <div className="min-h-dvh overflow-x-hidden bg-white text-slate-900">
@@ -81,9 +86,7 @@ export default function Home() {
               {t("home.login")}
             </Link>
             <a
-              href={telegramUrl}
-              target="_blank"
-              rel="noopener"
+              {...trialLink}
               className={cn(
                 buttonVariants({ size: "sm" }),
                 "h-9 rounded-xl bg-brand px-3.5 text-xs font-semibold text-white hover:bg-brand-strong",
@@ -108,9 +111,7 @@ export default function Home() {
             </p>
             <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
               <a
-                href={telegramUrl}
-                target="_blank"
-                rel="noopener"
+                {...trialLink}
                 className={cn(
                   buttonVariants({ size: "lg" }),
                   "h-12 rounded-xl bg-brand px-6 text-base font-semibold text-white shadow-sm hover:bg-brand-strong",
@@ -257,9 +258,7 @@ export default function Home() {
             </p>
             <div className="mt-6">
               <a
-                href={telegramUrl}
-                target="_blank"
-                rel="noopener"
+                {...trialLink}
                 className={cn(
                   buttonVariants({ variant: "secondary", size: "lg" }),
                   "h-12 rounded-xl bg-white px-6 text-base font-semibold text-brand-strong hover:bg-emerald-50",
