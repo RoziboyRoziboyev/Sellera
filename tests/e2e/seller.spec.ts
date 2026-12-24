@@ -39,7 +39,7 @@ test.describe("Seller cabinet (/kabinet)", () => {
     await expect(page.getByText("#9999")).not.toBeVisible();
 
     await page.goto("/kabinet/voronkalar");
-    await expect(page.getByText("/shop/test-mahsulot")).toBeVisible();
+    await expect(page.locator('a[href="/shop/test-mahsulot"]')).toBeVisible();
 
     await page.goto("/kabinet/sozlamalar");
     await expect(page.getByText("e2e-seller@sellera.test")).toBeVisible();
