@@ -169,3 +169,49 @@ export function normalizePhoneDigitsForCompare(raw: string | null | undefined): 
 
 export const POCHTA_SHIPMENT_ACTIVE_ERROR =
   "Avval pochtadagi jo'natmani bekor qiling";
+
+/** `request_pochta_shipment` / `request_pochta_cancel` xatolari: Telegram va kabinet uchun bitta matn. */
+export const POCHTA_REQUEST_ERRORS: ReadonlyArray<readonly [code: string, text: string]> = [
+  ["ADDRESS_REQUIRED", "Avval ko'cha va uyni kiriting"],
+  ["REGION_DISTRICT_MISSING", "Avval viloyat va tumanni kiriting"],
+  ["STALE_ORDER", "Buyurtma manzili o'zgargan, tugmani qayta bosing"],
+  ["DISTRICT_NOT_MAPPED", "Tuman Oson Pochta ro'yxatida topilmadi"],
+  ["COD_NOT_WHOLE_UZS", "To'lov summasi butun so'm emas — jo'natma ochib bo'lmaydi"],
+  ["PAYMENT_IN_PROGRESS", "Onlayn to'lov jarayonida — avval to'lov yakunlanishini kuting."],
+  ["POCHTA_NOT_CONNECTED", "Oson Pochta ulanishi faol emas"],
+  ["CUSTOMER_ERASED", "O'chirilgan mijoz buyurtmasini yuborib bo'lmaydi"],
+  ["SHIPMENT_NOT_CANCELLABLE", "Bu jo'natmani bekor qilib bo'lmaydi"],
+  ["ORDER_NOT_FOUND", "Buyurtma topilmadi"],
+  ["INVALID_TRANSITION", "Bu holatda amalni bajarib bo'lmaydi. Sahifani yangilang."],
+];
+
+export interface SellerPochtaContext {
+  connected: boolean;
+  testMode: boolean;
+  cancelPending: boolean;
+}
+
+export type SellerPochtaButton = { action: "send" | "retry" | "cancel"; isTest: boolean };
+
+/** Kabinetda qaysi pochta tugmasi chiqadi: `buildOrderKeyboard` (Telegram) bilan bir xil qoida. */
+export function getSellerPochtaButton(input: {
+  context: SellerPochtaContext | null;
+  shipment: Pick<PochtaShipmentSummary, "state" | "pochtaStatus" | "isTest"> | null;
+  fulfillmentStatus: string;
+}): SellerPochtaButton | null {
+  const { context, shipment, fulfillmentStatus } = input;
+  if (!context) return null;
+  if (shipment?.state === "creating") return null;
+  if (shipment?.state === "active") {
+    if (context.cancelPending) return null;
+    const cancellable =
+      shipment.isTest ||
+      ((shipment.pochtaStatus ?? "created") === "created" && fulfillmentStatus === "confirmed");
+    return cancellable ? { action: "cancel", isTest: shipment.isTest } : null;
+  }
+  if (!context.connected || fulfillmentStatus !== "confirmed") return null;
+  return {
+    action: shipment?.state === "failed" ? "retry" : "send",
+    isTest: context.testMode,
+  };
+}

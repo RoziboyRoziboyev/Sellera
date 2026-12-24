@@ -687,7 +687,15 @@
       "notePlaceholder": "Masalan: kechki payt qo'ng'iroq qilish",
       "callbackLabel": "Qayta aloqa vaqti",
       "saveNote": "Izohni saqlash",
-      "networkError": "Tarmoq xatosi, qayta urinib ko'ring"
+      "networkError": "Tarmoq xatosi, qayta urinib ko'ring",
+      "pochta": {
+        "send": "Pochtaga berish",
+        "retry": "Pochtaga qayta yuborish",
+        "cancel": "Pochtadan bekor qilish",
+        "testSuffix": " (sinov)",
+        "askSend": "Oson Pochta'da jo'natma ochiladi. Manzil va telefon to'g'rimi?",
+        "askCancel": "Oson Pochta'dagi jo'natma bekor qilinadimi?"
+      }
     }
   }
 }

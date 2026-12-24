@@ -9,6 +9,8 @@ import {
   getCancelReasonStats,
   type CancelReasonStats,
 } from "@/lib/orders/cancel-reason-stats";
+import { getSellerPochtaContext } from "@/lib/orders/pochta-actions";
+import type { SellerPochtaContext } from "@/lib/integrations/oson-pochta-shipments";
 import { isVisibleOrderEvent } from "@/lib/orders/events";
 import {
   buildDailyPoints,
@@ -659,6 +661,23 @@ export async function getSellerOrders(
     pageSize,
     totalPages,
   };
+}
+
+/** Pochta holati o'qilmasa tugma chiqmaydi, buyurtma sahifasi baribir ochiladi. */
+export async function getOrderPochtaContext(
+  workspaceId: string,
+  orderId: string,
+): Promise<SellerPochtaContext | null> {
+  if (isE2EFixturesEnabled() && !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return null;
+  try {
+    return await getSellerPochtaContext(adminDb(), workspaceId, orderId);
+  } catch (err) {
+    console.error(
+      "[kabinet] pochta holati xatosi:",
+      sanitizeAdminError(err instanceof Error ? err.message : String(err)),
+    );
+    return null;
+  }
 }
 
 export async function getSellerOrderDetail(
