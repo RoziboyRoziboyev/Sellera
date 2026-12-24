@@ -50,7 +50,6 @@ import { isVisibleOrderEvent } from "@/lib/orders/events";
 import {
   format as formatMoney,
   parseDbTiyin,
-  toSoumNumber,
 } from "@/lib/money";
 import {
   display as displayPhone,
@@ -61,17 +60,8 @@ import {
   getE2EFixtureFunnel,
   isE2EFixturesEnabled,
 } from "@/lib/funnel/fixtures";
-import type { LandingFunnelData } from "@/lib/funnel/queries";
+import type {  } from "@/lib/funnel/queries";
 import {
-  funnelContentSchema,
-  parseFunnelContent,
-  type FunnelContent,
-} from "@/lib/funnel/schema";
-import { parsePaymentSettings } from "@/lib/orders/pricing";
-import {
-  checkFunnelActivationReadiness,
-  utcIsoToTashkentLocalInput,
-  type FunnelActivationReadiness,
   type FunnelStatus,
 } from "./validation";
 import {
@@ -88,18 +78,15 @@ import {
   type AdminOverviewSummary,
   type WorkspaceCountRow,
 } from "./stats";
-
 export interface AdminWorkspaceOption {
   id: string;
   name: string;
   slug: string;
 }
-
 export interface AdminOverviewData extends AdminOverviewSummary {
   period: AdminPeriod;
   fromIso: string;
 }
-
 async function countHead(
   promise: PromiseLike<{ count: number | null; error: { message: string } | null }>,
 ): Promise<number> {
@@ -109,7 +96,6 @@ async function countHead(
   }
   return count ?? 0;
 }
-
 function isE2EOverviewFixture(): boolean {
   return (
     isE2EFixturesEnabled() &&
@@ -176,7 +162,6 @@ export async function getAdminOverview(
   if (wsErr) {
     throw new Error(`Workspaces yuklashda xato: ${wsErr.message}`);
   }
-
   const wsList = workspaces ?? [];
   const countRows: WorkspaceCountRow[] = await Promise.all(
     wsList.map(async (ws) => {
@@ -248,7 +233,6 @@ export async function getAdminOverview(
             .eq("fulfillment_status", "cancelled"),
         ),
       ]);
-
       return {
         workspaceId: wsId,
         workspaceName: String(ws.name),
@@ -263,7 +247,6 @@ export async function getAdminOverview(
       };
     }),
   );
-
   const summary = buildOverviewSummary(countRows);
   return {
     period,
@@ -271,13 +254,11 @@ export async function getAdminOverview(
     ...summary,
   };
 }
-
 import {
   extractAllowedAddressFields,
   type OrderAddressField,
 } from "@/lib/orders/address";
 export { extractAllowedAddressFields, type OrderAddressField };
-
 export interface AdminOrderRow {
   id: string;
   number: number;
@@ -299,7 +280,6 @@ export interface AdminOrderRow {
   paymentMethod: string | null;
   utmCampaign: string | null;
 }
-
 export interface AdminOrdersPageData {
   items: AdminOrderRow[];
   totalCount: number;
@@ -308,14 +288,11 @@ export interface AdminOrdersPageData {
   totalPages: number;
   workspaces: AdminWorkspaceOption[];
 }
-
 function firstRelation<T>(value: T | T[] | null | undefined): T | null {
   if (!value) return null;
   return Array.isArray(value) ? (value[0] ?? null) : value;
 }
-
 export const ADMIN_ORDERS_PAGE_SIZE = 50;
-
 export async function getAdminOrders(
   filters: AdminOrdersFilters,
   db: SupabaseClient = adminDb(),
@@ -332,7 +309,6 @@ export async function getAdminOrders(
     name: String(ws.name),
     slug: String(ws.slug),
   }));
-
   const search = parseOrderSearchQuery(filters.q);
   if (search.kind === "unmatched") {
     return {
@@ -344,14 +320,12 @@ export async function getAdminOrders(
       workspaces,
     };
   }
-
   let query = db
     .from("orders")
     .select(
       "id, number, created_at, workspace_id, quantity, total_tiyin, customer_name, customer_phone, region, district, stage, payment_status, fulfillment_status, payment_method, utm_campaign, workspaces(name, slug), products(name), funnel_offers(title)",
       { count: "exact" },
     );
-
   if (filters.workspace) {
     query = query.eq("workspace_id", filters.workspace);
   }
@@ -378,23 +352,19 @@ export async function getAdminOrders(
   } else if (search.kind === "number") {
     query = query.eq("number", search.number);
   }
-
   const fromIdx = (filters.page - 1) * ADMIN_ORDERS_PAGE_SIZE;
   const toIdx = fromIdx + ADMIN_ORDERS_PAGE_SIZE - 1;
   const { data, count, error } = await query
     .order("created_at", { ascending: false })
     .range(fromIdx, toIdx);
-
   if (error) {
     throw new Error(`Buyurtmalarni yuklashda xato: ${error.message}`);
   }
-
   const totalCount = count ?? 0;
   const totalPages = Math.max(
     1,
     Math.ceil(totalCount / ADMIN_ORDERS_PAGE_SIZE),
   );
-
   const items: AdminOrderRow[] = (data ?? []).map((row) => {
     const ws = firstRelation(
       row.workspaces as
@@ -414,7 +384,6 @@ export async function getAdminOrders(
     const hasDistrict = Boolean(row.district && String(row.district).trim());
     const stage = String(row.stage);
     const fulfillmentStatus = String(row.fulfillment_status);
-
     return {
       id: String(row.id),
       number: Number(row.number),
@@ -445,7 +414,6 @@ export async function getAdminOrders(
       utmCampaign: row.utm_campaign ? String(row.utm_campaign) : null,
     };
   });
-
   return {
     items,
     totalCount,
@@ -455,7 +423,6 @@ export async function getAdminOrders(
     workspaces,
   };
 }
-
 export interface AdminOrderDetailData {
   order: {
     id: string;
@@ -536,7 +503,6 @@ export interface AdminOrderDetailData {
   }>;
   pochtaShipment: PochtaShipmentSummary | null;
 }
-
 export async function getAdminOrderDetail(
   orderNumber: number,
   dbOverride?: SupabaseClient,
@@ -605,7 +571,6 @@ export async function getAdminOrderDetail(
       pochtaShipment: null,
     };
   }
-
   const db = dbOverride ?? adminDb();
   const { data: orderRow, error: orderErr } = await db
     .from("orders")
@@ -614,15 +579,12 @@ export async function getAdminOrderDetail(
     )
     .eq("number", orderNumber)
     .maybeSingle();
-
   if (orderErr) {
     throw new Error(`Buyurtmani yuklashda xato: ${orderErr.message}`);
   }
   if (!orderRow) return null;
-
   const orderId = String(orderRow.id);
   const workspaceId = String(orderRow.workspace_id);
-
   const [eventsRes, paymentsRes, outboxRes, capiRes, pochtaShipRes, customerHistory] =
     await Promise.all([
       db
@@ -667,13 +629,11 @@ export async function getAdminOrderDetail(
         excludeOrderId: orderId,
       }),
     ]);
-
   if (eventsRes.error) throw new Error(eventsRes.error.message);
   if (paymentsRes.error) throw new Error(paymentsRes.error.message);
   if (outboxRes.error) throw new Error(outboxRes.error.message);
   if (capiRes.error) throw new Error(capiRes.error.message);
   if (pochtaShipRes.error) throw new Error(pochtaShipRes.error.message);
-
   const ws = firstRelation(
     orderRow.workspaces as
       | { name?: string; slug?: string }
@@ -692,7 +652,6 @@ export async function getAdminOrderDetail(
   const locParts = [orderRow.region, orderRow.district]
     .filter(Boolean)
     .map(String);
-
   return {
     order: {
       id: orderId,
@@ -846,7 +805,6 @@ export async function getAdminOrderDetail(
       : null,
   };
 }
-
 export interface AdminSellerItem {
   id: string;
   name: string;
@@ -871,6 +829,8 @@ export interface AdminSellerItem {
     id: string;
     slug: string;
     status: string;
+    /** Oxirgi 7 kunda yaratilgan. */
+    isNew: boolean;
     priceFormatted: string;
     leads7d: number;
     offers: Array<{
@@ -895,7 +855,6 @@ export async function getAdminSellers(
   const hasDbEnv =
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) &&
     Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-
   if (!dbOverride && !hasDbEnv) {
     if (isE2EFixturesEnabled()) {
       const fixture = getE2EFixtureFunnel("test");
@@ -926,6 +885,7 @@ export async function getAdminSellers(
                 id: fixture.id,
                 slug: fixture.slug,
                 status: "active",
+                isNew: false,
                 priceFormatted: formatMoney(parseDbTiyin(fixture.priceTiyin)),
                 leads7d: 0,
                 offers: fixture.offers.map((o) => ({
@@ -942,10 +902,8 @@ export async function getAdminSellers(
       }
     }
   }
-
   const db = dbOverride ?? adminDb();
   const sevenDaysFromIso = getTashkentPeriodStartIso("7d", now);
-
   const [wsRes, intRes, funnelsRes, offersRes] = await Promise.all([
     db
       .from("workspaces")
@@ -958,19 +916,17 @@ export async function getAdminSellers(
       .select("workspace_id, provider, status, config, secret_id"),
     db
       .from("funnels")
-      .select("id, workspace_id, slug, status, price_tiyin")
+      .select("id, workspace_id, slug, status, price_tiyin, created_at")
       .order("created_at", { ascending: true }),
     db
       .from("funnel_offers")
       .select("id, workspace_id, funnel_id, title, quantity, price_tiyin, is_default, sort")
       .order("sort", { ascending: true }),
   ]);
-
   if (wsRes.error) throw new Error(wsRes.error.message);
   if (intRes.error) throw new Error(intRes.error.message);
   if (funnelsRes.error) throw new Error(funnelsRes.error.message);
   if (offersRes.error) throw new Error(offersRes.error.message);
-
   const funnels = funnelsRes.data ?? [];
   const leadCountsEntries = await Promise.all(
     funnels.map(async (funnel) => {
@@ -988,7 +944,6 @@ export async function getAdminSellers(
     }),
   );
   const leadsByFunnel = new Map<string, number>(leadCountsEntries);
-
   const offersByFunnel = new Map<string, AdminSellerItem["funnels"][number]["offers"]>();
   for (const offer of offersRes.data ?? []) {
     const fId = String(offer.funnel_id);
@@ -1004,7 +959,6 @@ export async function getAdminSellers(
     });
     offersByFunnel.set(fId, list);
   }
-
   const integrationsByWs = new Map<
     string,
     {
@@ -1012,7 +966,6 @@ export async function getAdminSellers(
       atmos?: { status: string; config: Record<string, unknown> };
     }
   >();
-
   for (const row of intRes.data ?? []) {
     const wsId = String(row.workspace_id);
     const current = integrationsByWs.get(wsId) ?? {};
@@ -1034,7 +987,6 @@ export async function getAdminSellers(
     }
     integrationsByWs.set(wsId, current);
   }
-
   const funnelsByWs = new Map<string, AdminSellerItem["funnels"]>();
   for (const funnel of funnels) {
     const wsId = String(funnel.workspace_id);
@@ -1044,6 +996,7 @@ export async function getAdminSellers(
       id: funnelId,
       slug: String(funnel.slug),
       status: String(funnel.status),
+      isNew: Date.parse(String(funnel.created_at)) > now.getTime() - 7 * 86_400_000,
       priceFormatted: formatMoney(
         parseDbTiyin(funnel.price_tiyin as string | number | null),
       ),
@@ -1052,7 +1005,6 @@ export async function getAdminSellers(
     });
     funnelsByWs.set(wsId, list);
   }
-
   return (wsRes.data ?? []).map((ws) => {
     const wsId = String(ws.id);
     const ints = integrationsByWs.get(wsId);
@@ -1063,7 +1015,6 @@ export async function getAdminSellers(
     const rawRate = metaCfg.usd_rate_uzs;
     const usdRateUzs =
       typeof rawRate === "number" && Number.isFinite(rawRate) ? rawRate : null;
-
     return {
       id: wsId,
       name: String(ws.name),
@@ -1090,7 +1041,6 @@ export async function getAdminSellers(
     };
   });
 }
-
 export interface OpsHeartbeatItem {
   job: OpsHeartbeatJob;
   lastStatus: OpsHeartbeatStatus | null;
@@ -1101,7 +1051,6 @@ export interface OpsHeartbeatItem {
   maxHours: number;
   healthState: OpsHeartbeatHealthState;
 }
-
 export interface AdminHealthData {
   apiHealth: {
     status: 200 | 503;
@@ -1154,7 +1103,6 @@ export interface AdminHealthData {
     unmatched: Array<{ region: string; district: string }>;
   };
 }
-
 export interface DataHygieneHealth {
   ok: boolean;
   databaseMb: number;
@@ -1169,13 +1117,11 @@ export interface DataHygieneHealth {
     visitsDeleted: number;
   } | null;
 }
-
 function bytesToMb(raw: unknown): number {
   const n = typeof raw === "number" ? raw : Number(raw);
   if (!Number.isFinite(n) || n < 0) return 0;
   return Math.round((n / (1024 * 1024)) * 10) / 10;
 }
-
 async function loadDataHygieneSafe(
   db: SupabaseClient,
   nowMs: number,
@@ -1190,7 +1136,6 @@ async function loadDataHygieneSafe(
     retentionStale: true,
     retentionResult: null,
   };
-
   try {
     const [sizeRes, psRes] = await Promise.all([
       db.rpc("db_size_report"),
@@ -1200,11 +1145,9 @@ async function loadDataHygieneSafe(
         .eq("id", 1)
         .maybeSingle(),
     ]);
-
     if (sizeRes.error || psRes.error) {
       return fallback;
     }
-
     const report =
       sizeRes.data && typeof sizeRes.data === "object" && !Array.isArray(sizeRes.data)
         ? (sizeRes.data as Record<string, unknown>)
@@ -1212,7 +1155,6 @@ async function loadDataHygieneSafe(
     if (!report) {
       return fallback;
     }
-
     const databaseMb = bytesToMb(report.database_bytes);
     const rawTables = Array.isArray(report.tables) ? report.tables : [];
     const topTables = rawTables
@@ -1225,18 +1167,15 @@ async function loadDataHygieneSafe(
         name: String(t.name ?? ""),
         sizeMb: bytesToMb(t.bytes),
       }));
-
     const retentionLastRunAt =
       psRes.data?.retention_last_run_at != null
         ? String(psRes.data.retention_last_run_at)
         : null;
-
     const rawResult = psRes.data?.retention_last_result;
     const resultObj =
       rawResult && typeof rawResult === "object" && !Array.isArray(rawResult)
         ? (rawResult as Record<string, unknown>)
         : null;
-
     const retentionResult = resultObj
       ? {
           ordersScrubbed: Number(resultObj.orders_scrubbed ?? 0),
@@ -1244,7 +1183,6 @@ async function loadDataHygieneSafe(
           visitsDeleted: Number(resultObj.visits_deleted ?? 0),
         }
       : null;
-
     return {
       ok: true,
       databaseMb,
@@ -1259,7 +1197,6 @@ async function loadDataHygieneSafe(
     return fallback;
   }
 }
-
 function buildHeartbeatItems(
   rows: Array<Record<string, unknown>>,
   nowMs: number,
@@ -1270,7 +1207,6 @@ function buildHeartbeatItems(
       byJob.set(row.job, row);
     }
   }
-
   return OPS_HEARTBEAT_JOBS.map((job) => {
     const row = byJob.get(job);
     const maxHours = HEARTBEAT_MAX_HOURS[job];
@@ -1286,7 +1222,6 @@ function buildHeartbeatItems(
         healthState: evaluateHeartbeatStatus(null, maxHours, nowMs),
       };
     }
-
     const lastStatus: OpsHeartbeatStatus | null =
       row.last_status === "success" || row.last_status === "failure"
         ? row.last_status
@@ -1299,7 +1234,6 @@ function buildHeartbeatItems(
       row.last_reported_at != null ? String(row.last_reported_at) : null;
     const lastRunId =
       row.last_run_id != null ? String(row.last_run_id) : null;
-
     return {
       job,
       lastStatus,
@@ -1314,7 +1248,6 @@ function buildHeartbeatItems(
     };
   });
 }
-
 async function loadOpsHeartbeatsSafe(
   db: SupabaseClient,
   nowMs: number,
@@ -1341,7 +1274,6 @@ async function loadOpsHeartbeatsSafe(
     return { ok: false, secretConfigured, items: [] };
   }
 }
-
 async function loadLeadGuardSafe(
   db: SupabaseClient,
   nowMs: number,
@@ -1360,7 +1292,6 @@ async function loadLeadGuardSafe(
     return { ...summarizeLeadGuard([], nowMs), ok: false };
   }
 }
-
 export async function getAdminHealth(
   dbOverride?: SupabaseClient,
   now = new Date(),
@@ -1372,7 +1303,6 @@ export async function getAdminHealth(
   const heartbeatSecretConfigured = Boolean(
     process.env.OPS_HEARTBEAT_SECRET?.trim(),
   );
-
   if (!dbOverride && !hasDbEnv && isE2EFixturesEnabled()) {
     return {
       apiHealth: {
@@ -1425,10 +1355,8 @@ export async function getAdminHealth(
       },
     };
   }
-
   const db = dbOverride ?? adminDb();
   const sevenDaysFromIso = getTashkentPeriodStartIso("7d", now);
-
   const [
     apiHealth,
     outboxRpc,
@@ -1496,13 +1424,11 @@ export async function getAdminHealth(
       .select("id, region_id, region_name, name_uz, kind, soato, active"),
     loadLeadGuardSafe(db, now.getTime()),
   ]);
-
   if (outboxRpc.error) throw new Error(outboxRpc.error.message);
   if (deadOutboxRes.error) throw new Error(deadOutboxRes.error.message);
   if (capiFailedRes.error) throw new Error(capiFailedRes.error.message);
   if (webhooksRes.error) throw new Error(webhooksRes.error.message);
   if (pochtaDistrictsRes.error) throw new Error(pochtaDistrictsRes.error.message);
-
   const orderIds = new Set<string>();
   for (const row of deadOutboxRes.data ?? []) {
     if (row.order_id) orderIds.add(String(row.order_id));
@@ -1510,7 +1436,6 @@ export async function getAdminHealth(
   for (const row of capiFailedRes.data ?? []) {
     if (row.order_id) orderIds.add(String(row.order_id));
   }
-
   const orderNumberById = new Map<string, number>();
   if (orderIds.size > 0) {
     const { data: orderNums, error: numErr } = await db
@@ -1522,11 +1447,9 @@ export async function getAdminHealth(
       orderNumberById.set(String(row.id), Number(row.number));
     }
   }
-
   const outboxRows = Array.isArray(outboxRpc.data)
     ? (outboxRpc.data as Array<Record<string, unknown>>)
     : [];
-
   return {
     apiHealth,
     outboxSummary: outboxRows.map((row) => ({
@@ -1590,7 +1513,6 @@ export async function getAdminHealth(
     })(),
   };
 }
-
 export interface AdminAuditLogItem {
   id: string;
   actorEmail: string;
@@ -1601,7 +1523,6 @@ export interface AdminAuditLogItem {
   after: Record<string, unknown> | null;
   createdAt: string;
 }
-
 export interface AdminSellerDetailData {
   workspace: {
     id: string;
@@ -1676,7 +1597,6 @@ export interface AdminSellerDetailData {
     createdAt: string;
   }[];
 }
-
 export async function getAdminSellerDetail(
   slug: string,
   dbOverride?: SupabaseClient,
@@ -1684,7 +1604,6 @@ export async function getAdminSellerDetail(
   const hasDbEnv =
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) &&
     Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-
   if (!dbOverride && !hasDbEnv) {
     if (isE2EFixturesEnabled()) {
       const fixture = getE2EFixtureFunnel(slug);
@@ -1764,9 +1683,7 @@ export async function getAdminSellerDetail(
     }
     return null;
   }
-
   const db = dbOverride ?? adminDb();
-
   const { data: ws, error: wsErr } = await db
     .from("workspaces")
     .select(
@@ -1774,7 +1691,6 @@ export async function getAdminSellerDetail(
     )
     .eq("slug", slug)
     .maybeSingle();
-
   if (wsErr) throw new Error(wsErr.message);
   if (!ws) {
     if (!dbOverride && isE2EFixturesEnabled()) {
@@ -1785,10 +1701,8 @@ export async function getAdminSellerDetail(
     }
     return null;
   }
-
   const workspaceId = String(ws.id);
   const sevenDaysAgoIso = getTashkentPeriodStartIso("7d");
-
   const [productsRes, funnelsRes, offersRes, auditRes, intRes, membersRes, pendingTgRes] =
     await Promise.all([
       db
@@ -1835,13 +1749,11 @@ export async function getAdminSellerDetail(
           .eq("status", "pending"),
       ),
     ]);
-
   if (productsRes.error) throw new Error(productsRes.error.message);
   if (funnelsRes.error) throw new Error(funnelsRes.error.message);
   if (offersRes.error) throw new Error(offersRes.error.message);
   if (auditRes.error) throw new Error(auditRes.error.message);
   if (intRes.error) throw new Error(intRes.error.message);
-
   let metaRow: {
     status: string;
     config: Record<string, unknown>;
@@ -1860,7 +1772,6 @@ export async function getAdminSellerDetail(
     config: Record<string, unknown>;
     hasSecret: boolean;
   } | null = null;
-
   for (const row of intRes.data ?? []) {
     const cfg =
       row.config && typeof row.config === "object"
@@ -1890,7 +1801,6 @@ export async function getAdminSellerDetail(
       };
     }
   }
-
   const metaCurrency =
     metaRow?.config.currency === "USD" || metaRow?.config.currency === "UZS"
       ? metaRow.config.currency
@@ -1900,14 +1810,12 @@ export async function getAdminSellerDetail(
     typeof rawUsdRate === "number" && Number.isFinite(rawUsdRate) && rawUsdRate > 0
       ? rawUsdRate
       : null;
-
   const rawStoreId = atmosRow?.config.store_id;
   const storeIdTrimmed =
     typeof rawStoreId === "string" || typeof rawStoreId === "number"
       ? String(rawStoreId).trim()
       : "";
   const storeIdLast4 = storeIdTrimmed ? storeIdTrimmed.slice(-4) : null;
-
   const funnelRows = funnelsRes.data ?? [];
   const leadsCounts = await Promise.all(
     funnelRows.map(async (f) => {
@@ -1924,7 +1832,6 @@ export async function getAdminSellerDetail(
     }),
   );
   const leadsByFunnel = new Map<string, number>(leadsCounts);
-
   const offersByFunnel = new Map<
     string,
     AdminSellerDetailData["funnels"][number]["offers"]
@@ -1943,7 +1850,6 @@ export async function getAdminSellerDetail(
     });
     offersByFunnel.set(fId, list);
   }
-
   return {
     workspace: {
       id: workspaceId,
@@ -2079,7 +1985,6 @@ export async function getAdminSellerDetail(
     })),
   };
 }
-
 export async function getAdminWorkspaceForNewFunnel(
   sellerSlug: string,
   dbOverride?: SupabaseClient,
@@ -2097,7 +2002,6 @@ export async function getAdminWorkspaceForNewFunnel(
     .maybeSingle();
   if (wsErr) throw new Error(wsErr.message);
   if (!ws) return null;
-
   const wsId = String(ws.id);
   const { data: atmosRow, error: aErr } = await db
     .from("integrations")
@@ -2107,7 +2011,6 @@ export async function getAdminWorkspaceForNewFunnel(
     .eq("status", "connected")
     .maybeSingle();
   if (aErr) throw new Error(aErr.message);
-
   return {
     id: wsId,
     name: String(ws.name),
@@ -2115,325 +2018,10 @@ export async function getAdminWorkspaceForNewFunnel(
     atmosConnected: Boolean(atmosRow),
   };
 }
+export {
+  getFunnelForEdit,
+  getFunnelForPreview,
+  type FunnelEditData,
+  type FunnelPreviewData,
+} from "@/lib/funnel/edit-queries";
 
-export interface AdminFunnelEditData {
-  id: string;
-  workspaceId: string;
-  sellerName: string;
-  sellerSlug: string;
-  slug: string;
-  status: FunnelStatus;
-  updatedAt: string;
-  productId: string | null;
-  productName: string;
-  mxikCode: string;
-  priceSoum: number;
-  oldPriceSoum: number | null;
-  deliveryFeeSoum: number;
-  abandonAfterSec: number;
-  atmosConnected: boolean;
-  telegramConnected: boolean;
-  codEnabled: boolean;
-  atmosEnabled: boolean;
-  prepayEnabled: boolean;
-  prepayAmountSoum: number;
-  onlineIncentivePercent: number;
-  offers: {
-    id: string;
-    title: string;
-    quantity: number;
-    priceSoum: number;
-    badge: string;
-    isDefault: boolean;
-  }[];
-  content: FunnelContent;
-  countdownEndsAtLocal: string;
-  activationReadiness: FunnelActivationReadiness;
-}
-
-export async function getAdminFunnelForEdit(
-  slug: string,
-  dbOverride?: SupabaseClient,
-): Promise<AdminFunnelEditData | null> {
-  const db = dbOverride ?? adminDb();
-
-  const { data: funnel, error: fErr } = await db
-    .from("funnels")
-    .select(
-      "id, workspace_id, product_id, slug, status, price_tiyin, old_price_tiyin, delivery_fee_tiyin, abandon_after_sec, payment_settings, content, updated_at",
-    )
-    .eq("slug", slug)
-    .maybeSingle();
-
-  if (fErr) throw new Error(fErr.message);
-  if (!funnel) return null;
-
-  const funnelId = String(funnel.id);
-  const workspaceId = String(funnel.workspace_id);
-  const productId = funnel.product_id ? String(funnel.product_id) : null;
-
-  const [wsRes, prodRes, offersRes, atmosRes] = await Promise.all([
-    db
-      .from("workspaces")
-      .select("id, name, slug, telegram_chat_id, meta_pixel_id")
-      .eq("id", workspaceId)
-      .single(),
-    productId
-      ? db
-          .from("products")
-          .select("id, name, mxik_code")
-          .eq("id", productId)
-          .eq("workspace_id", workspaceId)
-          .maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    db
-      .from("funnel_offers")
-      .select("id, title, quantity, price_tiyin, badge, is_default, sort")
-      .eq("workspace_id", workspaceId)
-      .eq("funnel_id", funnelId)
-      .order("sort", { ascending: true }),
-    db
-      .from("integrations")
-      .select("id")
-      .eq("workspace_id", workspaceId)
-      .eq("provider", "atmos")
-      .eq("status", "connected")
-      .maybeSingle(),
-  ]);
-
-  if (wsRes.error || !wsRes.data) {
-    throw new Error(wsRes.error?.message ?? "Workspace topilmadi");
-  }
-  if (prodRes.error) throw new Error(prodRes.error.message);
-  if (offersRes.error) throw new Error(offersRes.error.message);
-  if (atmosRes.error) throw new Error(atmosRes.error.message);
-
-  const wsName = String(wsRes.data.name);
-  const productName = prodRes.data ? String(prodRes.data.name) : "";
-  const mxikCode = prodRes.data?.mxik_code ? String(prodRes.data.mxik_code) : "";
-
-  const priceTiyin = parseDbTiyin(funnel.price_tiyin as string | number);
-  const priceSoum = toSoumNumber(priceTiyin);
-  const oldPriceSoum = funnel.old_price_tiyin
-    ? toSoumNumber(parseDbTiyin(funnel.old_price_tiyin as string | number))
-    : null;
-  const deliveryFeeSoum = toSoumNumber(
-    parseDbTiyin(funnel.delivery_fee_tiyin as string | number),
-  );
-
-  const paymentSettings = parsePaymentSettings(funnel.payment_settings);
-  const codEnabled = paymentSettings.methods.includes("cod");
-  const atmosEnabled = paymentSettings.methods.includes("atmos");
-  const prepayEnabled =
-    paymentSettings.prepay.enabled && paymentSettings.prepay.value > 0;
-  const prepayAmountSoum =
-    paymentSettings.prepay.type === "fixed"
-      ? toSoumNumber(parseDbTiyin(paymentSettings.prepay.value))
-      : Math.round((priceSoum * paymentSettings.prepay.value) / 100);
-  const onlineIncentivePercent =
-    paymentSettings.online_incentive.type === "percent"
-      ? paymentSettings.online_incentive.value
-      : 0;
-
-  const rawContentObj =
-    funnel.content && typeof funnel.content === "object"
-      ? (funnel.content as Record<string, unknown>)
-      : {};
-  const strictParsedContent = funnelContentSchema.safeParse({
-    shopName: wsName,
-    ...rawContentObj,
-  });
-  const content = strictParsedContent.success
-    ? strictParsedContent.data
-    : parseFunnelContent(rawContentObj, productName || wsName, wsName);
-
-  const offerRows = offersRes.data ?? [];
-  const atmosConnected = Boolean(atmosRes.data);
-  const telegramConnected = Boolean(wsRes.data.telegram_chat_id);
-
-  const activationReadiness = checkFunnelActivationReadiness({
-    content: strictParsedContent.success
-      ? strictParsedContent.data
-      : { headline: "", images: content.images },
-    priceTiyin: priceTiyin.toString(),
-    offers: offerRows.map((o) => ({ is_default: Boolean(o.is_default) })),
-    paymentSettings,
-    atmosConnected,
-    telegramConnected,
-    pixelConnected: Boolean(wsRes.data.meta_pixel_id),
-  });
-
-  return {
-    id: funnelId,
-    workspaceId,
-    sellerName: wsName,
-    sellerSlug: String(wsRes.data.slug),
-    slug: String(funnel.slug),
-    status: String(funnel.status) as FunnelStatus,
-    updatedAt: String(funnel.updated_at),
-    productId,
-    productName,
-    mxikCode,
-    priceSoum,
-    oldPriceSoum,
-    deliveryFeeSoum,
-    abandonAfterSec: Number(funnel.abandon_after_sec ?? 180),
-    atmosConnected,
-    telegramConnected,
-    codEnabled,
-    atmosEnabled,
-    prepayEnabled,
-    prepayAmountSoum,
-    onlineIncentivePercent,
-    offers: offerRows.map((o) => ({
-      id: String(o.id),
-      title: String(o.title),
-      quantity: Number(o.quantity),
-      priceSoum: toSoumNumber(parseDbTiyin(o.price_tiyin as string | number)),
-      badge: o.badge ? String(o.badge) : "",
-      isDefault: Boolean(o.is_default),
-    })),
-    content,
-    countdownEndsAtLocal: utcIsoToTashkentLocalInput(content.countdown.endsAt),
-    activationReadiness,
-  };
-}
-
-export interface AdminFunnelPreviewData {
-  funnelData: LandingFunnelData;
-  status: FunnelStatus;
-  sellerSlug: string;
-}
-
-export async function getAdminFunnelForPreview(
-  slug: string,
-  dbOverride?: SupabaseClient,
-): Promise<AdminFunnelPreviewData | null> {
-  if (!dbOverride && isE2EFixturesEnabled()) {
-    const fixture = getE2EFixtureFunnel(slug);
-    if (fixture) {
-      return {
-        funnelData: {
-          ...fixture,
-          workspace: { ...fixture.workspace, metaPixelId: null },
-        },
-        status: "draft",
-        sellerSlug: fixture.workspace.slug,
-      };
-    }
-  }
-
-  const hasDbEnv =
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) &&
-    Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-
-  if (!dbOverride && !hasDbEnv) {
-    return null;
-  }
-
-  const db = dbOverride ?? adminDb();
-  const { data: funnel, error: fErr } = await db
-    .from("funnels")
-    .select(
-      "id, workspace_id, product_id, slug, status, price_tiyin, old_price_tiyin, delivery_fee_tiyin, content",
-    )
-    .eq("slug", slug)
-    .maybeSingle();
-
-  if (fErr) throw new Error(fErr.message);
-
-  if (!funnel) {
-    return null;
-  }
-
-  const funnelId = String(funnel.id);
-  const workspaceId = String(funnel.workspace_id);
-
-  const [wsRes, prodRes, offersRes] = await Promise.all([
-    db
-      .from("workspaces")
-      .select("id, name, slug, default_locale")
-      .eq("id", workspaceId)
-      .single(),
-    funnel.product_id
-      ? db
-          .from("products")
-          .select("id, name, stock_qty")
-          .eq("id", String(funnel.product_id))
-          .eq("workspace_id", workspaceId)
-          .maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    db
-      .from("funnel_offers")
-      .select("id, title, quantity, price_tiyin, badge, is_default, sort")
-      .eq("workspace_id", workspaceId)
-      .eq("funnel_id", funnelId)
-      .order("sort", { ascending: true }),
-  ]);
-
-  if (wsRes.error || !wsRes.data) {
-    throw new Error(wsRes.error?.message ?? "Workspace topilmadi");
-  }
-  if (prodRes.error) throw new Error(prodRes.error.message);
-  if (offersRes.error) throw new Error(offersRes.error.message);
-
-  const wsName = String(wsRes.data.name);
-  const productName = prodRes.data ? String(prodRes.data.name) : wsName;
-  const content = parseFunnelContent(funnel.content, productName, wsName);
-
-  const offers =
-    (offersRes.data ?? []).length > 0
-      ? (offersRes.data ?? []).map((o) => ({
-          id: String(o.id),
-          title: String(o.title),
-          quantity: Number(o.quantity),
-          priceTiyin: String(o.price_tiyin),
-          badge: o.badge ? String(o.badge) : null,
-          isDefault: Boolean(o.is_default),
-          sort: Number(o.sort ?? 0),
-        }))
-      : [
-          {
-            id: "preview-default-offer",
-            title: "1 dona",
-            quantity: 1,
-            priceTiyin: String(funnel.price_tiyin),
-            badge: null,
-            isDefault: true,
-            sort: 0,
-          },
-        ];
-
-  return {
-    funnelData: {
-      id: funnelId,
-      workspaceId,
-      productId: prodRes.data ? String(prodRes.data.id) : funnelId,
-      slug: String(funnel.slug),
-      locale: wsRes.data.default_locale ? String(wsRes.data.default_locale) : "uz",
-      priceTiyin: String(funnel.price_tiyin),
-      oldPriceTiyin: funnel.old_price_tiyin ? String(funnel.old_price_tiyin) : null,
-      deliveryFeeTiyin: String(funnel.delivery_fee_tiyin ?? "0"),
-      workspace: {
-        id: workspaceId,
-        name: wsName,
-        slug: String(wsRes.data.slug),
-        // Oldindan ko'rishda Meta Pixel hech qachon yuklanmaydi
-        metaPixelId: null,
-        metaCurrency: { currency: "UZS" },
-      },
-      product: {
-        id: prodRes.data ? String(prodRes.data.id) : funnelId,
-        name: productName,
-        stockQty:
-          prodRes.data?.stock_qty !== null && prodRes.data?.stock_qty !== undefined
-            ? Number(prodRes.data.stock_qty)
-            : null,
-      },
-      content,
-      offers,
-    },
-    status: String(funnel.status) as FunnelStatus,
-    sellerSlug: String(wsRes.data.slug),
-  };
-}

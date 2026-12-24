@@ -40,6 +40,11 @@ export function tSeller(
   );
 }
 
+/** Mijoz komponentiga butun bo'limni uzatish uchun (ko'p yozuvli formalar). */
+export function getSellerMessages(): SellerDict["seller"] {
+  return uzSeller.seller;
+}
+
 export function tSellerDynamic(key: string): string {
   const value = key
     .split(".")

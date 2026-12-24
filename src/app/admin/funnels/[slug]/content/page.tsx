@@ -6,7 +6,7 @@ import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
 import { FunnelContentForm } from "@/components/admin/FunnelContentForm";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { tAdmin } from "@/lib/admin/i18n";
-import { getAdminFunnelForEdit } from "@/lib/admin/queries";
+import { getFunnelForEdit } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
 
 interface AdminFunnelContentPageProps {
@@ -18,7 +18,7 @@ async function FunnelContentEditor({ params }: AdminFunnelContentPageProps) {
   const admin = await requireAdmin({ allowE2EFixtureReadOnly: true });
   const { slug } = await params;
 
-  const funnel = await getAdminFunnelForEdit(slug);
+  const funnel = await getFunnelForEdit(slug);
   if (!funnel) {
     notFound();
   }

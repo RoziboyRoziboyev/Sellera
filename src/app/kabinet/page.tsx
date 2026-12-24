@@ -20,12 +20,14 @@ import {
   STAGE_TONE,
   StatusBadge,
 } from "@/components/panel/StatusBadge";
+import { StartChecklist } from "@/components/seller/StartChecklist";
 import { SellerShell } from "@/components/seller/SellerShell";
 import { ADMIN_PERIODS, parseAdminPeriod } from "@/lib/admin/filters";
 import { sanitizeAdminError } from "@/lib/admin/sanitize";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import { display as displayPhone } from "@/lib/phone";
+import { getStartSteps } from "@/lib/seller/editor-queries";
 import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 import { getSellerDailyStats, getSellerOverview } from "@/lib/seller/queries";
 import { requireSeller } from "@/lib/seller/require-seller";
@@ -41,8 +43,15 @@ async function OverviewContent({
   const rawPeriod = Array.isArray(query.period) ? query.period[0] : query.period;
   const period = parseAdminPeriod(rawPeriod);
   const chartDays = period === "30d" ? 30 : 7;
-  const [data, daily] = await Promise.all([
+  const [data, startSteps, daily] = await Promise.all([
     getSellerOverview(session.workspaceId, period),
+    getStartSteps(session.workspaceId, session.telegramConnected).catch((err) => {
+      console.error(
+        "[kabinet] boshlash ro'yxati xatosi:",
+        sanitizeAdminError(err instanceof Error ? err.message : String(err)),
+      );
+      return null;
+    }),
     getSellerDailyStats(session.workspaceId, chartDays).catch((err) => {
       console.error(
         "[kabinet] kunlik grafik xatosi:",
@@ -88,6 +97,8 @@ async function OverviewContent({
             }))}
           />
         </PageHeader>
+
+        {startSteps ? <StartChecklist steps={startSteps} /> : null}
 
         <StatGrid
           items={[

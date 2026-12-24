@@ -5,7 +5,7 @@
       "overview": "Umumiy ko'rinish",
       "orders": "Buyurtmalar",
       "ads": "Reklama",
-      "funnels": "Voronkalar",
+      "funnels": "Sahifalar",
       "connections": "Ulanishlar",
       "settings": "Sozlamalar",
       "logout": "Chiqish",
@@ -153,9 +153,9 @@
       "telegramNote": "Buyurtma holatini Telegram guruhdagi tugmalar orqali boshqaring."
     },
     "funnels": {
-      "title": "Voronkalar",
-      "subtitle": "Do'koningizning barcha landing sahifalari",
-      "empty": "Hozircha voronkalar yo'q",
+      "title": "Mahsulot sahifalari",
+      "subtitle": "Reklamadan kelgan xaridor shu sahifalarga tushadi",
+      "empty": "Hali sahifa yo'q. Birinchi mahsulotingizni qo'shing.",
       "columns": {
         "title": "Voronka / Mahsulot",
         "slug": "Manzil",
@@ -165,11 +165,14 @@
         "orders": "Buyurtma (30 kun)",
         "link": "Havola"
       },
-      "openLanding": "Ochish"
+      "openLanding": "Ochish",
+      "newButton": "Yangi sahifa",
+      "edit": "Tahrirlash",
+      "usage": "Tarifda {max} ta faol sahifa, hozir {used} ta faol"
     },
     "settings": {
       "title": "Sozlamalar",
-      "subtitle": "Do'kon ma'lumotlari va ulanish holati (faqat ko'rish)",
+      "subtitle": "Do'kon ma'lumotlari va ulanish holati",
       "shopName": "Do'kon nomi",
       "shopSlug": "Do'kon slug",
       "accountEmail": "Kabinet email",
@@ -186,7 +189,7 @@
       "atmosConnected": "Ulangan",
       "atmosDisconnected": "Ulanmagan",
       "changePasswordLink": "Parolni almashtirish",
-      "readOnlyNote": "Sozlamalarni o'zgartirish uchun Sellera asoschisi bilan bog'laning."
+      "readOnlyNote": "Telegram, Meta, CRM va pochtani \"Ulanishlar\" bo'limida ulaysiz."
     },
     "stages": {
       "lead_captured": "Lid tushdi",
@@ -507,6 +510,144 @@
       "reminderTrial": "⏳ «{shop}»: bepul sinov davri tugashiga {days} kun qoldi.\n\nSahifangiz to'xtamasligi uchun tarif tanlang: {url}",
       "reminderPaid": "⏳ «{shop}»: tarif muddati tugashiga {days} kun qoldi.\n\nSahifangiz to'xtamasligi uchun muddatni uzaytiring: {url}",
       "reminderEnded": "⛔️ «{shop}»: muddat tugadi, sahifangiz yangi buyurtma olmayapti.\n\nKabinet va eski buyurtmalar ishlaydi. Davom etish: {url}"
+    },
+    "newFunnel": {
+      "title": "Yangi mahsulot sahifasi",
+      "subtitle": "Avval nomi va narxi. Rasm va matnni keyingi qadamda qo'shasiz.",
+      "nameLabel": "Mahsulot nomi",
+      "namePlaceholder": "Aqlli soat Ultra 9",
+      "priceLabel": "Narxi, so'm",
+      "deliveryLabel": "Yetkazish narxi, so'm",
+      "deliveryHint": "Bepul bo'lsa 0 qoldiring",
+      "submit": "Davom etish",
+      "submitting": "Yaratilmoqda...",
+      "rateLimited": "Bugun juda ko'p sahifa yaratildi. Ertaga davom eting."
+    },
+    "editor": {
+      "back": "Sahifalar",
+      "preview": "Ko'rish",
+      "open": "Saytda ochish",
+      "save": "Saqlash",
+      "saving": "Saqlanmoqda...",
+      "saved": "Saqlandi",
+      "unsaved": "Saqlanmagan o'zgarish bor",
+      "networkError": "Aloqa xatosi. Qayta urinib ko'ring.",
+      "status": {
+        "draft": "Qoralama: xaridorlar ko'rmaydi",
+        "active": "Yoqilgan: buyurtma qabul qilmoqda",
+        "paused": "To'xtatilgan: xaridorlar ko'rmaydi",
+        "archived": "Arxivda"
+      },
+      "activate": "Sahifani yoqish",
+      "activating": "Yoqilmoqda...",
+      "pause": "To'xtatish",
+      "readyTitle": "Yoqish uchun qoldi",
+      "saveFirst": "Avval o'zgarishlarni saqlang",
+      "need": {
+        "image": "Kamida bitta rasm yuklang",
+        "seller": "Sotuvchi ma'lumotlarini to'liq yozing",
+        "telegram": "Buyurtmalar tushadigan Telegram guruhni ulang",
+        "other": "Sarlavha, narx va to'lov usulini tekshirib, \"Saqlash\" tugmasini bosing"
+      },
+      "connectTelegram": "Guruhni ulash",
+      "product": {
+        "title": "Mahsulot",
+        "name": "Mahsulot nomi",
+        "delivery": "Yetkazish narxi, so'm",
+        "oldPrice": "Eski narx, so'm (chizilgan)",
+        "slug": "Sahifa manzili",
+        "slugHint": "sellera.uz/shop/ dan keyin turadi. Yoqilgandan keyin o'zgarmaydi."
+      },
+      "offers": {
+        "title": "Narx va paketlar",
+        "hint": "Sahifa tepasida eng kichik paket narxi ko'rinadi.",
+        "name": "Nomi",
+        "qty": "Soni",
+        "price": "Narxi, so'm",
+        "badge": "Belgi (ixtiyoriy)",
+        "badgePlaceholder": "Eng ko'p olinadi",
+        "default": "Boshida tanlangan",
+        "add": "Paket qo'shish",
+        "unit": "{count} dona"
+      },
+      "images": {
+        "title": "Rasmlar",
+        "hint": "Birinchi rasm asosiy. Telefondan ham yuklasa bo'ladi.",
+        "add": "Rasm qo'shish",
+        "uploading": "Yuklanmoqda...",
+        "failed": "Rasm yuklanmadi. Boshqa rasm bilan urinib ko'ring.",
+        "main": "Asosiy",
+        "left": "Chapga",
+        "right": "O'ngga"
+      },
+      "texts": {
+        "title": "Matn",
+        "headline": "Sarlavha",
+        "subheadline": "Qisqa ta'rif",
+        "delivery": "Yetkazish haqida",
+        "deliveryPlaceholder": "O'zbekiston bo'ylab 1–3 kunda",
+        "cta": "Tugma matni"
+      },
+      "benefits": {
+        "title": "Afzalliklari",
+        "name": "Afzallik",
+        "text": "Tushuntirish",
+        "add": "Afzallik qo'shish"
+      },
+      "reviews": {
+        "title": "Xaridorlar sharhi",
+        "hint": "Faqat haqiqiy sharhlarni yozing.",
+        "name": "Ismi",
+        "text": "Sharh",
+        "rating": "Baho",
+        "noRating": "Bahosiz",
+        "add": "Sharh qo'shish"
+      },
+      "faq": {
+        "title": "Savol-javob",
+        "q": "Savol",
+        "a": "Javob",
+        "add": "Savol qo'shish"
+      },
+      "sellerInfo": {
+        "title": "Sotuvchi ma'lumotlari",
+        "hint": "Qonun bo'yicha xaridor kimdan sotib olayotganini bilishi kerak. JSHSHIR va pasport raqamini yozmang.",
+        "legalName": "YaTT yoki MChJ nomi",
+        "phone": "Aloqa telefoni",
+        "address": "Manzil",
+        "email": "Email",
+        "returnPolicy": "Qaytarish tartibi"
+      },
+      "extra": {
+        "title": "Qo'shimcha",
+        "countdown": "Aksiya taymeri",
+        "countdownEnds": "Tugash vaqti (Toshkent)",
+        "video": "Video havolasi (https://…)",
+        "mxik": "MXIK kodi (onlayn to'lov uchun)",
+        "cod": "Yetkazganda to'lash",
+        "atmos": "Onlayn to'lov (Atmos)",
+        "prepay": "Oldindan to'lov (predoplata)",
+        "prepayAmount": "Predoplata, so'm",
+        "discount": "Onlayn to'lovga chegirma, %"
+      },
+      "remove": "O'chirish",
+      "confirmPriceTitle": "Ochiq buyurtmalar bor. Ular eski narxda qoladi, yangilari yangi narxda keladi. Davom etasizmi?",
+      "confirmPriceYes": "Ha, saqlash",
+      "cancel": "Bekor",
+      "errors": {
+        "image": "Rasm faqat shu sahifadan yuklangan bo'lishi kerak",
+        "tooManyUploads": "Juda ko'p rasm yuklandi. Bir soatdan keyin davom eting."
+      },
+      "previewBanner": "Oldindan ko'rish. Forma ishlamaydi.",
+      "backToEdit": "Tahrirga qaytish",
+      "previewFormHint": "Bu oldindan ko'rish, buyurtma yuborilmaydi"
+    },
+    "start": {
+      "title": "Sotishni boshlash",
+      "product": "Mahsulot sahifasini yarating",
+      "telegram": "Telegram guruhni ulang",
+      "seller": "Sotuvchi ma'lumotlarini yozing",
+      "activate": "Sahifani yoqing"
     }
   }
 }

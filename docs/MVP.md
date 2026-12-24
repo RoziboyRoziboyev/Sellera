@@ -722,3 +722,11 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Faol sahifalar soni `plan_limits` bo'yicha bazada cheklanadi (`PLAN_LIMIT_FUNNELS`), parallel yoqishda ham.
 - [ ] `webhook_logs` ga ro'yxatdan o'tishdagi telefon va kod yozilmaydi (8-qoidadan ongli istisno).
 
+### M32 (PR-B) — Sotuvchi mahsulot sahifasini o'zi yaratadi
+
+- [ ] `/kabinet/voronkalar/yangi` (nom, narx, yetkazish) → `/kabinet/voronkalar/[slug]` (paket, rasm, matn, rekvizit, yoqish) → `/korish`.
+- [ ] Yozish mantiqi bitta: `src/lib/funnel/mutations.ts`, asoschi paneli ham shundan. `workspace_id` faqat sessiyadan, begona sahifa 404.
+- [ ] Sahifa tepasidagi narx = eng kichik paket narxi. Sotuvchi `reviews[].verified` ni qo'ya olmaydi, rasm faqat o'z do'koni papkasidan.
+- [ ] Yoqish sharti: rasm, sotuvchi rekvizitlari, Telegram guruh; tarif chegarasi va muddat bazada tekshiriladi.
+- [ ] Yangi yoqilgan sahifa haqida ops guruhiga bitta xabar (`seller_page_live`).
+

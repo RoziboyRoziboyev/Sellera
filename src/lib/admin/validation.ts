@@ -40,6 +40,9 @@ export const RESERVED_SLUGS = new Set<string>([
   "static",
   "assets",
   "_next",
+  "kabinet",
+  "royxatdan-otish",
+  "yangi",
 ]);
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

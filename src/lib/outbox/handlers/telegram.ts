@@ -272,6 +272,12 @@ export function renderOpsAlertMessage(
       typeof payload.delay_sec === "number" ? payload.delay_sec : 0;
     return `🐢 Tashlab ketilgan lid #${orderNumber ?? "?"} Telegram'ga ${formatOpsDelay(delaySec)} da keldi (me'yor 4 daq)\n${orderLink}`;
   }
+  if (alert === "seller_page_live") {
+    const slug = escapeHtml(
+      typeof payload.funnel_slug === "string" ? payload.funnel_slug : "",
+    );
+    return `🆕 Sotuvchi yangi sahifa yoqdi (${shopSlug})\n${base}/shop/${slug}\nTekshirish: ${base}/admin/sellers/${shopSlug}`;
+  }
   if (alert === "summary") {
     const remaining =
       typeof payload.remaining === "number" ? payload.remaining : 0;

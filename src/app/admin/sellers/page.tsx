@@ -222,6 +222,11 @@ async function SellersContent({ searchParams }: SellersPageProps) {
                                 {funnel.slug}
                               </span>
                               <GenericStatusBadge value={funnel.status} />
+                              {funnel.isNew ? (
+                                <span className="rounded-full bg-sky-100 px-2 py-0.5 font-medium text-sky-800">
+                                  {tAdmin("admin.plans.newPage")}
+                                </span>
+                              ) : null}
                               <span className="tabular-nums font-medium">
                                 {funnel.priceFormatted}
                               </span>
