@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  ChartColumn,
   LayoutDashboard,
   Link2,
   Megaphone,
@@ -27,7 +28,7 @@ export function SellerShell({
   labels,
   children,
 }: {
-  active: "overview" | "orders" | "funnels" | "connections" | "settings";
+  active: "overview" | "orders" | "ads" | "funnels" | "connections" | "settings";
   workspaceName: string;
   telegramConnected: boolean;
   labels: SellerShellLabels;
@@ -47,6 +48,7 @@ export function SellerShell({
           items: [
             { key: "overview", href: "/kabinet", label: labels.overview, icon: LayoutDashboard },
             { key: "orders", href: "/kabinet/buyurtmalar", label: labels.orders, icon: Package },
+            { key: "ads", href: "/kabinet/reklama", label: tSeller("seller.nav.ads"), icon: ChartColumn },
             { key: "funnels", href: "/kabinet/voronkalar", label: labels.funnels, icon: Megaphone },
             { key: "connections", href: "/kabinet/ulanishlar", label: labels.connections ?? tSeller("seller.nav.connections"), icon: Link2 },
             { key: "settings", href: "/kabinet/sozlamalar", label: labels.settings, icon: Settings },
