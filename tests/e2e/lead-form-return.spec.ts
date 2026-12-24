@@ -1,0 +1,78 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("Lid formasi: orqaga qaytish va klaviatura taklif qilgan raqam", () => {
+  test("orqaga qaytganda tugma ochiq, tuzatilgan raqam yangi so'rov bo'lib ketadi", async ({
+    page,
+  }) => {
+    const keys: string[] = [];
+    const phones: string[] = [];
+    page.on("request", (req) => {
+      if (req.method() !== "POST" || !req.url().endsWith("/api/v1/orders")) return;
+      const body = req.postDataJSON() as { idempotencyKey: string; phone: string };
+      keys.push(body.idempotencyKey);
+      phones.push(body.phone);
+    });
+
+    await page.goto("/shop/test");
+    await expect(page.locator("#order-form")).toHaveAttribute(
+      "data-hydrated",
+      "true",
+    );
+    await page.getByLabel("Ismingiz").fill("Qaytgan Xaridor");
+    const phone = page.getByLabel("Telefon raqamingiz");
+    await phone.fill("945550141");
+    const submit = page.locator('#order-form button[type="submit"]');
+    await submit.click();
+    await page.waitForURL(/\/shop\/test\/checkout\?t=.+/);
+
+    await page.goBack();
+    await expect(submit).toBeVisible();
+    await expect(submit).toBeEnabled();
+
+    await phone.fill("+998 94 555 01 42");
+    await submit.click();
+    await page.waitForURL(/\/shop\/test\/checkout\?t=.+/);
+
+    expect(phones).toEqual(["998945550141", "998945550142"]);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  test("COD tasdiqlangach orqaga qaytilsa checkout tugmasi qotmaydi", async ({
+    page,
+  }) => {
+    await page.goto("/shop/test");
+    await expect(page.locator("#order-form")).toHaveAttribute(
+      "data-hydrated",
+      "true",
+    );
+    await page.getByLabel("Ismingiz").fill("Qaytgan Xaridor");
+    await page.getByLabel("Telefon raqamingiz").fill("945550143");
+    await page.locator('#order-form button[type="submit"]').click();
+    await page.waitForURL(/\/shop\/test\/checkout\?t=.+/);
+    await page.getByTestId("region-select").click();
+    await page.getByRole("option", { name: "Toshkent shahri" }).click();
+    await page.getByTestId("district-select").click();
+    await page.getByRole("option", { name: "Chilonzor tumani" }).click();
+    await page.getByRole("button", { name: "Buyurtmani tasdiqlash" }).click();
+    await page.waitForURL(/\/shop\/test\/result\?t=.+/);
+
+    await page.goBack();
+    await expect(page.getByText("Yuborilmoqda")).toHaveCount(0);
+  });
+
+  test("klaviatura to'liq raqamni qo'shsa oxiri kesilmaydi", async ({ page }) => {
+    await page.goto("/shop/test");
+    await expect(page.locator("#order-form")).toHaveAttribute(
+      "data-hydrated",
+      "true",
+    );
+    const phone = page.getByLabel("Telefon raqamingiz");
+    await phone.pressSequentially("99");
+    await phone.evaluate((el: HTMLInputElement) => {
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+      document.execCommand("insertText", false, "995042206");
+    });
+    await expect(phone).toHaveValue("+998 99 504 22 06");
+  });
+});
