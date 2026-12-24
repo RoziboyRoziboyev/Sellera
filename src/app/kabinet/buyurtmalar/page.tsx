@@ -27,6 +27,7 @@ import {
   parseSellerOrdersSearchParams,
   SELLER_ORDER_TABS,
 } from "@/lib/seller/queries";
+import { isOperator } from "@/lib/seller/auth";
 import { requireSeller } from "@/lib/seller/require-seller";
 
 function buildOrdersHref(params: Record<string, string | number | undefined>) {
@@ -44,7 +45,10 @@ async function OrdersContent({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await connection();
-  const session = await requireSeller({ allowE2EFixtureReadOnly: true });
+  const session = await requireSeller({
+    allowE2EFixtureReadOnly: true,
+    allowOperator: true,
+  });
   const raw = await searchParams;
   const filter = parseSellerOrdersSearchParams(raw);
   const [data, tabCounts] = await Promise.all([
@@ -66,6 +70,7 @@ async function OrdersContent({
       workspaceName={session.workspaceName}
       telegramConnected={session.telegramConnected}
       access={session.access}
+      operator={isOperator(session)}
       labels={{
         brand: tSeller("seller.brand"),
         overview: tSeller("seller.nav.overview"),

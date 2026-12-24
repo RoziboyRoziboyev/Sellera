@@ -2,6 +2,7 @@
   "seller": {
     "brand": "Sellera — Sotuvchi kabineti",
     "nav": {
+      "password": "Parol",
       "overview": "Umumiy ko'rinish",
       "orders": "Buyurtmalar",
       "ads": "Reklama",
@@ -203,6 +204,33 @@
       "atmosDisconnected": "Ulanmagan",
       "changePasswordLink": "Parolni almashtirish",
       "readOnlyNote": "Telegram, Meta, CRM va pochtani \"Ulanishlar\" bo'limida ulaysiz."
+    },
+    "operators": {
+      "title": "Operatorlar",
+      "description": "Operator faqat buyurtmalarni ko'radi: qo'ng'iroq qiladi, tasdiqlaydi, jo'natadi. Statistika, sahifalar, ulanishlar va sozlamalarga kira olmaydi.",
+      "used": "Tarifingizda: {used} / {max}",
+      "emailLabel": "Operator emaili",
+      "emailPlaceholder": "operator@misol.uz",
+      "add": "Operator qo'shish",
+      "adding": "Qo'shilmoqda...",
+      "empty": "Hozircha operator yo'q.",
+      "mustChange": "Hali kirmagan",
+      "active": "Faol",
+      "reset": "Yangi parol",
+      "remove": "O'chirish",
+      "removeConfirm": "{email} kabinetga boshqa kira olmaydi. O'chirasizmi?",
+      "tempTitle": "Vaqtinchalik parol",
+      "tempWarning": "Parol faqat hozir ko'rinadi. Uni operatorga yuboring: u sellera.uz/login orqali kirib, o'z parolini qo'yadi.",
+      "copy": "Nusxalash",
+      "copied": "Nusxalandi",
+      "errors": {
+        "limit": "Tarifingizdagi operatorlar soni tugadi. Birini o'chiring yoki tarifni oshiring.",
+        "email": "To'g'ri email yozing",
+        "taken": "Bu email band. Boshqa email yozing.",
+        "notFound": "Operator topilmadi. Sahifani yangilang.",
+        "rateLimited": "Juda ko'p urinish. Bir soatdan keyin qayta urinib ko'ring.",
+        "generic": "Xatolik yuz berdi. Birozdan keyin qayta urinib ko'ring."
+      }
     },
     "stages": {
       "lead_captured": "Lid tushdi",

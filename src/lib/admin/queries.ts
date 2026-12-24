@@ -1611,6 +1611,7 @@ export interface AdminSellerDetailData {
   members: {
     userId: string;
     email: string;
+    role: string;
     mustChangePassword: boolean;
     createdAt: string;
   }[];
@@ -1803,7 +1804,7 @@ export async function getAdminSellerDetail(
         .in("provider", ["meta_capi", "atmos", "crm_webhook", "oson_pochta", "gapi"]),
       db
         .from("workspace_members")
-        .select("user_id, email, must_change_password, created_at")
+        .select("user_id, email, role, must_change_password, created_at")
         .eq("workspace_id", workspaceId)
         .order("created_at", { ascending: false }),
       countHead(
@@ -2197,6 +2198,7 @@ export async function getAdminSellerDetail(
     members: (membersRes.data ?? []).map((m) => ({
       userId: String(m.user_id),
       email: String(m.email ?? ""),
+      role: String(m.role),
       mustChangePassword: Boolean(m.must_change_password),
       createdAt: String(m.created_at),
     })),

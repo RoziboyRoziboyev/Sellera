@@ -27,6 +27,7 @@ import { CANCEL_REASONS, getCancelReasonLabel } from "@/lib/orders/cancel-reason
 import { display as displayPhone, isErasedPhone } from "@/lib/phone";
 import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 import { getOrderPochtaContext, getSellerOrderDetail } from "@/lib/seller/queries";
+import { isOperator } from "@/lib/seller/auth";
 import { requireSeller } from "@/lib/seller/require-seller";
 
 async function OrderDetailContent({
@@ -35,7 +36,10 @@ async function OrderDetailContent({
   params: Promise<{ number: string }>;
 }) {
   await connection();
-  const session = await requireSeller({ allowE2EFixtureReadOnly: true });
+  const session = await requireSeller({
+    allowE2EFixtureReadOnly: true,
+    allowOperator: true,
+  });
   const { number: rawNumber } = await params;
   const parsedNumber = adminOrderNumberSchema.safeParse(rawNumber);
   if (!parsedNumber.success) {
@@ -64,6 +68,7 @@ async function OrderDetailContent({
       workspaceName={session.workspaceName}
       telegramConnected={session.telegramConnected}
       access={session.access}
+      operator={isOperator(session)}
       labels={{
         brand: tSeller("seller.brand"),
         overview: tSeller("seller.nav.overview"),

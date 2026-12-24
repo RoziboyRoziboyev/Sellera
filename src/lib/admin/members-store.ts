@@ -19,16 +19,19 @@ export function createSupabaseSellerMemberStore(): SellerMemberStore {
     async findMemberByUserId(
       userId: string,
     ): Promise<SellerMemberAdminRecord | null> {
-      const { data } = await db
+      const { data, error } = await db
         .from("workspace_members")
-        .select("user_id, workspace_id, email, must_change_password")
+        .select("user_id, workspace_id, email, role, must_change_password")
         .eq("user_id", userId)
         .maybeSingle();
+      // Xato "topilmadi" deb o'qilsa, mavjud a'zoning paroli almashib qolishi mumkin
+      if (error) throw new Error(`A'zoni o'qishda xato: ${error.message}`);
       if (!data) return null;
       return {
         userId: String(data.user_id),
         workspaceId: String(data.workspace_id),
         email: String(data.email ?? ""),
+        role: String(data.role),
         mustChangePassword: Boolean(data.must_change_password),
       };
     },
@@ -37,17 +40,20 @@ export function createSupabaseSellerMemberStore(): SellerMemberStore {
       workspaceId: string,
       userId: string,
     ): Promise<SellerMemberAdminRecord | null> {
-      const { data } = await db
+      const { data, error } = await db
         .from("workspace_members")
-        .select("user_id, workspace_id, email, must_change_password")
+        .select("user_id, workspace_id, email, role, must_change_password")
         .eq("workspace_id", workspaceId)
         .eq("user_id", userId)
         .maybeSingle();
+      // Xato "topilmadi" deb o'qilsa, mavjud a'zoning paroli almashib qolishi mumkin
+      if (error) throw new Error(`A'zoni o'qishda xato: ${error.message}`);
       if (!data) return null;
       return {
         userId: String(data.user_id),
         workspaceId: String(data.workspace_id),
         email: String(data.email ?? ""),
+        role: String(data.role),
         mustChangePassword: Boolean(data.must_change_password),
       };
     },
@@ -56,7 +62,7 @@ export function createSupabaseSellerMemberStore(): SellerMemberStore {
       const { error } = await db.from("workspace_members").insert({
         workspace_id: record.workspaceId,
         user_id: record.userId,
-        role: "owner",
+        role: record.role,
         email: record.email,
         must_change_password: true,
         created_by_email: record.createdByEmail,

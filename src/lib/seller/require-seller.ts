@@ -13,7 +13,9 @@ import {
   E2E_SELLER_COOKIE_NAME,
   E2E_SELLER_USER_ID,
   E2E_SELLER_WORKSPACE_ID,
+  E2E_OPERATOR_COOKIE_VALUE,
   evaluateSellerAccess,
+  isOperator,
   isE2ESellerCookieAllowed,
   type SellerAccessDeps,
   type SellerRole,
@@ -25,6 +27,8 @@ export interface RequireSellerOptions {
   redirectFn?: (path: string) => never;
   allowMustChangePassword?: boolean;
   allowE2EFixtureReadOnly?: boolean;
+  /** Operatorga ruxsat. Belgilanmasa operator "Buyurtmalar"ga qaytariladi. */
+  allowOperator?: boolean;
   e2eCookieValue?: string;
   isE2EEnabled?: boolean;
 }
@@ -99,11 +103,13 @@ async function defaultDeps(): Promise<SellerAccessDeps> {
  * - sessiya yo'q → /kabinet/login
  * - a'zo emas va ADMIN_EMAILS da → /kabinet/admin-eslatma (signOut qilinmaydi)
  * - a'zo emas → signOut + /kabinet/login?error=no_access
+ * - operator va allowOperator belgilanmagan → /kabinet/buyurtmalar (yangi sahifa ham standart holda yopiq)
  * - must_change_password=true → /kabinet/parol (agar allowMustChangePassword=false)
  */
 export async function requireSeller(
   options?: RequireSellerOptions,
 ): Promise<SellerSession> {
+  const redirectFn = options?.redirectFn ?? redirect;
   if (options?.allowE2EFixtureReadOnly === true) {
     const e2eEnabled = options.isE2EEnabled ?? isE2EFixturesEnabled();
     if (e2eEnabled) {
@@ -118,13 +124,17 @@ export async function requireSeller(
           e2eEnabled,
         })
       ) {
+        const operator = cookieVal === E2E_OPERATOR_COOKIE_VALUE;
+        if (operator && options.allowOperator !== true) {
+          return redirectFn("/kabinet/buyurtmalar");
+        }
         return {
           userId: E2E_SELLER_USER_ID,
           email: E2E_SELLER_ACTOR_EMAIL,
           workspaceId: E2E_SELLER_WORKSPACE_ID,
           workspaceName: "E2E Sotuvchi Do'koni",
           workspaceSlug: "e2e-seller",
-          role: "owner",
+          role: operator ? "operator" : "owner",
           mustChangePassword: false,
           telegramConnected: false,
           telegramChatLast4: null,
@@ -135,7 +145,6 @@ export async function requireSeller(
   }
 
   const deps = options?.deps ?? (await defaultDeps());
-  const redirectFn = options?.redirectFn ?? redirect;
   const decision = await evaluateSellerAccess(deps);
 
   if (decision.status === "unauthenticated") {
@@ -155,6 +164,10 @@ export async function requireSeller(
     options?.allowMustChangePassword !== true
   ) {
     return redirectFn("/kabinet/parol");
+  }
+
+  if (isOperator(decision.session) && options?.allowOperator !== true) {
+    return redirectFn("/kabinet/buyurtmalar");
   }
 
   return decision.session;

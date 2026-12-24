@@ -104,3 +104,6 @@ Bu hujjat pilotdan oldingi xavfsizlik tekshiruvida qayerga birinchi qarash kerak
     - Agent faqat `new → confirmed` qila oladi va bo'sh manzilni to'ldiradi (`agent_confirm_order`): bekor qilish, jo'natish va to'lov unga yopiq. Token yoki `function_secret` sizsa, begona odam shu do'konda ketayotgan qo'ng'iroq buyurtmasini tasdiqlashi mumkin, boshqasini emas. `enqueue_due_agent_calls` do'kon bo'yicha `pg_advisory_xact_lock` oladi. `agent.*` outbox slice'i 8 s byudjet bilan ajratilgan.
     - `src/lib/sentry/sanitize.ts`: `function_secret`, `heard_address`, `heard_note`, `callback_text`, `test_phone`, `address` kalitlari tozalanadi.
     - Suhbat matnida ism va manzil bo'lishi mumkin: faqat `agent_calls.transcript` da, log va Telegram'ga chiqmaydi, mijoz o'chirilganda trigger tozalaydi.
+14. **Operator akkauntlari (M37):** operator mijoz ismi, telefoni va manzilini ko'radi, pul holatini o'zgartira oladi ("Yetkazildi"), boshqa bo'limlarga kira olmaydi.
+    - `src/lib/seller/require-seller.ts`: operator standart holda rad etiladi (`allowOperator`). `src/lib/seller/upload.ts` alohida tekshiradi.
+    - Egasi `src/lib/seller/operators.ts` orqali faqat o'z do'konidagi `operator` rolidagi a'zoga tegadi. Email boshqa do'konda bo'lsa, umumiy "band" xabari chiqadi. Soatiga 20 ta urinish.

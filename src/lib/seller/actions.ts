@@ -48,6 +48,13 @@ import { checkRateLimit, hitPostgresRateLimit } from "@/lib/rate-limit";
 import { sellerPasswordRateLimitKey } from "./auth";
 import { tSeller } from "./i18n";
 import { setSellerAgentChoice } from "@/lib/agent/service";
+import { createSupabaseSellerMemberStore } from "@/lib/admin/members-store";
+import {
+  addOperator,
+  removeOperator,
+  resetOperatorPassword,
+  type OperatorIssued,
+} from "./operators";
 import { requireSeller } from "./require-seller";
 
 export interface ChangePasswordState {
@@ -94,7 +101,10 @@ export async function changeSellerPasswordAction(
   _prevState: ChangePasswordState,
   formData: FormData,
 ): Promise<ChangePasswordState> {
-  const session = await requireSeller({ allowMustChangePassword: true });
+  const session = await requireSeller({
+    allowMustChangePassword: true,
+    allowOperator: true,
+  });
 
   const parsed = changePasswordSchema.safeParse({
     currentPassword: String(formData.get("currentPassword") ?? ""),
@@ -585,7 +595,7 @@ export async function updateSellerOrderAddressAction(input: {
     updatedAt: string;
   }>
 > {
-  const session = await requireSeller();
+  const session = await requireSeller({ allowOperator: true });
   const result = await updateOrderAddress(adminDb(), {
     workspaceId: session.workspaceId,
     orderId: input.orderId,
@@ -627,7 +637,7 @@ export async function applySellerOrderAction(input: {
   action: OperatorAction;
   cancelReason?: CancelReasonCode | null;
 }): Promise<SellerActionResult<{ changed: boolean }>> {
-  const session = await requireSeller();
+  const session = await requireSeller({ allowOperator: true });
   const result = await applyOperatorAction(adminDb(), {
     workspaceId: session.workspaceId,
     orderId: input.orderId,
@@ -650,7 +660,7 @@ export async function sellerPochtaAction(input: {
   orderNumber: number;
   action: "send" | "cancel";
 }): Promise<SellerActionResult<{ changed: boolean }>> {
-  const session = await requireSeller();
+  const session = await requireSeller({ allowOperator: true });
   const target = {
     workspaceId: session.workspaceId,
     orderId: input.orderId,
@@ -672,7 +682,7 @@ export async function saveSellerOrderFollowupAction(input: {
   note: string;
   callbackLocal: string;
 }): Promise<SellerActionResult<{ changed: boolean }>> {
-  const session = await requireSeller();
+  const session = await requireSeller({ allowOperator: true });
   const result = await saveOrderFollowup(adminDb(), {
     workspaceId: session.workspaceId,
     orderId: input.orderId,
@@ -726,6 +736,29 @@ export async function setSellerAgentChoiceAction(input: {
   if (!result.ok) return { ok: false, code: "VALIDATION", error: result.error };
   revalidatePath("/kabinet/ulanishlar");
   return { ok: true };
+}
+
+export async function addOperatorAction(input: { email: string }): Promise<OperatorIssued> {
+  const session = await requireSeller();
+  const result = await addOperator(adminDb(), createSupabaseSellerMemberStore(), session, input.email);
+  if (result.ok) revalidatePath("/kabinet/sozlamalar");
+  return result;
+}
+
+export async function resetOperatorPasswordAction(input: {
+  userId: string;
+}): Promise<OperatorIssued> {
+  const session = await requireSeller();
+  return resetOperatorPassword(createSupabaseSellerMemberStore(), session, input.userId);
+}
+
+export async function removeOperatorAction(input: {
+  userId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await requireSeller();
+  const result = await removeOperator(createSupabaseSellerMemberStore(), session, input.userId);
+  if (result.ok) revalidatePath("/kabinet/sozlamalar");
+  return result;
 }
 
 export async function disconnectSellerFormSourceAction(): Promise<

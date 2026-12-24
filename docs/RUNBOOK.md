@@ -742,3 +742,10 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 5. **Kim qo'ng'iroq qiladi:** sinovdan keyin sotuvchi `/kabinet/ulanishlar` da o'zi tanlaydi. "AI agent" uch turdagi lidga ham yoqadi (tashlab ketilgan, COD, Facebook formasi). "O'zim" bosilsa navbatdagi qo'ng'iroqlar ham to'xtaydi. Tarif: Pro va Agency, sinov davrida yopiq.
 6. **Facebook formasi:** forma lidlari saytdagi qo'ng'iroqqa rozilik matnini ko'rmaydi. Agentni yoqishdan oldin Facebook formasining maxfiylik qismiga "sun'iy intellekt yordamchisi qo'ng'iroq qilishi mumkin" deb qo'shing.
 7. **Suhbat matni:** qo'ng'iroqdan 15 soniya keyin olinadi, 4 urinishda ham bo'lmasa GAPI kabinetida qoladi. Mijoz o'chirilsa Sellera'dagi matn ham o'chadi.
+
+## 33. Operator akkauntlari (M37, `0031_m37_operators.sql`)
+
+- Migratsiya merge'dan OLDIN qo'llanadi: `operator` roli bazadagi ro'yxatda bo'lmasa akkaunt ochilmaydi.
+- Operator parolini unutsa: egasi "Sozlamalar" → "Operatorlar" → "Yangi parol". Asoschi ham `/admin/sellers/[slug]` dan qila oladi.
+- Ishdan ketgan operator: "O'chirish". Ochiq turgan sahifasi ham keyingi bosishda yopiladi.
+- Operator "Yetkazildi" ni bosa oladi, bu to'lovni yozadi va Meta'ga Purchase yuboradi (Telegram guruhidagi tartib bilan bir xil).

@@ -576,7 +576,15 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
         <SellerMembersCard
           workspaceId={workspace.id}
           sellerSlug={workspace.slug}
-          initialMembers={members}
+          ownerLabel={tAdmin("admin.sellers.detail.members.roles.owner")}
+          networkError={tAdmin("admin.sellers.detail.gapi.networkError")}
+          initialMembers={members.map((m) => ({
+            ...m,
+            roleLabel:
+              m.role === "operator"
+                ? tAdmin("admin.sellers.detail.members.roles.operator")
+                : tAdmin("admin.sellers.detail.members.roles.owner"),
+          }))}
           labels={{
             title: tAdmin("admin.sellers.detail.members.title"),
             description: tAdmin("admin.sellers.detail.members.description"),

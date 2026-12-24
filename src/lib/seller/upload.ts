@@ -6,7 +6,7 @@ import { createAdminAuthRouteClient, hasSupabaseAuthEnv } from "@/lib/admin/supa
 import { MAX_ASSET_BYTES } from "@/lib/funnel/content-assets";
 import { storeFunnelImage } from "@/lib/funnel/media-upload";
 import { hitPostgresRateLimit } from "@/lib/rate-limit";
-import type { SellerSession } from "./auth";
+import { isOperator, type SellerSession } from "./auth";
 import { tSeller } from "./i18n";
 import { loadSellerMembershipByUserId } from "./require-seller";
 
@@ -50,7 +50,7 @@ export async function handleSellerUpload(
   }
   try {
     const session = await (deps?.getSession ?? defaultGetSession)(request, cookieJar);
-    if (!session || session.mustChangePassword) {
+    if (!session || session.mustChangePassword || isOperator(session)) {
       return reply(401, { error: tSeller("seller.errors.forbidden") });
     }
     if (Number(request.headers.get("content-length") ?? 0) > MAX_ASSET_BYTES + 64 * 1024) {

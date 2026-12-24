@@ -7,7 +7,7 @@ import { requireSeller } from "@/lib/seller/require-seller";
 
 async function PasswordContent() {
   await connection();
-  const session = await requireSeller({ allowMustChangePassword: true });
+  const session = await requireSeller({ allowMustChangePassword: true, allowOperator: true });
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4 py-12">

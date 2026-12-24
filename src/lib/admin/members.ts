@@ -9,10 +9,13 @@ export function generateTemporaryPassword(): string {
   return randomBytes(12).toString("base64url");
 }
 
+export type MemberRole = "owner" | "operator";
+
 export interface SellerMemberAdminRecord {
   userId: string;
   workspaceId: string;
   email: string;
+  role: string;
   mustChangePassword: boolean;
 }
 
@@ -28,6 +31,7 @@ export interface SellerMemberStore {
     userId: string;
     email: string;
     createdByEmail: string;
+    role: MemberRole;
   }): Promise<void>;
   markMustChangePassword(workspaceId: string, userId: string): Promise<void>;
   deleteMember(workspaceId: string, userId: string): Promise<void>;
@@ -64,8 +68,10 @@ export async function addSellerMember(
     email: string;
     actorEmail: string;
     adminEmailsEnv?: string;
+    role?: MemberRole;
   },
 ): Promise<AddSellerMemberResult> {
+  const role = input.role ?? "owner";
   const parsed = memberEmailSchema.safeParse(input.email);
   if (!parsed.success) {
     return {
@@ -144,6 +150,7 @@ export async function addSellerMember(
     userId,
     email,
     createdByEmail: input.actorEmail,
+    role,
   });
 
   await store.writeAudit({
@@ -151,7 +158,7 @@ export async function addSellerMember(
     workspaceId: input.workspaceId,
     action: "sellerMemberAdded",
     entityId: userId,
-    after: { email, role: "owner" },
+    after: { email, role },
   });
 
   return { ok: true, userId, email, temporaryPassword };

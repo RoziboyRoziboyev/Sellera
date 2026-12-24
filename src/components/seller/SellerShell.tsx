@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   ChartColumn,
+  KeyRound,
   LayoutDashboard,
   Link2,
   Megaphone,
@@ -74,6 +75,7 @@ export function SellerShell({
   workspaceName,
   telegramConnected,
   access,
+  operator = false,
   labels,
   children,
 }: {
@@ -81,6 +83,8 @@ export function SellerShell({
   workspaceName: string;
   telegramConnected: boolean;
   access: WorkspaceAccess;
+  /** Operator menyusi: faqat buyurtmalar va parol */
+  operator?: boolean;
   labels: SellerShellLabels;
   children: React.ReactNode;
 }) {
@@ -95,7 +99,10 @@ export function SellerShell({
       groups={[
         {
           key: "main",
-          items: [
+          items: operator ? [
+            { key: "orders", href: "/kabinet/buyurtmalar", label: labels.orders, icon: Package },
+            { key: "password", href: "/kabinet/parol", label: tSeller("seller.nav.password"), icon: KeyRound },
+          ] : [
             { key: "overview", href: "/kabinet", label: labels.overview, icon: LayoutDashboard },
             { key: "orders", href: "/kabinet/buyurtmalar", label: labels.orders, icon: Package },
             { key: "ads", href: "/kabinet/reklama", label: tSeller("seller.nav.ads"), icon: ChartColumn },
@@ -105,7 +112,7 @@ export function SellerShell({
           ],
         },
       ]}
-      banner={
+      banner={operator ? null : (
         <>
           <AccessBanner access={access} workspaceName={workspaceName} />
           {telegramConnected || (active !== "overview" && active !== "orders") ? null : (
@@ -120,7 +127,7 @@ export function SellerShell({
             </div>
           )}
         </>
-      }
+      )}
     >
       {children}
     </PanelShell>
