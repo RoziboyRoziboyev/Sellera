@@ -178,7 +178,7 @@ export function OrderOperatorCard({
 
   return (
     <div className="space-y-4">
-      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 lg:p-5">
+      <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 lg:p-5">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">{labels.title}</h2>
           {labels.hint ? <p className="mt-1 text-sm text-slate-600">{labels.hint}</p> : null}
