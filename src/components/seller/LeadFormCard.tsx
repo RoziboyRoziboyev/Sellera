@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusBadge } from "@/components/panel/StatusBadge";
+import { SetupCard } from "@/components/seller/SetupCard";
 import type { MutationFailure } from "@/lib/integrations/mutation-types";
 import {
   disconnectSellerFormSourceAction,
@@ -11,7 +12,7 @@ import {
 } from "@/lib/seller/actions";
 
 type LabelKey =
-  | "title" | "hint" | "funnelLabel" | "funnelPlaceholder" | "inactiveSuffix" | "noFunnels"
+  | "title" | "hint" | "benefit" | "funnelLabel" | "funnelPlaceholder" | "inactiveSuffix" | "noFunnels"
   | "inactiveWarning" | "connect" | "save" | "rotate" | "saving" | "saved" | "rotateConfirm"
   | "disconnect" | "disconnectConfirm" | "yes" | "cancel" | "disconnected" | "urlTitle"
   | "urlHint" | "noLeads" | "failuresTitle" | "copy" | "copied" | "statusConnected"
@@ -88,16 +89,17 @@ export function LeadFormCard({
   }
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardTitle className="text-base">{labels.title}</CardTitle>
-        <span
-          className={`text-xs font-medium ${connected ? "text-emerald-700" : "text-slate-500"}`}
-        >
-          {connected ? labels.statusConnected : labels.statusDisconnected}
-        </span>
-      </CardHeader>
-      <CardContent className="space-y-4 text-sm">
+    <SetupCard
+      title={labels.title}
+      benefit={labels.benefit}
+      defaultOpen={failures.length > 0}
+      badge={
+        <StatusBadge
+          label={connected ? labels.statusConnected : labels.statusDisconnected}
+          tone={connected ? "emerald" : "neutral"}
+        />
+      }
+    >
         <p className="text-slate-600">{labels.hint}</p>
 
         {funnels.length === 0 ? (
@@ -233,7 +235,6 @@ export function LeadFormCard({
             </ul>
           </div>
         ) : null}
-      </CardContent>
-    </Card>
+    </SetupCard>
   );
 }

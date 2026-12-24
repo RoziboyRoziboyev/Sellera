@@ -13,7 +13,7 @@ export default function KabinetLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="panel-theme min-h-screen bg-slate-50 text-slate-900">
       <SellerErrorProvider
         labels={{
           generic: tSeller("seller.errors.generic"),

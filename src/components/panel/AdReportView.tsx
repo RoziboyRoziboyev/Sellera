@@ -82,7 +82,36 @@ export function AdReportView({
             {tSeller(report ? "seller.ads.empty" : "seller.ads.tooMany")}
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-slate-100 md:hidden" data-testid="ad-report-list">
+            {[...report.lines, { ...report.total, key: "total", name: tSeller("seller.ads.total") }].map(
+              (line) => (
+                <li key={line.key} className="px-4 py-4">
+                  <p className="font-semibold break-words text-slate-900">
+                    {line.name ?? tSeller("seller.ads.unmarked")}
+                  </p>
+                  <dl className="mt-2 grid grid-cols-4 gap-2 text-sm">
+                    {(["leads", "confirmed", "delivered", "returned"] as const).map((key) => (
+                      <div key={key}>
+                        <dt className="text-xs text-slate-600">{tSeller(`seller.ads.columns.${key}`)}</dt>
+                        <dd
+                          className={`mt-0.5 text-base font-semibold tabular-nums ${
+                            key === "delivered" ? "text-emerald-700" : "text-slate-900"
+                          }`}
+                        >
+                          {line[key]}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="mt-2 text-sm text-slate-600">
+                    {tSeller("seller.ads.columns.amount")}: {formatMoney(line.deliveredTiyin)}
+                  </p>
+                </li>
+              ),
+            )}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm" data-testid="ad-report">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
                 <tr>
@@ -120,6 +149,7 @@ export function AdReportView({
               </tfoot>
             </table>
           </div>
+          </>
         )}
       </Panel>
       <div className="space-y-1 text-sm text-slate-500">

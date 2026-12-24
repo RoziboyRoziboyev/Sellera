@@ -35,7 +35,7 @@ async function FunnelSettingsContent({ params }: AdminFunnelSettingsPageProps) {
         </Link>
 
         <div className="flex flex-wrap gap-2 text-xs font-medium">
-          <span className="rounded-lg bg-emerald-600 px-3 py-1.5 text-white">
+          <span className="rounded-lg bg-emerald-700 px-3 py-1.5 text-white">
             {tAdmin("admin.funnels.tabs.settings")}
           </span>
           <Link

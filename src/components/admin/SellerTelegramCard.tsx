@@ -264,7 +264,7 @@ export function SellerTelegramCard({
                   href={startgroupUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-8 items-center rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white hover:bg-emerald-700"
+                  className="inline-flex h-8 items-center rounded-lg bg-emerald-700 px-3 text-xs font-medium text-white hover:bg-emerald-800"
                 >
                   {labels.startgroupButton} ↗
                 </a>

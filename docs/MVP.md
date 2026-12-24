@@ -780,3 +780,11 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Bitta buyurtmada bitta holat, u keyingi ishni aytadi (`src/lib/orders/next-step.ts`). Qatorning o'zi bosiladi.
 - [ ] Buyurtma sahifasida bitta asosiy tugma. "Asosiy" bugun qilinadigan ishlar sonidan boshlanadi.
 - [ ] Matn: qisqa gap, fe'l bilan, texnik so'zsiz ("slug", "fulfillment", "voronka" kabinetda yo'q).
+
+### M39 — Tartib (migratsiyasiz)
+
+- [ ] `/kabinet/ulanishlar`: har ulanish yig'ilgan qator (nomi, foydasi, holati), bosilsa ochiladi. Xato holatda o'zi ochiq turadi.
+- [ ] Tugma, maydon va yashil rang hamma sahifada bir xil (`ui/button`, `ui/input`, `.panel-theme`, `--color-brand`).
+- [ ] Reklama hisoboti telefonda ro'yxat, kompyuterda jadval.
+- [ ] Buyurtma tarixi sahifa oxirida. Sahifa tahririda ixtiyoriy bo'limlar yig'ilgan; ichida to'ldirilmagan maydon qolsa o'zi ochiladi.
+- [ ] Xaridor sahifasida chegirma va paket soni bir marta yoziladi.

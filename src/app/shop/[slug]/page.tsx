@@ -125,11 +125,6 @@ export default async function ShopLandingPage({ params }: ShopPageProps) {
                   {formatMoney(oldPriceTiyin)}
                 </span>
               )}
-              {discountPct !== null && (
-                <span className="rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-700">
-                  {t("landing.discountBadge", { percent: discountPct })}
-                </span>
-              )}
             </div>
 
             <StockBadge

@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy } from "lucide-react";
+import { SetupCard } from "@/components/seller/SetupCard";
 import { StatusBadge, type BadgeTone } from "@/components/panel/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -32,6 +32,7 @@ export const META_AD_URL_PARAMETERS =
   "utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&utm_term={{adset.name}}&fb_campaign_id={{campaign.id}}&fb_adset_id={{adset.id}}&fb_ad_id={{ad.id}}";
 
 export interface ConnectionsLabels {
+  benefits: Record<"telegram" | "meta" | "adLink" | "crm" | "osonPochta", string>;
   statusConnected: string;
   statusDisconnected: string;
   statusError: string;
@@ -608,7 +609,7 @@ export function ConnectionsClient({
       ? { label: labels.statusConnected, tone: "emerald" as const }
       : initial.meta.status === "error"
         ? { label: labels.statusError, tone: "red" as const }
-        : { label: labels.statusDisconnected, tone: "amber" as const };
+        : { label: labels.statusDisconnected, tone: "neutral" as const };
 
   const opVisibleState = initial.osonPochta.visibleState;
   const opStatusBadge =
@@ -625,26 +626,29 @@ export function ConnectionsClient({
             ? { label: labels.osonPochta.statusError, tone: "red" as const }
             : {
                 label: labels.osonPochta.statusDisconnected,
-                tone: "amber" as const,
+                tone: "neutral" as const,
               };
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="space-y-3">
       {/* 1. Telegram guruh */}
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">{labels.telegram.title}</CardTitle>
+      <SetupCard
+        title={labels.telegram.title}
+        benefit={labels.benefits.telegram}
+        badge={
+          <>
           <StatusBadge
             label={tgConnected ? labels.statusConnected : labels.statusDisconnected}
-            tone={tgConnected ? "emerald" : "amber"}
+            tone={tgConnected ? "emerald" : "neutral"}
           />
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <p className="text-xs text-slate-500">
-            {formattedDates.tgLastSuccess
-              ? labels.lastSuccessTemplate.replace("{date}", formattedDates.tgLastSuccess)
-              : labels.noEventsYet}
-          </p>
+          </>
+        }
+      >
+          {formattedDates.tgLastSuccess ? (
+            <p className="text-sm text-slate-600">
+              {labels.lastSuccessTemplate.replace("{date}", formattedDates.tgLastSuccess)}
+            </p>
+          ) : null}
 
           {tgConnected ? (
             <div className="space-y-3">
@@ -696,7 +700,7 @@ export function ConnectionsClient({
             </div>
           ) : (
             <div className="space-y-3">
-              <ol className="space-y-1 text-xs text-slate-600">
+              <ol className="space-y-1 text-sm text-slate-600">
                 <li>{labels.telegram.step1}</li>
                 <li>{labels.telegram.step2}</li>
                 <li>{labels.telegram.step3}</li>
@@ -737,22 +741,25 @@ export function ConnectionsClient({
               {tgMsg.text}
             </p>
           ) : null}
-        </CardContent>
-      </Card>
+      </SetupCard>
 
       {/* 2. Facebook (Meta) Pixel va CAPI */}
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">{labels.meta.title}</CardTitle>
+      <SetupCard
+        title={labels.meta.title}
+        benefit={labels.benefits.meta}
+        defaultOpen={initial.meta.status === "error"}
+        badge={
+          <>
           <StatusBadge label={metaStatusBadge.label} tone={metaStatusBadge.tone} />
-        </CardHeader>
-        <CardContent className="space-y-4 text-sm">
-          <p className="text-xs text-slate-500">
-            {formattedDates.metaLastSuccess
-              ? labels.lastSuccessTemplate.replace("{date}", formattedDates.metaLastSuccess)
-              : labels.noEventsYet}
-          </p>
-          <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          </>
+        }
+      >
+          {formattedDates.metaLastSuccess ? (
+            <p className="text-sm text-slate-600">
+              {labels.lastSuccessTemplate.replace("{date}", formattedDates.metaLastSuccess)}
+            </p>
+          ) : null}
+          <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
             {labels.meta.guide}
           </p>
 
@@ -920,13 +927,14 @@ export function ConnectionsClient({
               </ul>
             )}
           </div>
-        </CardContent>
-      </Card>
+      </SetupCard>
 
       {/* 3. Reklama havolasi */}
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">{labels.adLink.title}</CardTitle>
+      <SetupCard
+        title={labels.adLink.title}
+        benefit={labels.benefits.adLink}
+        badge={
+          <>
           <StatusBadge
             label={
               initial.activeFunnels.length > 0
@@ -935,9 +943,10 @@ export function ConnectionsClient({
             }
             tone={initial.activeFunnels.length > 0 ? "emerald" : "neutral"}
           />
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <p className="text-xs text-slate-600">{labels.adLink.hint}</p>
+          </>
+        }
+      >
+          <p className="text-sm text-slate-600">{labels.adLink.hint}</p>
           {initial.activeFunnels.length === 0 ? (
             <p className="text-xs text-slate-500">{labels.adLink.empty}</p>
           ) : (
@@ -987,217 +996,33 @@ export function ConnectionsClient({
               })}
             </div>
           )}
-        </CardContent>
-      </Card>
+      </SetupCard>
 
-      {/* 4. CRM webhook */}
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">{labels.crm.title}</CardTitle>
-          <StatusBadge
-            label={
-              crmStatus === "connected"
-                ? labels.statusConnected
-                : crmStatus === "error"
-                  ? labels.statusError
-                  : labels.statusDisconnected
-            }
-            tone={
-              crmStatus === "connected"
-                ? "emerald"
-                : crmStatus === "error"
-                  ? "red"
-                  : "amber"
-            }
-          />
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <p className="text-xs text-slate-500">
-            {formattedDates.crmLastSuccess
-              ? labels.lastSuccessTemplate.replace("{date}", formattedDates.crmLastSuccess)
-              : labels.noEventsYet}
-          </p>
-
-          {crmStatus === "error" ? (
-            <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-              <p className="font-semibold">{labels.crm.errorBanner}</p>
-              {initial.crm.lastError ? (
-                <p className="mt-0.5">{initial.crm.lastError}</p>
-              ) : null}
-            </div>
-          ) : null}
-
-          <form onSubmit={handleSaveCrm} className="space-y-3">
-            <div>
-              <Label htmlFor="crm-webhook-url">{labels.crm.urlLabel}</Label>
-              <Input
-                id="crm-webhook-url"
-                type="url"
-                value={crmUrl}
-                onChange={(e) => setCrmUrl(e.target.value)}
-                placeholder={labels.crm.urlPlaceholder}
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" size="sm" disabled={crmBusy}>
-                {crmBusy ? labels.crm.saving : labels.crm.save}
-              </Button>
-              {crmStatus !== "disconnected" ? (
-                <>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleSendCrmTest}
-                    disabled={crmBusy}
-                  >
-                    {crmBusy ? labels.crm.sendingTest : labels.crm.sendTest}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleRotateCrmSecret}
-                    disabled={crmBusy}
-                  >
-                    {crmBusy ? labels.crm.rotatingSecret : labels.crm.rotateSecret}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setCrmConfirmDisconnect(true)}
-                    disabled={crmBusy}
-                  >
-                    {labels.crm.disconnect}
-                  </Button>
-                </>
-              ) : null}
-            </div>
-          </form>
-
-          {crmConfirmDisconnect ? (
-            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              <p>{labels.crm.disconnectConfirm}</p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="destructive"
-                  onClick={handleDisconnectCrm}
-                  disabled={crmBusy}
-                >
-                  {labels.crm.confirmDisconnect}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setCrmConfirmDisconnect(false)}
-                  disabled={crmBusy}
-                >
-                  {labels.crm.cancel}
-                </Button>
-              </div>
-            </div>
-          ) : null}
-
-          {crmSecretOnce ? (
-            <div className="space-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs">
-              <p className="font-semibold text-emerald-900">
-                {labels.crm.secretOnceTitle}
-              </p>
-              <p className="text-emerald-800">{labels.crm.secretOnceHint}</p>
-              <div className="flex items-center gap-2">
-                <Input
-                  readOnly
-                  value={crmSecretOnce}
-                  className="min-w-0 flex-1 bg-white font-mono text-xs"
-                />
-                <CopyButton
-                  value={crmSecretOnce}
-                  copyLabel={labels.copy}
-                  copiedLabel={labels.copied}
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {crmMsg ? (
-            <p className={`text-xs ${crmMsg.ok ? "text-emerald-700" : "text-rose-700"}`}>
-              {crmMsg.text}
-            </p>
-          ) : null}
-
-          <div className="space-y-2 border-t border-slate-200 pt-3">
-            <h3 className="text-xs font-semibold text-slate-700">
-              {labels.crm.recentTitle}
-            </h3>
-            {initial.crm.recentDeliveries.length === 0 ? (
-              <p className="text-xs text-slate-500">{labels.crm.recentEmpty}</p>
-            ) : (
-              <ul className="space-y-2">
-                {initial.crm.recentDeliveries.map((d) => (
-                  <li
-                    key={d.id}
-                    className="rounded-md border border-slate-100 bg-slate-50 px-2.5 py-2 text-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-slate-900">
-                        {d.orderNumber !== null
-                          ? labels.crm.orderPrefix.replace(
-                              "{number}",
-                              String(d.orderNumber),
-                            )
-                          : labels.crm.testOrderLabel}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <StatusBadge
-                          label={d.status}
-                          tone={capiStatusTone(d.status)}
-                        />
-                        <span className="text-slate-500">
-                          {formattedDates.crmDates[d.id] ?? d.createdAt}
-                        </span>
-                      </div>
-                    </div>
-                    {d.statusText ? (
-                      <p className="mt-1 break-words text-slate-600">
-                        {d.statusText}
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 5. Oson Pochta */}
-      <Card className="lg:col-span-2">
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <CardTitle className="text-base">{labels.osonPochta.title}</CardTitle>
+      {/* 4. Oson Pochta */}
+      <SetupCard
+        title={labels.osonPochta.title}
+        benefit={labels.benefits.osonPochta}
+        defaultOpen={opVisibleState === "error" || opVisibleState === "waiting_webhook_secret"}
+        badge={
+          <>
             {opVisibleState !== "disconnected" && opTestMode ? (
               <StatusBadge
                 label={labels.osonPochta.testModeBadge}
                 tone="blue"
               />
             ) : null}
-          </div>
           <StatusBadge label={opStatusBadge.label} tone={opStatusBadge.tone} />
-        </CardHeader>
-        <CardContent className="space-y-4 text-sm">
-          <p className="text-xs text-slate-500">
-            {formattedDates.pochtaLastWebhook
-              ? labels.osonPochta.lastWebhookTemplate.replace(
+          </>
+        }
+      >
+          {formattedDates.pochtaLastWebhook ? (
+            <p className="text-sm text-slate-600">
+              {labels.osonPochta.lastWebhookTemplate.replace(
                   "{date}",
                   formattedDates.pochtaLastWebhook,
-                )
-              : labels.osonPochta.noWebhookYet}
-          </p>
+                )}
+            </p>
+          ) : null}
 
           {initial.osonPochta.lastError &&
           (opVisibleState === "error" || opVisibleState === "verifying_key") ? (
@@ -1377,7 +1202,7 @@ export function ConnectionsClient({
                   </div>
                 </div>
 
-                <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
                   {labels.osonPochta.webhookGuide}
                 </p>
 
@@ -1427,8 +1252,195 @@ export function ConnectionsClient({
               {opMsg.text}
             </p>
           ) : null}
-        </CardContent>
-      </Card>
+      </SetupCard>
+
+      {/* 5. CRM webhook */}
+      <SetupCard
+        title={labels.crm.title}
+        benefit={labels.benefits.crm}
+        defaultOpen={crmStatus === "error"}
+        badge={
+          <>
+          <StatusBadge
+            label={
+              crmStatus === "connected"
+                ? labels.statusConnected
+                : crmStatus === "error"
+                  ? labels.statusError
+                  : labels.statusDisconnected
+            }
+            tone={
+              crmStatus === "connected"
+                ? "emerald"
+                : crmStatus === "error"
+                  ? "red"
+                  : "neutral"
+            }
+          />
+          </>
+        }
+      >
+          {formattedDates.crmLastSuccess ? (
+            <p className="text-sm text-slate-600">
+              {labels.lastSuccessTemplate.replace("{date}", formattedDates.crmLastSuccess)}
+            </p>
+          ) : null}
+
+          {crmStatus === "error" ? (
+            <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+              <p className="font-semibold">{labels.crm.errorBanner}</p>
+              {initial.crm.lastError ? (
+                <p className="mt-0.5">{initial.crm.lastError}</p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <form onSubmit={handleSaveCrm} className="space-y-3">
+            <div>
+              <Label htmlFor="crm-webhook-url">{labels.crm.urlLabel}</Label>
+              <Input
+                id="crm-webhook-url"
+                type="url"
+                value={crmUrl}
+                onChange={(e) => setCrmUrl(e.target.value)}
+                placeholder={labels.crm.urlPlaceholder}
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" size="sm" disabled={crmBusy}>
+                {crmBusy ? labels.crm.saving : labels.crm.save}
+              </Button>
+              {crmStatus !== "disconnected" ? (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleSendCrmTest}
+                    disabled={crmBusy}
+                  >
+                    {crmBusy ? labels.crm.sendingTest : labels.crm.sendTest}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleRotateCrmSecret}
+                    disabled={crmBusy}
+                  >
+                    {crmBusy ? labels.crm.rotatingSecret : labels.crm.rotateSecret}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setCrmConfirmDisconnect(true)}
+                    disabled={crmBusy}
+                  >
+                    {labels.crm.disconnect}
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          </form>
+
+          {crmConfirmDisconnect ? (
+            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <p>{labels.crm.disconnectConfirm}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  onClick={handleDisconnectCrm}
+                  disabled={crmBusy}
+                >
+                  {labels.crm.confirmDisconnect}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setCrmConfirmDisconnect(false)}
+                  disabled={crmBusy}
+                >
+                  {labels.crm.cancel}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {crmSecretOnce ? (
+            <div className="space-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs">
+              <p className="font-semibold text-emerald-900">
+                {labels.crm.secretOnceTitle}
+              </p>
+              <p className="text-emerald-800">{labels.crm.secretOnceHint}</p>
+              <div className="flex items-center gap-2">
+                <Input
+                  readOnly
+                  value={crmSecretOnce}
+                  className="min-w-0 flex-1 bg-white font-mono text-xs"
+                />
+                <CopyButton
+                  value={crmSecretOnce}
+                  copyLabel={labels.copy}
+                  copiedLabel={labels.copied}
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {crmMsg ? (
+            <p className={`text-xs ${crmMsg.ok ? "text-emerald-700" : "text-rose-700"}`}>
+              {crmMsg.text}
+            </p>
+          ) : null}
+
+          <div className="space-y-2 border-t border-slate-200 pt-3">
+            <h3 className="text-xs font-semibold text-slate-700">
+              {labels.crm.recentTitle}
+            </h3>
+            {initial.crm.recentDeliveries.length === 0 ? (
+              <p className="text-xs text-slate-500">{labels.crm.recentEmpty}</p>
+            ) : (
+              <ul className="space-y-2">
+                {initial.crm.recentDeliveries.map((d) => (
+                  <li
+                    key={d.id}
+                    className="rounded-md border border-slate-100 bg-slate-50 px-2.5 py-2 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-slate-900">
+                        {d.orderNumber !== null
+                          ? labels.crm.orderPrefix.replace(
+                              "{number}",
+                              String(d.orderNumber),
+                            )
+                          : labels.crm.testOrderLabel}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <StatusBadge
+                          label={d.status}
+                          tone={capiStatusTone(d.status)}
+                        />
+                        <span className="text-slate-500">
+                          {formattedDates.crmDates[d.id] ?? d.createdAt}
+                        </span>
+                      </div>
+                    </div>
+                    {d.statusText ? (
+                      <p className="mt-1 break-words text-slate-600">
+                        {d.statusText}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+      </SetupCard>
     </div>
   );
 }

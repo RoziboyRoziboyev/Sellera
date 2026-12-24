@@ -25,7 +25,12 @@ test.describe("Reklama tahlili", () => {
       const rows = page.getByTestId("ad-report").locator("tbody tr");
       await expect(rows).toHaveCount(3);
       await expect(rows.first()).toContainText("Soat | Video");
-      await expect(rows.last()).toContainText("Belgisiz");
+      await expect(rows.last()).toContainText("Qaysi reklamadan kelgani noma'lum");
+      // Telefonda jadval o'rnida ro'yxat: "Yetkazilgan" ustuni ham ekranga sig'adi
+      const cards = page.getByTestId("ad-report-list").locator("> li");
+      await expect(cards).toHaveCount(4);
+      await expect(cards.first()).toBeVisible();
+      await expect(rows.first()).toBeHidden();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );

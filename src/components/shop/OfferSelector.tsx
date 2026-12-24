@@ -39,6 +39,7 @@ export function OfferSelector({
           const totalTiyin = parseDbTiyin(offer.priceTiyin);
           const perUnitTiyin =
             offer.quantity > 1 ? totalTiyin / BigInt(offer.quantity) : null;
+          const quantityLabel = t("landing.quantityUnit", { count: offer.quantity });
           const inputId = `offer-${offer.id}`;
 
           return (
@@ -94,13 +95,18 @@ export function OfferSelector({
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {t("landing.quantityUnit", { count: offer.quantity })}
-                      {perUnitTiyin !== null &&
-                        ` · ${t("landing.perUnit", {
-                          price: formatMoney(perUnitTiyin),
-                        })}`}
-                    </p>
+                    {perUnitTiyin !== null || offer.title !== quantityLabel ? (
+                      <p className="mt-0.5 text-xs text-slate-600">
+                        {[
+                          offer.title !== quantityLabel ? quantityLabel : null,
+                          perUnitTiyin !== null
+                            ? t("landing.perUnit", { price: formatMoney(perUnitTiyin) })
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
 

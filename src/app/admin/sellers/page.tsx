@@ -50,7 +50,7 @@ async function SellersContent({ searchParams }: SellersPageProps) {
         </h1>
         <Link
           href="/admin/sellers/new"
-          className="inline-flex h-9 items-center rounded-lg bg-emerald-600 px-3.5 text-sm font-medium text-white hover:bg-emerald-700"
+          className="inline-flex h-9 items-center rounded-lg bg-emerald-700 px-3.5 text-sm font-medium text-white hover:bg-emerald-800"
         >
           + {tAdmin("admin.sellers.newButton")}
         </Link>

@@ -23,13 +23,19 @@ test.describe("Seller connections & address edit (M29 PR-A + M30 PR-A)", () => {
       page.getByRole("heading", { name: "Ulanishlar" }),
     ).toBeVisible();
     await expect(page.getByText("Telegram guruh", { exact: true })).toBeVisible();
-    await expect(page.getByText("Forma lidlari", { exact: true })).toBeVisible();
+    // Yig'ilgan qatorlar: maydonlar faqat ochilganda ko'rinadi
+    await expect(page.getByLabel("Webhook manzili (HTTPS)")).toBeHidden();
+    for (const title of [
+      "Facebook reklama (Pixel)",
+      "Facebook formasi",
+      "Reklama havolasi",
+      "Oson Pochta",
+      "O'z CRM'ingiz",
+    ]) {
+      await page.locator("summary").filter({ hasText: title }).click();
+    }
     await expect(page.getByRole("button", { name: "Manzil olish" })).toBeEnabled();
-    await expect(page.getByText("Facebook (Meta) Pixel va CAPI")).toBeVisible();
-    await expect(page.getByText("Reklama havolasi")).toBeVisible();
-    await expect(page.getByText("CRM integratsiyasi")).toBeVisible();
     await expect(page.getByLabel("Webhook manzili (HTTPS)")).toBeVisible();
-    await expect(page.getByText("Oson Pochta", { exact: true })).toBeVisible();
     await expect(page.getByLabel("API kalit")).toBeVisible();
     await expect(
       page.getByLabel("1 dona mahsulot og'irligi (gramm)"),

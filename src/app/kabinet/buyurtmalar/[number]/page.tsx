@@ -289,32 +289,6 @@ async function OrderDetailContent({
           </Card>
           ) : null}
 
-          <details className="rounded-xl border border-slate-200 bg-white px-4 py-3 lg:px-5">
-            <summary className="flex min-h-8 cursor-pointer items-center text-sm font-medium text-slate-700">
-              {tSeller("seller.orderDetail.timelineTitle")}
-            </summary>
-            <div className="mt-3">
-              {order.events.length === 0 ? (
-                <p className="text-sm text-slate-500">
-                  {tSeller("seller.orderDetail.emptyTimeline")}
-                </p>
-              ) : (
-                <ul className="space-y-2 text-sm">
-                  {order.events.map((ev) => (
-                    <li
-                      key={ev.id}
-                      className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5"
-                    >
-                      <span>{tSellerDynamic(`seller.events.${ev.type}`)}</span>
-                      <span className="text-xs text-slate-500">
-                        {formatTashkentDateTime(ev.createdAt)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </details>
         </div>
 
         <div className="space-y-4">
@@ -521,6 +495,32 @@ async function OrderDetailContent({
 
         </div>
         </div>
+          <details className="rounded-xl border border-slate-200 bg-white px-4 py-3 lg:px-5">
+            <summary className="flex min-h-8 cursor-pointer items-center text-sm font-medium text-slate-700">
+              {tSeller("seller.orderDetail.timelineTitle")}
+            </summary>
+            <div className="mt-3">
+              {order.events.length === 0 ? (
+                <p className="text-sm text-slate-500">
+                  {tSeller("seller.orderDetail.emptyTimeline")}
+                </p>
+              ) : (
+                <ul className="space-y-2 text-sm">
+                  {order.events.map((ev) => (
+                    <li
+                      key={ev.id}
+                      className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5"
+                    >
+                      <span>{tSellerDynamic(`seller.events.${ev.type}`)}</span>
+                      <span className="text-xs text-slate-500">
+                        {formatTashkentDateTime(ev.createdAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </details>
       </div>
     </SellerShell>
   );
