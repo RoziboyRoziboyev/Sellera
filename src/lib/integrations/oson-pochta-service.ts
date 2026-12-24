@@ -617,6 +617,29 @@ export async function disconnectOsonPochta(
     return { ok: true };
   }
 
+  // Fix #9a: haqiqiy ochiq jo'natma bor do'konda "Uzish" rad etiladi
+  const { count: openRealCount, error: openErr } = await db
+    .from("pochta_shipments")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", workspaceId)
+    .eq("is_test", false)
+    .in("state", ["creating", "active"]);
+
+  if (openErr) {
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: `Ochiq jo'natmalarni tekshirishda xato: ${openErr.message}`,
+    };
+  }
+  if ((openRealCount ?? 0) > 0) {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: "Avval ochiq jo'natmalarni yakunlang",
+    };
+  }
+
   if (existing.secret_id) {
     try {
       await writeVaultJson(db, workspaceId, String(existing.secret_id), {});
@@ -658,6 +681,147 @@ export async function disconnectOsonPochta(
   });
 
   return { ok: true };
+}
+
+export async function setOsonPochtaAutoDeliver(
+  db: SupabaseClient,
+  actorEmail: string,
+  options: {
+    workspaceId: string;
+    autoDeliver: boolean;
+  },
+): Promise<{ ok: true; autoDeliver: boolean } | MutationFailure> {
+  const { data: existing, error: loadErr } = await db
+    .from("integrations")
+    .select("id, status, config, secret_id")
+    .eq("workspace_id", options.workspaceId)
+    .eq("provider", "oson_pochta")
+    .maybeSingle();
+
+  if (loadErr) {
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: `Oson Pochta integratsiyasini o'qishda xato: ${loadErr.message}`,
+    };
+  }
+  if (!existing || existing.status === "disabled") {
+    return {
+      ok: false,
+      code: "VALIDATION",
+      error: "Avval Oson Pochta integratsiyasini ulang",
+    };
+  }
+
+  const prevCfg =
+    existing.config &&
+    typeof existing.config === "object" &&
+    !Array.isArray(existing.config)
+      ? (existing.config as Record<string, unknown>)
+      : {};
+  const nextValue = Boolean(options.autoDeliver);
+
+  // Item 11: auto_deliver ni yoqish faqat "Ulangan" holatida mumkin (o'chirish har doim mumkin)
+  if (nextValue) {
+    const hasSecretId = Boolean(existing.secret_id);
+    const visibleState = computeOsonPochtaVisibleState({
+      status: String(existing.status),
+      hasSecretId,
+      hasApiKey: hasSecretId && prevCfg.has_api_key === true,
+      keyVerifiedAt:
+        typeof prevCfg.key_verified_at === "string"
+          ? prevCfg.key_verified_at
+          : null,
+      hasWebhookSecret: hasSecretId && prevCfg.has_webhook_secret === true,
+    });
+    if (visibleState !== "connected") {
+      return {
+        ok: false,
+        code: "VALIDATION",
+        error: "auto_deliver faqat Oson Pochta to'liq ulanganda yoqiladi",
+      };
+    }
+  }
+
+  const prevValue = prevCfg.auto_deliver === true;
+
+  const { data: patched, error: patchErr } = await db.rpc(
+    "patch_integration_config",
+    {
+      p_integration_id: existing.id,
+      p_workspace_id: options.workspaceId,
+      p_patch: { auto_deliver: nextValue },
+    },
+  );
+  if (patchErr || patched === false) {
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: `auto_deliver yangilashda xato: ${patchErr?.message ?? "yangilanmadi"}`,
+    };
+  }
+
+  await writeAdminAuditLog(db, {
+    actorEmail,
+    action: "oson_pochta.auto_deliver_changed",
+    entityType: "workspace",
+    entityId: options.workspaceId,
+    workspaceId: options.workspaceId,
+    before: { auto_deliver: prevValue },
+    after: { auto_deliver: nextValue },
+  });
+
+  return { ok: true, autoDeliver: nextValue };
+}
+
+export async function detachPochtaShipmentAdmin(
+  db: SupabaseClient,
+  actorEmail: string,
+  options: {
+    workspaceId: string;
+    orderId: string;
+  },
+): Promise<{ ok: true; shipmentId: string } | MutationFailure> {
+  const { data, error } = await db.rpc("detach_pochta_shipment", {
+    p_workspace_id: options.workspaceId,
+    p_order_id: options.orderId,
+    p_actor: `admin:${actorEmail}`,
+  });
+
+  if (error) {
+    if (error.message.includes("NO_OPEN_SHIPMENT")) {
+      return {
+        ok: false,
+        code: "CONFLICT",
+        error: "Bu buyurtmada ochiq pochta jo'natmasi topilmadi",
+      };
+    }
+    if (error.message.includes("ORDER_NOT_FOUND")) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        error: "Buyurtma topilmadi",
+      };
+    }
+    return {
+      ok: false,
+      code: "DB_ERROR",
+      error: `Pochtadan ajratishda xato: ${error.message}`,
+    };
+  }
+
+  const shipmentId = String(data);
+  await writeAdminAuditLog(db, {
+    actorEmail,
+    action: "oson_pochta.shipment_detached",
+    entityType: "order",
+    entityId: options.orderId,
+    workspaceId: options.workspaceId,
+    before: { state: "open" },
+    after: { state: "failed", error_code: "detached", shipment_id: shipmentId },
+  });
+
+  return { ok: true, shipmentId };
 }
 
 /**

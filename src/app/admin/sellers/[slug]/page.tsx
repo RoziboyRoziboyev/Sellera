@@ -8,6 +8,7 @@ import { SellerAtmosCard } from "@/components/admin/SellerAtmosCard";
 import { SellerEditForm } from "@/components/admin/SellerEditForm";
 import { SellerMembersCard } from "@/components/admin/SellerMembersCard";
 import { SellerMetaCard } from "@/components/admin/SellerMetaCard";
+import { SellerOsonPochtaCard } from "@/components/admin/SellerOsonPochtaCard";
 import { SellerReadinessCard } from "@/components/admin/SellerReadinessCard";
 import { SellerTelegramCard } from "@/components/admin/SellerTelegramCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,6 +40,8 @@ const AUDIT_ACTION_KEYS: Record<string, AdminMessageKey> = {
   "oson_pochta.webhook_secret_saved": "admin.auditActions.osonPochtaWebhookSecretSaved",
   "oson_pochta.test_mode_changed": "admin.auditActions.osonPochtaTestModeChanged",
   "oson_pochta.disconnected": "admin.auditActions.osonPochtaDisconnected",
+  "oson_pochta.auto_deliver_changed": "admin.auditActions.osonPochtaAutoDeliverChanged",
+  "oson_pochta.shipment_detached": "admin.auditActions.osonPochtaShipmentDetached",
 };
 
 function summarizeJsonDiff(
@@ -286,74 +289,85 @@ async function SellerDetailContent({ params }: AdminSellerDetailPageProps) {
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-slate-900">
-              {tAdmin("admin.sellers.detail.osonPochta.title")}
-            </h2>
-            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-              {tAdmin("admin.sellers.detail.osonPochta.readOnlyTag")}
-            </span>
-          </div>
-          <div className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-500">
-                {tAdmin("admin.sellers.detail.osonPochta.statusLabel")}
-              </span>
-              <span className="font-medium">
-                {osonPochta.visibleState === "connected"
-                  ? tAdmin("admin.sellers.detail.osonPochta.statusConnected")
-                  : osonPochta.visibleState === "verifying_key"
-                    ? tAdmin("admin.sellers.detail.osonPochta.statusVerifying")
-                    : osonPochta.visibleState === "waiting_webhook_secret"
-                      ? tAdmin(
-                          "admin.sellers.detail.osonPochta.statusWaitingSecret",
-                        )
-                      : osonPochta.visibleState === "error"
-                        ? tAdmin("admin.sellers.detail.osonPochta.statusError")
-                        : osonPochta.visibleState === "disabled"
-                          ? tAdmin(
-                              "admin.sellers.detail.osonPochta.statusDisabled",
-                            )
-                          : tAdmin(
-                              "admin.sellers.detail.osonPochta.statusNotConnected",
-                            )}
-              </span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-500">
-                {tAdmin("admin.sellers.detail.osonPochta.testModeLabel")}
-              </span>
-              <span className="font-medium">
-                {osonPochta.testMode
-                  ? tAdmin("admin.sellers.detail.osonPochta.testModeOn")
-                  : tAdmin("admin.sellers.detail.osonPochta.testModeOff")}
-              </span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-500">
-                {tAdmin("admin.sellers.detail.osonPochta.unitWeightLabel")}
-              </span>
-              <span className="font-mono text-xs">
-                {osonPochta.unitWeightG !== null
-                  ? tAdmin("admin.sellers.detail.osonPochta.unitWeightValue", {
-                      weight: osonPochta.unitWeightG,
-                    })
-                  : "—"}
-              </span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-500">
-                {tAdmin("admin.sellers.detail.osonPochta.lastWebhookLabel")}
-              </span>
-              <span className="text-xs">
-                {osonPochta.lastWebhookAt
-                  ? formatTashkentDateTime(osonPochta.lastWebhookAt)
-                  : "—"}
-              </span>
-            </div>
-          </div>
-        </div>
+        <SellerOsonPochtaCard
+          workspaceId={workspace.id}
+          sellerSlug={workspace.slug}
+          visibleState={osonPochta.visibleState}
+          initialAutoDeliver={osonPochta.autoDeliver}
+          labels={{
+            title: tAdmin("admin.sellers.detail.osonPochta.title"),
+            adminTag: tAdmin("admin.sellers.detail.osonPochta.adminTag"),
+            statusLabel: tAdmin("admin.sellers.detail.osonPochta.statusLabel"),
+            statusText:
+              osonPochta.visibleState === "connected"
+                ? tAdmin("admin.sellers.detail.osonPochta.statusConnected")
+                : osonPochta.visibleState === "verifying_key"
+                  ? tAdmin("admin.sellers.detail.osonPochta.statusVerifying")
+                  : osonPochta.visibleState === "waiting_webhook_secret"
+                    ? tAdmin(
+                        "admin.sellers.detail.osonPochta.statusWaitingSecret",
+                      )
+                    : osonPochta.visibleState === "error"
+                      ? tAdmin("admin.sellers.detail.osonPochta.statusError")
+                      : osonPochta.visibleState === "disabled"
+                        ? tAdmin(
+                            "admin.sellers.detail.osonPochta.statusDisabled",
+                          )
+                        : tAdmin(
+                            "admin.sellers.detail.osonPochta.statusNotConnected",
+                          ),
+            testModeLabel: tAdmin(
+              "admin.sellers.detail.osonPochta.testModeLabel",
+            ),
+            testModeText: osonPochta.testMode
+              ? tAdmin("admin.sellers.detail.osonPochta.testModeOn")
+              : tAdmin("admin.sellers.detail.osonPochta.testModeOff"),
+            unitWeightLabel: tAdmin(
+              "admin.sellers.detail.osonPochta.unitWeightLabel",
+            ),
+            unitWeightText:
+              osonPochta.unitWeightG !== null
+                ? tAdmin("admin.sellers.detail.osonPochta.unitWeightValue", {
+                    weight: osonPochta.unitWeightG,
+                  })
+                : "—",
+            lastWebhookLabel: tAdmin(
+              "admin.sellers.detail.osonPochta.lastWebhookLabel",
+            ),
+            lastWebhookText: osonPochta.lastWebhookAt
+              ? formatTashkentDateTime(osonPochta.lastWebhookAt)
+              : "—",
+            autoDeliverLabel: tAdmin(
+              "admin.sellers.detail.osonPochta.autoDeliverLabel",
+            ),
+            autoDeliverOn: tAdmin(
+              "admin.sellers.detail.osonPochta.autoDeliverOn",
+            ),
+            autoDeliverOff: tAdmin(
+              "admin.sellers.detail.osonPochta.autoDeliverOff",
+            ),
+            enableButton: tAdmin(
+              "admin.sellers.detail.osonPochta.enableButton",
+            ),
+            disableButton: tAdmin(
+              "admin.sellers.detail.osonPochta.disableButton",
+            ),
+            enableConfirm: tAdmin(
+              "admin.sellers.detail.osonPochta.enableConfirm",
+            ),
+            disableConfirm: tAdmin(
+              "admin.sellers.detail.osonPochta.disableConfirm",
+            ),
+            confirmYes: tAdmin("admin.sellers.detail.osonPochta.confirmYes"),
+            cancel: tAdmin("admin.sellers.detail.osonPochta.cancel"),
+            saving: tAdmin("admin.sellers.detail.osonPochta.saving"),
+            savedOn: tAdmin("admin.sellers.detail.osonPochta.savedOn"),
+            savedOff: tAdmin("admin.sellers.detail.osonPochta.savedOff"),
+            networkError: tAdmin(
+              "admin.sellers.detail.osonPochta.networkError",
+            ),
+          }}
+        />
 
         <SellerMembersCard
           workspaceId={workspace.id}

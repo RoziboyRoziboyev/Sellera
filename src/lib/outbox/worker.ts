@@ -26,7 +26,8 @@ import {
 import {
   createSupabasePochtaStore,
   handlePochtaOutbox,
-  markPochtaGeoDeadIfCurrent,
+  markPochtaRowDead,
+  POCHTA_CREATE_CANCEL_MAX_ATTEMPTS,
   SUPPORTED_POCHTA_OUTBOX_TOPICS,
   type PochtaHandlerDeps,
 } from "@/lib/outbox/handlers/pochta";
@@ -57,6 +58,7 @@ export interface OutboxWorkerStore extends TelegramHandlerStore {
     },
   ): Promise<{ status: string } | null>;
   findPendingIdsForOrder(orderId: string, topics: string[]): Promise<number[]>;
+  enqueueStalePochtaSyncs?(limit?: number): Promise<number>;
 }
 
 export interface OutboxRunStats {
@@ -219,6 +221,96 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
         excludeOrderId: String(order.id),
       });
 
+      // Fix #13: pochta so'rovi xato bersa, log yozib pochta ma'lumotisiz davom etamiz (lid xabari to'xtamasin!)
+      let pochtaContext: TelegramOrderBundle["pochta"] = null;
+      try {
+        const [intRes, shipRes] = await Promise.all([
+          db
+            .from("integrations")
+            .select("status, config")
+            .eq("workspace_id", workspaceId)
+            .eq("provider", "oson_pochta")
+            .maybeSingle(),
+          db
+            .from("pochta_shipments")
+            .select("id, external_ref, state, tracking, pochta_status, is_test, error_code")
+            .eq("workspace_id", workspaceId)
+            .eq("order_id", orderId)
+            .order("seq", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+        ]);
+
+        if (intRes.error) throw new Error(intRes.error.message);
+        if (shipRes.error) throw new Error(shipRes.error.message);
+
+        const cfg =
+          intRes.data?.config &&
+          typeof intRes.data.config === "object" &&
+          !Array.isArray(intRes.data.config)
+            ? (intRes.data.config as Record<string, unknown>)
+            : {};
+        const connected =
+          intRes.data?.status === "connected" &&
+          typeof cfg.key_verified_at === "string" &&
+          cfg.key_verified_at.trim().length > 0 &&
+          cfg.has_webhook_secret === true;
+        const testMode = cfg.test_mode !== false;
+        const autoDeliver = cfg.auto_deliver === true;
+
+        let cancelPending = false;
+        if (shipRes.data && String(shipRes.data.state) === "active") {
+          const { data: pendingCancels, error: cancelErr } = await db
+            .from("outbox")
+            .select("id, payload")
+            .eq("workspace_id", workspaceId)
+            .eq("order_id", orderId)
+            .eq("topic", "pochta.cancel")
+            .in("status", ["pending", "processing"])
+            .limit(5);
+          if (cancelErr) throw new Error(cancelErr.message);
+          const shipId = String(shipRes.data.id);
+          cancelPending = (pendingCancels ?? []).some(
+            (r) =>
+              r.payload &&
+              typeof r.payload === "object" &&
+              (r.payload as Record<string, unknown>).shipment_id === shipId,
+          );
+        }
+
+        if (connected || shipRes.data) {
+          pochtaContext = {
+            connected,
+            testMode,
+            autoDeliver,
+            cancelPending,
+            shipment: shipRes.data
+              ? {
+                  id: String(shipRes.data.id),
+                  externalRef: String(shipRes.data.external_ref),
+                  state: String(shipRes.data.state),
+                  tracking: shipRes.data.tracking
+                    ? String(shipRes.data.tracking)
+                    : null,
+                  pochtaStatus: shipRes.data.pochta_status
+                    ? String(shipRes.data.pochta_status)
+                    : null,
+                  isTest: Boolean(shipRes.data.is_test),
+                  errorCode: shipRes.data.error_code
+                    ? String(shipRes.data.error_code)
+                    : null,
+                }
+              : null,
+          };
+        }
+      } catch (pochtaErr) {
+        console.error(
+          "[outbox] getOrderBundle pochta context xatosi:",
+          pochtaErr instanceof Error ? pochtaErr.message : "Noma'lum xato",
+        );
+        pochtaContext = null;
+      }
+
       return {
         workspace: {
           id: String(ws.id),
@@ -270,7 +362,18 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
         })),
         sendOutboxStatus: sendRow?.status ? String(sendRow.status) : null,
         customerHistory,
+        pochta: pochtaContext,
       };
+    },
+
+    async enqueueStalePochtaSyncs(limit = 5) {
+      const { data, error } = await db.rpc("enqueue_stale_pochta_syncs", {
+        p_limit: limit,
+      });
+      if (error) {
+        throw new Error(`enqueue_stale_pochta_syncs xatosi: ${error.message}`);
+      }
+      return typeof data === "number" ? data : Number(data ?? 0);
     },
 
     async setTelegramMessageId(workspaceId, orderId, messageId) {
@@ -307,7 +410,12 @@ async function processSingleRow(
       store: capiStore ?? createSupabaseCapiStore(),
       now,
     });
-  } else if (row.topic === "pochta.geo") {
+  } else if (
+    row.topic === "pochta.geo" ||
+    row.topic === "pochta.create" ||
+    row.topic === "pochta.cancel" ||
+    row.topic === "pochta.sync"
+  ) {
     res = await handlePochtaOutbox(row, {
       store: pochtaDeps?.store ?? createSupabasePochtaStore(),
       fetchImpl: pochtaDeps?.fetchImpl,
@@ -335,15 +443,24 @@ async function processSingleRow(
     return "done";
   }
 
+  // Item 8: pochta.create va pochta.cancel max 5 urinish (~15 daq), 5-sida forceDead
+  const isShortPochtaTopic =
+    row.topic === "pochta.create" || row.topic === "pochta.cancel";
+  const forceDead =
+    Boolean(res.forceDead) ||
+    (isShortPochtaTopic &&
+      res.countAttempt !== false &&
+      row.attempts + 1 >= POCHTA_CREATE_CANCEL_MAX_ATTEMPTS);
+
   const failRes = await store.fail(row.id, res.error, {
     retryAfterSec: res.retryAfterSec,
     countAttempt: res.countAttempt,
-    forceDead: res.forceDead,
+    forceDead,
   });
   if (failRes?.status === "dead") {
-    if (row.topic === "pochta.geo") {
+    if (row.topic.startsWith("pochta.")) {
       try {
-        await markPochtaGeoDeadIfCurrent(
+        await markPochtaRowDead(
           row,
           pochtaDeps?.store ?? createSupabasePochtaStore(),
         );
@@ -495,6 +612,17 @@ export async function runOutboxWorker(options?: {
   let retried = 0;
   let dead = 0;
 
+  // Fix #13: 6 soatlik zaxira sinxronlash xatosi worker'ni to'xtatmasin
+  if (options?.runPochta !== false && store.enqueueStalePochtaSyncs) {
+    try {
+      await store.enqueueStalePochtaSyncs(5);
+    } catch (err) {
+      captureServerException(err, {
+        tags: { source: "outbox", phase: "enqueue_stale_pochta_syncs" },
+      });
+    }
+  }
+
   while (now() - startedAt < maxDurationMs) {
     const rows = await store.claim(
       [...SUPPORTED_OUTBOX_TOPICS],
@@ -550,7 +678,7 @@ export async function runOutboxWorker(options?: {
         ),
       onRowDead: async (row) => {
         try {
-          await markPochtaGeoDeadIfCurrent(
+          await markPochtaRowDead(
             row,
             options?.pochtaDeps?.store ?? createSupabasePochtaStore(),
           );

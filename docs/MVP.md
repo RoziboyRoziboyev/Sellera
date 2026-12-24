@@ -35,7 +35,7 @@
 
 ### 1.2. Kirmaydi (keyingi bosqich)
 
-Sotuvchi paneli va ro'yxatdan o'tish · voronka muharriri (sotuvchi uchun) · Click/Payme to'g'ridan-to'g'ri · Oson Pochta · Exit-intent oynasi · A/B test · ROAS analitikasi · amoCRM/Bitrix24 · obuna to'lovi · ru/en tillar · o'z domeni · SMS.
+Sotuvchi paneli va ro'yxatdan o'tish · voronka muharriri (sotuvchi uchun) · Click/Payme to'g'ridan-to'g'ri · Oson Pochta integrator/PVZ/yorliq (1-bosqich kalit bilan M30 da qo'shildi) · Exit-intent oynasi · A/B test · ROAS analitikasi · amoCRM/Bitrix24 · obuna to'lovi · ru/en tillar · o'z domeni · SMS.
 
 *(Eslatma: 1.2-bo'limdagi "sotuvchi paneli va voronka muharriri" tashqarida qoladi; **Asoschi paneli (M11)** esa faqat platforma egasi uchun ichki boshqaruv/ko'rish paneli bo'lib, sotuvchilar uchun emas va bu ro'yxatga zid emas.)*
 
@@ -318,7 +318,7 @@ Holat emojilari: 🟡 lid · 🧾 to'lov sahifasida · 🔴 tashlab ketilgan · 
 | Prepaid (custom) | predoplata to'landi | — | ✅ | predoplata |
 | Purchase | to'liq onlayn to'lov yoki COD `delivered` | ✅ (onlayn result sahifasi) | ✅ | jami |
 
-COD buyurtma uchun Purchase — operator Telegram'da `delivered` belgilaganda (keyinchalik Oson Pochta orqali) yuboriladi (`event_time = delivered_at`, `custom_data.payment_method = 'cod'`). `event_id = "<order_id>:Purchase"` bo'lgani uchun onlayn Purchase bilan dublikat ketmaydi.
+COD buyurtma uchun Purchase — operator Telegram'da `delivered` belgilaganda yoki Oson Pochta `pochta.sync` `delivered` signalida (`auto_deliver = true`, to'liq topshirish va `cod_amount` mos kelganda `apply_fulfillment_action` orqali) yuboriladi (`event_time = delivered_at`, `custom_data.payment_method = 'cod'`). `event_id = "<order_id>:Purchase"` bo'lgani uchun onlayn Purchase bilan dublikat ketmaydi.
 
 `user_data`: `ph` = sha256('998901234567'), `fn` = sha256(ism, kichik harf), `external_id` = sha256(customer_id), `country` = sha256('uz'), `client_ip_address`, `client_user_agent`, `fbc`, `fbp`. `fbc` bo'lmasa va `fbclid` bo'lsa: `fb.1.<ms>.<fbclid>`. `event_time` — hodisa haqiqiy vaqti; 7 kundan eski bo'lsa yuborilmaydi (`skipped`). `test_event_code` env orqali.
 
@@ -704,3 +704,12 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] `POST /api/webhooks/osonpochta/[integrationId]`: 4 KB/16 KB `readWebhookBody`, `X-Oson-Signature` (`HMAC-SHA256`, 300 s replay, timing-safe, xom tana), `patch_integration_config` orqali atomik `last_webhook_at`; PR-A da buyurtmalarga tegmaydi.
 - [ ] `src/lib/integrations/pochta-districts.ts`: apostrof/bo'shliq/registr farqsiz, faqat `active = true` va mos viloyat nomi bilan, `shahri` va `tumani` farqlanadi (`kind` dan yasalmaydi), noaniq/topilmagan → `null`; `/admin/health` da topilmagan tumanlar ro'yxati.
 - [ ] `0001`…`0024` + `smoke_m30a.sql` o'tadi; `EXPECTED_SCHEMA_VERSION = 24`; `pochta_districts` va yangi RPC'lar `anon`/`authenticated` ga yopiq; yangi npm paket yo'q.
+
+### M30 (PR-B) — Oson Pochta jo'natmalari va holat sinxroni (`0025_m30b_pochta_shipments.sql`)
+
+- [ ] `public.pochta_shipments` jadvali (RLS, `anon`/`authenticated` yopiq, mijoz shaxsiy ma'lumotlarisiz, `unique (order_id) where state in ('creating','active')`, `unique (workspace_id, external_ref)`, `attempt_no`, `https://%` `tracking_url`) va `orders_guard_active_pochta_shipment` triggeri (`SHIPMENT_ACTIVE`).
+- [ ] Telegram guruhda `📮 Pochtaga berish` / `📮 Qayta urinish` (`pochta:<uuid>`) va `↩️ Pochtadan bekor qilish` (`pcancel:<uuid>`) tugmalari (`SINOV` belgisi bilan sinov rejimida); Oson Pochta ulanmagan do'konda karta va klaviatura o'zgarmaydi.
+- [ ] `pochta.create` (`GET ?external_ref` qidiruv → `POST /cabinet/shipments`, `Idempotency-Key: <id>:<attempt_no>`, 6 s byudjet / `< 3 s` da POST siz retry, `409 duplicate_external_ref` → 1 marta qidiruv → `ref_taken`), `pochta.cancel` (`reason: "Sotuvchi bekor qildi"`, `already_cancelled`/`not_cancellable`/`dead`), `pochta.sync` (webhook faqat signal + 6 soatlik zaxira `enqueue_stale_pochta_syncs(5)`, top-level `partial_at`, `404 remote_not_found`).
+- [ ] `apply_fulfillment_action` ga faqat `'pochta:%'` actor sharti qo'shildi (`diff` 0014 bilan 1 qator); `apply_pochta_status` da `state` = posilka holati, `auto_deliver` default `false` (faqat `/admin/sellers/[slug]` da asoschi boshqaradi), `PRICE_MISMATCH` ichki blokda ushlanadi, `PAYMENT_IN_PROGRESS` rollback/retry.
+- [ ] `/admin/orders/[number]` va `/kabinet/buyurtmalar/[number]` da `OrderPochtaCard`; asoschi uchun ikki bosqichli `"Pochtadan ajratish"` (`error_code = 'detached'`); `/admin/pilot` da `"Pochta orqali"` statistikasi.
+- [ ] `0001`…`0025` + `smoke_m30b.sql` o'tadi; `EXPECTED_SCHEMA_VERSION = 25`; yangi npm paket yo'q.

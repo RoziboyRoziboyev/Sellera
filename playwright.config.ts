@@ -21,7 +21,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `npm run dev -- --port ${port}`,
-    port,
+    url: `http://localhost:${port}/shop/test`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {

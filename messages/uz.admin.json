@@ -359,6 +359,7 @@
         },
         "osonPochta": {
           "title": "Oson Pochta",
+          "adminTag": "Asoschi boshqaruvi",
           "readOnlyTag": "Faqat ko'rish",
           "statusLabel": "Holat",
           "statusConnected": "Ulangan",
@@ -372,7 +373,39 @@
           "testModeOff": "O'chiq",
           "unitWeightLabel": "1 dona vazni",
           "unitWeightValue": "{weight} g",
-          "lastWebhookLabel": "Oxirgi webhook"
+          "lastWebhookLabel": "Oxirgi webhook",
+          "autoDeliverLabel": "Avtomatik yetkazildi (auto_deliver)",
+          "autoDeliverOn": "Yoniq",
+          "autoDeliverOff": "O'chiq",
+          "enableButton": "Yoqish",
+          "disableButton": "O'chirish",
+          "enableConfirm": "auto_deliver yoqilsa, Oson Pochta delivered deganda to'lov va Meta Purchase avtomatik yoziladi. Faqat Oson Pochta 1-savolga javob bergach va inson dasturchi tekshiruvidan keyin yoqing!",
+          "disableConfirm": "auto_deliver o'chirilsa, delivered holati kartada ko'rinadi, lekin to'lov va Purchase ni operator tasdiqlaydi.",
+          "confirmYes": "Ha, tasdiqlayman",
+          "cancel": "Bekor qilish",
+          "saving": "Saqlanmoqda…",
+          "savedOn": "auto_deliver yoqildi",
+          "savedOff": "auto_deliver o'chirildi",
+          "networkError": "Tarmoq xatosi"
+        },
+        "pochtaCard": {
+          "title": "Oson Pochta jo'natmasi",
+          "testBadge": "SINOV",
+          "externalRefLabel": "Tashqi kod",
+          "trackingLabel": "Trek raqam",
+          "stateLabel": "Posilka holati",
+          "pochtaStatusLabel": "Oson Pochta holati",
+          "lastSyncedLabel": "Oxirgi tekshiruv",
+          "errorLabel": "Xato",
+          "openTrackingLink": "Kuzatish",
+          "detachButton": "Pochtadan ajratish",
+          "detachWarning": "Diqqat: Oson Pochtadagi jo'natma bekor bo'lmaydi. Bu faqat Sellera buyurtmasini qulfdan chiqaradi.",
+          "detachConfirmButton": "Ha, pochtadan ajratish",
+          "detachCancelButton": "Bekor qilish",
+          "detachBusy": "Ajratilmoqda…",
+          "detachDone": "Buyurtma pochtadan ajratildi",
+          "networkError": "Tarmoq xatosi",
+          "openShipmentAddressHint": "Ochiq pochta jo'natmasi bor — manzilni tahrirlash uchun avval jo'natmani bekor qiling."
         }
       }
     },
@@ -531,7 +564,9 @@
       "osonPochtaSaved": "Oson Pochta sozlamalari",
       "osonPochtaWebhookSecretSaved": "Oson Pochta webhook siri",
       "osonPochtaTestModeChanged": "Oson Pochta sinov rejimi",
-      "osonPochtaDisconnected": "Oson Pochta uzildi"
+      "osonPochtaDisconnected": "Oson Pochta uzildi",
+      "osonPochtaAutoDeliverChanged": "Oson Pochta auto_deliver",
+      "osonPochtaShipmentDetached": "Buyurtma pochtadan ajratildi"
     },
     "health": {
       "title": "Tizim holati",
@@ -710,6 +745,12 @@
         "expensive": "Qimmat",
         "duplicate": "Takroriy / xato",
         "other": "Boshqa"
+      },
+      "pochtaStats": {
+        "title": "Pochta orqali",
+        "total": "Jo'natmalar",
+        "delivered": "Yetkazildi",
+        "returned": "Qaytdi"
       }
     },
     "stages": {

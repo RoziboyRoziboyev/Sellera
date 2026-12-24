@@ -20,6 +20,7 @@ import {
   renderLateReplyMessage,
   renderOrderMessage,
   type TelegramOrderAuditEvent,
+  type TelegramOrderPochtaContext,
 } from "@/lib/telegram/render";
 import { renderDailyDigest, renderOpsDigest } from "@/lib/telegram/digest";
 
@@ -82,6 +83,7 @@ export interface TelegramOrderBundle {
   offerTitle: string | null;
   auditEvents: TelegramOrderAuditEvent[];
   customerHistory?: CustomerOrderHistory | null;
+  pochta?: TelegramOrderPochtaContext | null;
   sendOutboxStatus: string | null;
 }
 
@@ -146,6 +148,7 @@ function toRenderInput(bundle: TelegramOrderBundle, nowMs: number) {
     createdAt: bundle.order.createdAt,
     auditEvents: bundle.auditEvents,
     customerHistory: bundle.customerHistory ?? null,
+    pochta: bundle.pochta ?? null,
     now: nowMs,
   };
 }
@@ -267,6 +270,21 @@ export function renderOpsAlertMessage(
         ? "Tasdiqlash bosilganda"
         : "Yetkazildi bosilganda";
     return `⚠️ Summa mos kelmadi — #${orderNumber ?? "?"} (${shopSlug}). ${actionLabel} bazada summa invarianti buzildi, buyurtma o'zgarmadi. RUNBOOK: PRICE_MISMATCH.`;
+  }
+  if (alert === "pochta_price_mismatch") {
+    return `⚠️ Oson Pochta summa/qisman topshirish farqi — #${orderNumber ?? "?"} (${shopSlug}). Buyurtma delivered qilinmadi, qo'lda tekshiring.\n${orderLink}`;
+  }
+  if (alert === "pochta_ref_mismatch") {
+    return `⚠️ Oson Pochta external_ref tafovuti — #${orderNumber ?? "?"} (${shopSlug}). Mavjud jo'natma mos kelmadi, qo'lda tekshiring.\n${orderLink}`;
+  }
+  if (alert === "pochta_outcome_conflict") {
+    return `⚠️ Oson Pochta yakuniy holat ziddiyati — #${orderNumber ?? "?"} (${shopSlug}). Buyurtma va pochta yakuni farq qildi.\n${orderLink}`;
+  }
+  if (alert === "pochta_remote_not_found") {
+    return `⚠️ Oson Pochta jo'natmasi topilmadi (404) — #${orderNumber ?? "?"} (${shopSlug}).\n${orderLink}`;
+  }
+  if (alert === "pochta_test_mismatch") {
+    return `⚠️ Oson Pochta sinov rejimi tafovuti (is_test) — #${orderNumber ?? "?"} (${shopSlug}). Buyurtma o'zgarmadi.\n${orderLink}`;
   }
   if (alert === "job_failed") {
     const jobKey =

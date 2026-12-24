@@ -11,7 +11,9 @@ import {
   StatusBadge,
 } from "@/components/panel/StatusBadge";
 import { OrderAddressCard } from "@/components/admin/OrderAddressCard";
+import { OrderPochtaCard } from "@/components/panel/OrderPochtaCard";
 import { SellerShell } from "@/components/seller/SellerShell";
+import { isOpenPochtaShipmentState } from "@/lib/integrations/oson-pochta-shipments";
 import { updateSellerOrderAddressAction } from "@/lib/seller/actions";
 import { adminOrderNumberSchema } from "@/lib/admin/filters";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
@@ -307,6 +309,12 @@ async function OrderDetailContent({
           district={order.district}
           address={order.address}
           comment={order.comment}
+          hasOpenPochtaShipment={isOpenPochtaShipmentState(
+            order.pochtaShipment?.state,
+          )}
+          openPochtaShipmentHint={tSeller(
+            "seller.orders.openShipmentAddressHint",
+          )}
           onSave={updateSellerOrderAddressAction}
           labels={{
             title: tSeller("seller.addressCard.title"),
@@ -329,6 +337,38 @@ async function OrderDetailContent({
             networkError: tSeller("seller.addressCard.networkError"),
           }}
         />
+
+        {order.pochtaShipment ? (
+          <OrderPochtaCard
+            shipment={order.pochtaShipment}
+            lastSyncedFormatted={
+              order.pochtaShipment.lastSyncedAt
+                ? formatTashkentDateTime(order.pochtaShipment.lastSyncedAt)
+                : null
+            }
+            labels={{
+              title: tSeller("seller.connections.pochtaCard.title"),
+              testBadge: tSeller("seller.connections.pochtaCard.testBadge"),
+              externalRefLabel: tSeller(
+                "seller.connections.pochtaCard.externalRefLabel",
+              ),
+              trackingLabel: tSeller(
+                "seller.connections.pochtaCard.trackingLabel",
+              ),
+              stateLabel: tSeller("seller.connections.pochtaCard.stateLabel"),
+              pochtaStatusLabel: tSeller(
+                "seller.connections.pochtaCard.pochtaStatusLabel",
+              ),
+              lastSyncedLabel: tSeller(
+                "seller.connections.pochtaCard.lastSyncedLabel",
+              ),
+              errorLabel: tSeller("seller.connections.pochtaCard.errorLabel"),
+              openTrackingLink: tSeller(
+                "seller.connections.pochtaCard.openTrackingLink",
+              ),
+            }}
+          />
+        ) : null}
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Card>

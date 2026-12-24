@@ -296,6 +296,9 @@ async function ConnectionsContent() {
                 disconnectedMsg: tSeller(
                   "seller.connections.osonPochta.disconnectedMsg",
                 ),
+                replaceKeyOpenWarning: tSeller(
+                  "seller.connections.osonPochta.replaceKeyOpenWarning",
+                ),
               },
             }}
           />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy } from "lucide-react";
 import { StatusBadge, type BadgeTone } from "@/components/panel/StatusBadge";
@@ -24,6 +24,9 @@ import {
   setSellerOsonPochtaTestModeAction,
 } from "@/lib/seller/actions";
 import type { SellerConnectionsData } from "@/lib/seller/queries";
+
+export const POCHTA_VERIFY_POLL_INTERVAL_MS = 15_000;
+export const POCHTA_VERIFY_MAX_POLLS = 12; // 3 daqiqa
 
 export const META_AD_URL_PARAMETERS =
   "utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&utm_term={{adset.name}}&fb_campaign_id={{campaign.id}}&fb_adset_id={{adset.id}}&fb_ad_id={{ad.id}}";
@@ -156,6 +159,7 @@ export interface ConnectionsLabels {
     confirmDisconnect: string;
     cancel: string;
     disconnectedMsg: string;
+    replaceKeyOpenWarning: string;
   };
 }
 
@@ -275,6 +279,21 @@ export function ConnectionsClient({
   const [opConfirmDisconnect, setOpConfirmDisconnect] = useState(false);
   const [opBusy, setOpBusy] = useState(false);
   const [opMsg, setOpMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Task 4a: "Kalit tekshirilmoqda" turganda har 15 soniyada ko'pi bilan 3 daqiqa yangilash
+  const isPochtaVerifying = initial.osonPochta.visibleState === "verifying_key";
+  useEffect(() => {
+    if (!isPochtaVerifying) return;
+    let pollCount = 0;
+    const timer = setInterval(() => {
+      pollCount += 1;
+      router.refresh();
+      if (pollCount >= POCHTA_VERIFY_MAX_POLLS) {
+        clearInterval(timer);
+      }
+    }, POCHTA_VERIFY_POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [isPochtaVerifying, router]);
 
   async function handleRegenerateTg() {
     setTgBusy(true);
@@ -1220,6 +1239,11 @@ export function ConnectionsClient({
                     placeholder={labels.osonPochta.apiKeyPlaceholder}
                   />
                 )}
+                {opReplacingKey && initial.osonPochta.openRealShipmentsCount > 0 ? (
+                  <p className="mt-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+                    {labels.osonPochta.replaceKeyOpenWarning}
+                  </p>
+                ) : null}
               </div>
 
               <div>

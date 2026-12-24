@@ -107,7 +107,8 @@
         "stage": "Bosqich",
         "payment": "To'lov",
         "fulfillment": "Holat"
-      }
+      },
+      "openShipmentAddressHint": "Ochiq pochta jo'natmasi bor — manzilni tahrirlash uchun avval jo'natmani bekor qiling."
     },
     "orderDetail": {
       "back": "Buyurtmalarga qaytish",
@@ -392,7 +393,19 @@
         "disconnectConfirm": "Oson Pochta ulanishi uziladi va saqlangan kalit/sir tozalanadi. Davom etasizmi?",
         "confirmDisconnect": "Ha, uzish",
         "cancel": "Bekor qilish",
-        "disconnectedMsg": "Oson Pochta uzildi"
+        "disconnectedMsg": "Oson Pochta uzildi",
+        "replaceKeyOpenWarning": "Diqqat: ochiq jo'natmalar bor. Yangi kalit ham shu Oson Pochta hisobiga tegishli bo'lishi kerak."
+      },
+      "pochtaCard": {
+        "title": "Oson Pochta jo'natmasi",
+        "testBadge": "SINOV",
+        "externalRefLabel": "Tashqi kod",
+        "trackingLabel": "Trek raqam",
+        "stateLabel": "Posilka holati",
+        "pochtaStatusLabel": "Oson Pochta holati",
+        "lastSyncedLabel": "Oxirgi tekshiruv",
+        "errorLabel": "Xato",
+        "openTrackingLink": "Kuzatish"
       }
     },
     "ads": {

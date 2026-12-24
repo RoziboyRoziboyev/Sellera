@@ -12,8 +12,11 @@ import {
 import { AdminPageSkeleton, AdminShell } from "@/components/admin/AdminShell";
 import { OrderAddressCard } from "@/components/admin/OrderAddressCard";
 import { OrderFulfillmentActions } from "@/components/admin/OrderFulfillmentActions";
+import { OrderPochtaCard } from "@/components/panel/OrderPochtaCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { detachAdminPochtaShipmentAction } from "@/lib/admin/actions";
 import { adminOrderNumberSchema } from "@/lib/admin/filters";
+import { isOpenPochtaShipmentState } from "@/lib/integrations/oson-pochta-shipments";
 import { getAdminOrderDetail } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
@@ -126,6 +129,12 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
         district={order.district}
         address={order.address}
         comment={order.customerComment}
+        hasOpenPochtaShipment={isOpenPochtaShipmentState(
+          detail.pochtaShipment?.state,
+        )}
+        openPochtaShipmentHint={tAdmin(
+          "admin.sellers.detail.pochtaCard.openShipmentAddressHint",
+        )}
         labels={{
           title: tAdmin("admin.orderDetail.addressCard.title"),
           missingBadge: tAdmin("admin.orderDetail.addressCard.missingBadge"),
@@ -159,6 +168,61 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
           networkError: tAdmin("admin.orderDetail.addressCard.networkError"),
         }}
       />
+
+      {detail.pochtaShipment ? (
+        <OrderPochtaCard
+          shipment={detail.pochtaShipment}
+          lastSyncedFormatted={
+            detail.pochtaShipment.lastSyncedAt
+              ? formatTashkentDateTime(detail.pochtaShipment.lastSyncedAt)
+              : null
+          }
+          detachInput={{
+            workspaceId: order.workspaceId,
+            orderId: order.id,
+            orderNumber: order.number,
+          }}
+          onDetach={detachAdminPochtaShipmentAction}
+          labels={{
+            title: tAdmin("admin.sellers.detail.pochtaCard.title"),
+            testBadge: tAdmin("admin.sellers.detail.pochtaCard.testBadge"),
+            externalRefLabel: tAdmin(
+              "admin.sellers.detail.pochtaCard.externalRefLabel",
+            ),
+            trackingLabel: tAdmin(
+              "admin.sellers.detail.pochtaCard.trackingLabel",
+            ),
+            stateLabel: tAdmin("admin.sellers.detail.pochtaCard.stateLabel"),
+            pochtaStatusLabel: tAdmin(
+              "admin.sellers.detail.pochtaCard.pochtaStatusLabel",
+            ),
+            lastSyncedLabel: tAdmin(
+              "admin.sellers.detail.pochtaCard.lastSyncedLabel",
+            ),
+            errorLabel: tAdmin("admin.sellers.detail.pochtaCard.errorLabel"),
+            openTrackingLink: tAdmin(
+              "admin.sellers.detail.pochtaCard.openTrackingLink",
+            ),
+            detachButton: tAdmin(
+              "admin.sellers.detail.pochtaCard.detachButton",
+            ),
+            detachWarning: tAdmin(
+              "admin.sellers.detail.pochtaCard.detachWarning",
+            ),
+            detachConfirmButton: tAdmin(
+              "admin.sellers.detail.pochtaCard.detachConfirmButton",
+            ),
+            detachCancelButton: tAdmin(
+              "admin.sellers.detail.pochtaCard.detachCancelButton",
+            ),
+            detachBusy: tAdmin("admin.sellers.detail.pochtaCard.detachBusy"),
+            detachDone: tAdmin("admin.sellers.detail.pochtaCard.detachDone"),
+            networkError: tAdmin(
+              "admin.sellers.detail.pochtaCard.networkError",
+            ),
+          }}
+        />
+      ) : null}
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="bg-white">
