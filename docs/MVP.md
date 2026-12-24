@@ -737,3 +737,12 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Operator izohi (500 belgi) va qayta aloqa vaqti (`set_order_followup`). Izoh matni hodisa, audit va Telegram'ga yozilmaydi, mijoz o'chirilganda o'chadi.
 - [ ] Telegram guruh ixtiyoriy: usiz ham sahifa yoqiladi, xabar `no_chat` bilan yopiladi va lid "yo'qolgan" sanalmaydi. Guruh keyin ulansa, oxirgi 24 soatdagi ochiq lidlar (ko'pi bilan 20 ta) guruhga boradi. M15 dagi "24 soat kutish" va M32 dagi "yoqish uchun guruh shart" o'rnini bosadi.
 - [ ] `apply_fulfillment_action` ga faqat `seller:%` actor sharti qo'shildi (`diff` 0025 bilan 1 shart).
+
+### M34 — Forma lidlari (`0028_m34_form_leads.sql`)
+
+- [ ] `/kabinet/ulanishlar` → "Forma lidlari": sahifa tanlanadi, maxfiy manzil bir marta ko'rinadi (bazada faqat sha256).
+- [ ] `POST /api/webhooks/leads/<id>/<kalit>`: Facebook `field_data`, tekis/ichma-ich JSON va form-urlencoded. Takror lid ikkinchi buyurtma ochmaydi.
+- [ ] Buyurtma `create_lead_order` orqali, sahifaning asosiy paketi narxida, `orders.source = 'form'`. "Tashlab ketilgan" bo'lmaydi, CAPI Lead yuborilmaydi (Meta o'zi sanagan).
+- [ ] Ochilmagan lid (raqam xato, sahifa yoqilmagan, muddat tugagan) `form_leads` da 30 kun turadi va kabinetda ko'rinadi.
+- [ ] `webhook_logs` ga faqat maydon nomlari yoziladi, qiymatlar yo'q (8-qoidadan ongli istisno).
+- [ ] "Facebook bilan ulash" (to'g'ridan-to'g'ri) keyingi modul: Meta ilovasi kerak. U ham `ingest_form_lead` dan foydalanadi.

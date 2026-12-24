@@ -707,3 +707,9 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 - Guruh ulanmagan do'konda yangi lid haqida push xabar yo'q: sotuvchi kabinetni ochib turishi kerak.
 - Kabinetdan "Yetkazildi" bosilsa pul olingan deb yoziladi va Meta'ga Purchase ketadi. Xato bosilgani ortga qaytmaydi (16-moduldagi tartib).
 - Migratsiya merge'dan OLDIN qo'llanadi: yangi kod `operator_note` va `callback_at` ustunlarini so'raydi.
+
+## 31. Forma lidlari (M34, `0028_m34_form_leads.sql`)
+
+- Sotuvchi: "Ulanishlar" → "Forma lidlari" → sahifa → "Manzil olish" → manzilni yuboraman.uz yoki Make'ning webhook maydoniga qo'yadi (POST, JSON).
+- Lid kelmasa: `webhook_logs` da `provider = 'lead_form'`. `not_found` — kalit eski yoki uzilgan; `fields_not_found` — ism/telefon maydoni topilmadi, `body.shape` dagi nomlarni `src/lib/leads/payload.ts` ro'yxatiga qo'shish kerak.
+- Kalit tarqalib ketsa: "Yangi manzil", eskisi darhol ishlamaydi.

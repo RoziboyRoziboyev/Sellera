@@ -23,6 +23,8 @@ test.describe("Seller connections & address edit (M29 PR-A + M30 PR-A)", () => {
       page.getByRole("heading", { name: "Ulanishlar" }),
     ).toBeVisible();
     await expect(page.getByText("Telegram guruh", { exact: true })).toBeVisible();
+    await expect(page.getByText("Forma lidlari", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Manzil olish" })).toBeEnabled();
     await expect(page.getByText("Facebook (Meta) Pixel va CAPI")).toBeVisible();
     await expect(page.getByText("Reklama havolasi")).toBeVisible();
     await expect(page.getByText("CRM integratsiyasi")).toBeVisible();
