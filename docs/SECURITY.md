@@ -95,3 +95,5 @@ Bu hujjat pilotdan oldingi xavfsizlik tekshiruvida qayerga birinchi qarash kerak
 11. **Mini CRM (M33):** sotuvchi kabinetdan pul holatini o'zgartira oladi ("Yetkazildi" → `payments` + Purchase).
    - `src/lib/orders/operator-actions.ts`: `workspace_id` faqat `requireSeller()` sessiyasidan, RPC'lar har safar `workspace_id` bilan qulflaydi. Kabinetda 30 soniyalik ikki marta bosish yo'q, o'rniga savol va "Ha".
    - Operator izohi hodisa, audit va outbox'ga yozilmaydi; `erase_customer_data` da trigger o'chiradi.
+12. **Forma lidlari (M34):** ommaviy manzil, kaliti URL ichida (ko'p xizmat sarlavha qo'sha olmaydi), shuning uchun u hosting jurnaliga tushishi mumkin.
+   - Kalit faqat bitta do'konga lid yozish huquqini beradi, o'qish yo'q. Bazada sha256, solishtirish timing-safe, soatiga 1000 lid. Shubha bo'lsa "Yangi manzil".

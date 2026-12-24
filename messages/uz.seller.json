@@ -425,6 +425,38 @@
         "lastSyncedLabel": "Oxirgi tekshiruv",
         "errorLabel": "Xato",
         "openTrackingLink": "Kuzatish"
+      },
+      "leadForm": {
+        "title": "Forma lidlari",
+        "hint": "Facebook formasini to'ldirgan odam shu yerga buyurtma bo'lib tushadi. Manzilni yuboraman.uz, Make yoki boshqa xizmatning webhook maydoniga qo'ying.",
+        "funnelLabel": "Qaysi mahsulotga yozilsin",
+        "funnelPlaceholder": "Sahifani tanlang",
+        "inactiveSuffix": " (yoqilmagan)",
+        "noFunnels": "Avval \"Sahifalar\" bo'limida mahsulot sahifasini yarating. Narx shundan olinadi.",
+        "inactiveWarning": "Bu sahifa yoqilmagan. Yoqilmaguncha formadan buyurtma ochilmaydi, lidlar pastdagi ro'yxatda turadi.",
+        "connect": "Manzil olish",
+        "save": "Saqlash",
+        "rotate": "Yangi manzil",
+        "saving": "Saqlanmoqda...",
+        "saved": "Saqlandi",
+        "rotateConfirm": "Eski manzil darhol ishlamay qoladi. Yangi manzilni xizmatga qayta qo'yasiz.",
+        "disconnect": "Uzish",
+        "disconnectConfirm": "Uzilsa, formadan kelgan lidlar qabul qilinmaydi.",
+        "yes": "Ha, davom etish",
+        "cancel": "Bekor",
+        "disconnected": "Uzildi",
+        "urlTitle": "Maxfiy manzil",
+        "urlHint": "Faqat hozir ko'rinadi, nusxalab oling. Buni bilgan odam sizga lid yubora oladi, birovga bermang.",
+        "lastLead": "Oxirgi lid: {date}",
+        "noLeads": "Hali lid kelmagan",
+        "failuresTitle": "Buyurtma ochilmagan lidlar (30 kun saqlanadi)",
+        "errors": {
+          "bad_phone": "Telefon raqami noto'g'ri",
+          "funnel_inactive": "Sahifa yoqilmagan",
+          "subscription_inactive": "Do'kon muddati tugagan",
+          "offer_not_found": "Sahifada paket yo'q",
+          "unknown": "Noma'lum xato"
+        }
       }
     },
     "ads": {

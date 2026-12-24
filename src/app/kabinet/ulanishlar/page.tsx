@@ -1,16 +1,31 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { ConnectionsClient } from "@/components/seller/ConnectionsClient";
+import { LeadFormCard } from "@/components/seller/LeadFormCard";
 import { SellerShell } from "@/components/seller/SellerShell";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
-import { tSeller } from "@/lib/seller/i18n";
+import { sanitizeAdminError } from "@/lib/admin/sanitize";
+import { adminDb } from "@/lib/db/admin";
+import { getFormSource } from "@/lib/leads/form-source";
+import { display as displayPhone } from "@/lib/phone";
+import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 import { getSellerConnections } from "@/lib/seller/queries";
 import { requireSeller } from "@/lib/seller/require-seller";
 
 async function ConnectionsContent() {
   await connection();
   const session = await requireSeller({ allowE2EFixtureReadOnly: true });
-  const data = await getSellerConnections(session.workspaceId);
+  const [data, formSource] = await Promise.all([
+    getSellerConnections(session.workspaceId),
+    getFormSource(adminDb, session.workspaceId).catch((err) => {
+      console.error(
+        "[kabinet] forma lidlari xatosi:",
+        sanitizeAdminError(err instanceof Error ? err.message : String(err)),
+      );
+      return null;
+    }),
+  ]);
+  const leadForm = (key: string) => tSellerDynamic(`seller.connections.leadForm.${key}`);
 
   const testUntilFormatted =
     data?.meta.testEventActive && data.meta.testEventUntil
@@ -53,6 +68,57 @@ async function ConnectionsContent() {
             {tSeller("seller.connections.subtitle")}
           </p>
         </div>
+
+        {formSource ? (
+          <LeadFormCard
+            connected={formSource.connected}
+            funnelId={formSource.funnelId}
+            funnels={formSource.funnels}
+            lastLead={
+              formSource.lastLeadAt
+                ? tSeller("seller.connections.leadForm.lastLead", {
+                    date: formatTashkentDateTime(formSource.lastLeadAt),
+                  })
+                : null
+            }
+            failures={formSource.failures.map((f) => ({
+              id: f.id,
+              name: f.name ?? "—",
+              phone: f.phone ? displayPhone(f.phone) : "—",
+              reason: leadForm(`errors.${f.errorCode}`),
+              date: formatTashkentDateTime(f.createdAt),
+            }))}
+            labels={{
+              title: leadForm("title"),
+              hint: leadForm("hint"),
+              funnelLabel: leadForm("funnelLabel"),
+              funnelPlaceholder: leadForm("funnelPlaceholder"),
+              inactiveSuffix: leadForm("inactiveSuffix"),
+              noFunnels: leadForm("noFunnels"),
+              inactiveWarning: leadForm("inactiveWarning"),
+              connect: leadForm("connect"),
+              save: leadForm("save"),
+              rotate: leadForm("rotate"),
+              saving: leadForm("saving"),
+              saved: leadForm("saved"),
+              rotateConfirm: leadForm("rotateConfirm"),
+              disconnect: leadForm("disconnect"),
+              disconnectConfirm: leadForm("disconnectConfirm"),
+              yes: leadForm("yes"),
+              cancel: leadForm("cancel"),
+              disconnected: leadForm("disconnected"),
+              urlTitle: leadForm("urlTitle"),
+              urlHint: leadForm("urlHint"),
+              noLeads: leadForm("noLeads"),
+              failuresTitle: leadForm("failuresTitle"),
+              copy: tSeller("seller.connections.copy"),
+              copied: tSeller("seller.connections.copied"),
+              statusConnected: tSeller("seller.connections.statusConnected"),
+              statusDisconnected: tSeller("seller.connections.statusDisconnected"),
+              networkError: tSeller("seller.connections.networkError"),
+            }}
+          />
+        ) : null}
 
         {data ? (
           <ConnectionsClient
