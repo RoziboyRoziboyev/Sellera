@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { cn } from "cn";
+import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Phone } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CancelReasonCode } from "@/lib/orders/cancel-reasons";
 import type { OperatorAction } from "@/lib/orders/operator-actions";
 import {
@@ -15,6 +15,8 @@ import {
 
 export interface OrderOperatorLabels {
   title: string;
+  /** Bosqichga mos bitta gap, bo'sh bo'lishi mumkin */
+  hint: string;
   callButton: string;
   calledButton: string;
   confirm: string;
@@ -32,8 +34,6 @@ export interface OrderOperatorLabels {
   saving: string;
   done: string;
   unchanged: string;
-  payingHint: string;
-  closedHint: string;
   noteLabel: string;
   notePlaceholder: string;
   callbackLabel: string;
@@ -126,70 +126,75 @@ export function OrderOperatorCard({
     pochta: labels.askPochta,
   };
 
-  const button = (action: Asking, variant: "default" | "outline" = "default") => (
+  const button = (action: Asking, variant: "default" | "outline" | "ghost" = "default") => (
     <Button
       type="button"
       variant={variant}
       disabled={pending}
-      className="min-h-10"
+      className={variant === "default" ? "h-12 text-base sm:h-11" : "h-11"}
       onClick={() => ask(action)}
     >
       {action === "pochta" ? labels.pochtaButton : labels[action]}
     </Button>
   );
 
+  // Bitta asosiy tugma: qolganlari undan pastda, sokinroq
+  const primary: React.ReactNode[] = [];
+  const secondary: React.ReactNode[] = [];
+  if (isNew) {
+    if (phone) {
+      primary.push(
+        <a key="call" href={`tel:+${phone}`} className={cn(buttonVariants(), "h-12 text-base sm:h-11")}>
+          <Phone aria-hidden="true" className="size-5" />
+          {labels.callButton}
+        </a>,
+      );
+    }
+    if (!paying) primary.push(<Fragment key="confirm">{button("confirm", phone ? "outline" : "default")}</Fragment>);
+    if (phone) {
+      secondary.push(
+        <Button key="called" type="button" variant="ghost" className="h-11" disabled={pending} onClick={() => act("call")}>
+          {labels.calledButton}
+        </Button>,
+      );
+    }
+  }
+  if (pochta) {
+    (pochta === "send" ? primary : secondary).push(
+      <Fragment key="pochta">{button("pochta", pochta === "send" ? "default" : "ghost")}</Fragment>,
+    );
+  }
+  if (fulfillmentStatus === "confirmed" && stage === "placed") {
+    primary.push(<Fragment key="ship">{button("ship", pochta === "send" ? "outline" : "default")}</Fragment>);
+  }
+  if (fulfillmentStatus === "shipped") {
+    primary.push(
+      <Fragment key="deliver">{button("deliver")}</Fragment>,
+      <Fragment key="return">{button("return", "outline")}</Fragment>,
+    );
+  } else if (isOpen) {
+    secondary.push(<Fragment key="cancel">{button("cancel", "ghost")}</Fragment>);
+  }
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{labels.title}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {paying ? <p className="text-sm text-amber-800">{labels.payingHint}</p> : null}
+    <div className="space-y-4">
+      <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 lg:p-5">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">{labels.title}</h2>
+          {labels.hint ? <p className="mt-1 text-sm text-slate-600">{labels.hint}</p> : null}
+        </div>
         {isOpen ? (
-          <div className="flex flex-wrap gap-2">
-            {isNew && phone ? (
-              <>
-                <a
-                  href={`tel:+${phone}`}
-                  className={`${buttonVariants({ variant: "outline" })} min-h-10`}
-                >
-                  <Phone aria-hidden="true" className="size-4" />
-                  {labels.callButton}
-                </a>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-10"
-                  disabled={pending}
-                  onClick={() => act("call")}
-                >
-                  {labels.calledButton}
-                </Button>
-              </>
-            ) : null}
-            {isNew && !paying ? button("confirm") : null}
-            {pochta ? button("pochta", pochta === "send" ? "default" : "outline") : null}
-            {fulfillmentStatus === "confirmed" && stage === "placed"
-              ? button("ship", pochta === "send" ? "outline" : "default")
-              : null}
-            {fulfillmentStatus === "shipped" ? (
-              <>
-                {button("deliver")}
-                {button("return", "outline")}
-              </>
-            ) : (
-              button("cancel", "outline")
-            )}
+          <div className="space-y-2">
+            {primary.length > 0 ? <div className="grid gap-2 sm:grid-cols-2">{primary}</div> : null}
+            {secondary.length > 0 ? <div className="flex flex-wrap gap-1">{secondary}</div> : null}
           </div>
-        ) : (
-          <p className="text-sm text-slate-600">{labels.closedHint}</p>
-        )}
+        ) : null}
 
         {asking ? (
           <div
             role="group"
             aria-label={question[asking]}
-            className="rounded-md border border-slate-300 bg-slate-50 p-3"
+            className="rounded-lg bg-slate-100 p-4"
           >
             <p className="text-sm font-medium text-slate-900">{question[asking]}</p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -199,7 +204,7 @@ export function OrderOperatorCard({
                     key={r.code}
                     type="button"
                     variant="outline"
-                    className="min-h-10"
+                    className="min-h-11"
                     disabled={pending}
                     onClick={() => act("cancel", r.code)}
                   >
@@ -209,7 +214,7 @@ export function OrderOperatorCard({
               ) : (
                 <Button
                   type="button"
-                  className="min-h-10"
+                  className="min-h-11"
                   disabled={pending}
                   onClick={() => (asking === "pochta" ? sendPochta() : act(asking))}
                 >
@@ -219,7 +224,7 @@ export function OrderOperatorCard({
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-10"
+                className="min-h-11"
                 disabled={pending}
                 onClick={() => setAsking(null)}
               >
@@ -233,10 +238,11 @@ export function OrderOperatorCard({
           {error ? <span className="text-red-700">{error}</span> : null}
           {message ? <span className="text-emerald-700">{message}</span> : null}
         </p>
+      </section>
 
         {phone ? (
           <form
-            className="space-y-3 border-t border-slate-100 pt-4"
+            className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 lg:p-5"
             onSubmit={(e) => {
               e.preventDefault();
               void run(() =>
@@ -257,7 +263,7 @@ export function OrderOperatorCard({
                 rows={2}
                 placeholder={labels.notePlaceholder}
                 onChange={(e) => setNoteText(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
               />
             </label>
             {isNew ? (
@@ -267,21 +273,20 @@ export function OrderOperatorCard({
                   type="datetime-local"
                   value={callback}
                   onChange={(e) => setCallback(e.target.value)}
-                  className="mt-1 block h-10 w-full max-w-64 rounded-md border border-slate-300 bg-white px-3 text-base sm:text-sm"
+                  className="mt-1 block h-11 w-full max-w-64 rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm"
                 />
               </label>
             ) : null}
             <Button
               type="submit"
               variant="outline"
-              className="min-h-10"
+              className="h-11"
               disabled={pending || (noteText === note && callback === callbackLocal)}
             >
               {labels.saveNote}
             </Button>
           </form>
         ) : null}
-      </CardContent>
-    </Card>
+    </div>
   );
 }

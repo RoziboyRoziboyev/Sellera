@@ -15,21 +15,14 @@ import {
   PeriodTabs,
   StatGrid,
 } from "@/components/panel/PanelParts";
-import {
-  FULFILLMENT_TONE,
-  STAGE_TONE,
-  StatusBadge,
-} from "@/components/panel/StatusBadge";
+import { OrderList } from "@/components/seller/OrderList";
 import { StartChecklist } from "@/components/seller/StartChecklist";
 import { SellerShell } from "@/components/seller/SellerShell";
 import { ADMIN_PERIODS, parseAdminPeriod } from "@/lib/admin/filters";
 import { sanitizeAdminError } from "@/lib/admin/sanitize";
-import { formatTashkentDateTime } from "@/lib/admin/stats";
-import { format as formatMoney, parseDbTiyin } from "@/lib/money";
-import { display as displayPhone } from "@/lib/phone";
 import { getStartSteps } from "@/lib/seller/editor-queries";
 import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
-import { getSellerDailyStats, getSellerOverview } from "@/lib/seller/queries";
+import { getSellerDailyStats, getSellerOrderTabCounts, getSellerOverview } from "@/lib/seller/queries";
 import { requireSeller } from "@/lib/seller/require-seller";
 
 async function OverviewContent({
@@ -43,7 +36,7 @@ async function OverviewContent({
   const rawPeriod = Array.isArray(query.period) ? query.period[0] : query.period;
   const period = parseAdminPeriod(rawPeriod);
   const chartDays = period === "30d" ? 30 : 7;
-  const [data, startSteps, daily] = await Promise.all([
+  const [data, startSteps, daily, todo] = await Promise.all([
     getSellerOverview(session.workspaceId, period),
     getStartSteps(session.workspaceId, session.telegramConnected).catch((err) => {
       console.error(
@@ -55,6 +48,13 @@ async function OverviewContent({
     getSellerDailyStats(session.workspaceId, chartDays).catch((err) => {
       console.error(
         "[kabinet] kunlik grafik xatosi:",
+        sanitizeAdminError(err instanceof Error ? err.message : String(err)),
+      );
+      return null;
+    }),
+    getSellerOrderTabCounts(session.workspaceId).catch((err) => {
+      console.error(
+        "[kabinet] vazifalar soni xatosi:",
         sanitizeAdminError(err instanceof Error ? err.message : String(err)),
       );
       return null;
@@ -82,12 +82,31 @@ async function OverviewContent({
       }}
     >
       <div className="space-y-4 lg:space-y-6">
-        <PageHeader
-          title={tSeller("seller.overview.title")}
-          description={tSeller("seller.overview.subtitle", {
-            shop: session.workspaceName,
-          })}
-        >
+        <PageHeader title={tSeller("seller.overview.title")} />
+
+        {todo ? (
+          <section aria-label={tSeller("seller.todo.title")} className="grid gap-3 sm:grid-cols-3">
+            {(["new", "callback", "confirmed"] as const).map((tab) => (
+              <Link
+                key={tab}
+                href={`/kabinet/buyurtmalar?tab=${tab}`}
+                className={`flex min-h-16 items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
+                  todo[tab] > 0
+                    ? "border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                <span className="text-base font-medium">{tSellerDynamic(`seller.todo.${tab}`)}</span>
+                <span className="text-2xl font-semibold tabular-nums">{todo[tab]}</span>
+              </Link>
+            ))}
+          </section>
+        ) : null}
+
+        {startSteps ? <StartChecklist steps={startSteps} /> : null}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <h2 className="text-lg font-semibold text-slate-900">{tSeller("seller.overview.resultsTitle")}</h2>
           <PeriodTabs
             items={ADMIN_PERIODS.map((p) => ({
               key: p,
@@ -96,9 +115,7 @@ async function OverviewContent({
               active: p === data.period,
             }))}
           />
-        </PageHeader>
-
-        {startSteps ? <StartChecklist steps={startSteps} /> : null}
+        </div>
 
         <StatGrid
           items={[
@@ -148,7 +165,6 @@ async function OverviewContent({
 
           <Panel
             title={tSeller("seller.overview.funnelTitle")}
-            description={tSeller("seller.overview.funnelDescription")}
           >
             <FunnelBars
               steps={[
@@ -188,80 +204,12 @@ async function OverviewContent({
                 {tSeller("seller.overview.emptyOrders")}
               </p>
             ) : (
-              <table className="w-full text-left text-sm">
-                <thead className="border-y border-slate-200 bg-slate-50 text-xs text-slate-500">
-                  <tr>
-                    <th className="py-2 pr-3 pl-4 font-medium lg:pl-5">
-                      {tSeller("seller.orders.columns.number")}
-                    </th>
-                    <th className="px-3 py-2 font-medium">
-                      {tSeller("seller.orders.columns.customer")}
-                    </th>
-                    <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">
-                      {tSeller("seller.orders.columns.amount")}
-                    </th>
-                    <th className="hidden px-3 py-2 font-medium xl:table-cell">
-                      {tSeller("seller.orders.columns.stage")}
-                    </th>
-                    <th className="py-2 pr-4 pl-3 font-medium lg:pr-5">
-                      {tSeller("seller.orders.columns.fulfillment")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.recentOrders.map((order) => (
-                    <tr key={order.id} className="hover:bg-slate-50">
-                      <td className="py-3 pr-3 pl-4 align-top lg:pl-5">
-                        <Link
-                          href={`/kabinet/buyurtmalar/${order.number}`}
-                          className="font-semibold text-emerald-700 hover:underline"
-                        >
-                          #{order.number}
-                        </Link>
-                        <div className="text-xs text-slate-500">
-                          {formatTashkentDateTime(order.createdAt)}
-                        </div>
-                      </td>
-                      <td className="px-3 py-3 align-top">
-                        <div className="font-medium text-slate-900">
-                          {order.customerName}
-                        </div>
-                        {order.customerPhone && (
-                          <div className="text-xs text-slate-500">
-                            {displayPhone(order.customerPhone)}
-                          </div>
-                        )}
-                      </td>
-                      <td className="hidden px-3 py-3 text-right align-top font-medium whitespace-nowrap tabular-nums sm:table-cell">
-                        {formatMoney(parseDbTiyin(order.totalTiyin))}
-                        <div className="text-xs font-normal text-slate-500">
-                          {order.productTitle}
-                        </div>
-                      </td>
-                      <td className="hidden px-3 py-3 align-top xl:table-cell">
-                        <StatusBadge
-                          label={tSellerDynamic(`seller.stages.${order.stage}`)}
-                          tone={STAGE_TONE[order.stage]}
-                        />
-                      </td>
-                      <td className="py-3 pr-4 pl-3 align-top lg:pr-5">
-                        <StatusBadge
-                          label={tSellerDynamic(
-                            `seller.fulfillmentStatuses.${order.fulfillmentStatus}`,
-                          )}
-                          tone={FULFILLMENT_TONE[order.fulfillmentStatus]}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <OrderList orders={data.recentOrders.slice(0, 5)} />
             )}
           </Panel>
 
           <Panel
             title={tSeller("seller.overview.cancelReasons.title")}
-            description={tSeller("seller.overview.cancelReasons.subtitle")}
           >
             {data.cancelReasons.totalCancelled === 0 ? (
               <p className="py-6 text-center text-sm text-slate-500">

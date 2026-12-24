@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +17,7 @@ export default function KabinetAdminNoticePage() {
           <p className="text-sm text-slate-600">
             {tSeller("seller.adminOnly.description")}
           </p>
-          <Link href="/admin" className={buttonVariants({ className: "w-full" })}>
+          <Link href="/admin" className={cn(buttonVariants({ className: "w-full" }))}>
             {tSeller("seller.adminOnly.goToAdmin")}
           </Link>
         </CardContent>

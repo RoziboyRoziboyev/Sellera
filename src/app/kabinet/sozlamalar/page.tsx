@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -9,6 +10,7 @@ import { sanitizeAdminError } from "@/lib/admin/sanitize";
 import { adminDb } from "@/lib/db/admin";
 import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
 import { getOperators } from "@/lib/seller/operators";
+import { StatusBadge } from "@/components/panel/StatusBadge";
 import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 import { getSellerSettings } from "@/lib/seller/queries";
 import { requireSeller } from "@/lib/seller/require-seller";
@@ -52,9 +54,6 @@ async function SettingsContent() {
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             {tSeller("seller.settings.title")}
           </h1>
-          <p className="text-sm text-slate-500">
-            {tSeller("seller.settings.subtitle")}
-          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -75,12 +74,6 @@ async function SettingsContent() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">
-                  {tSeller("seller.settings.shopSlug")}
-                </span>
-                <span>{settings?.workspaceSlug ?? session.workspaceSlug}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">
                   {tSeller("seller.settings.accountEmail")}
                 </span>
                 <span>{session.email}</span>
@@ -88,7 +81,7 @@ async function SettingsContent() {
               <div className="pt-2">
                 <Link
                   href="/kabinet/parol"
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
                 >
                   {tSeller("seller.settings.changePasswordLink")}
                 </Link>
@@ -98,64 +91,27 @@ async function SettingsContent() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">
-                {tSeller("seller.settings.telegramTitle")}
-              </CardTitle>
+              <CardTitle className="text-base">{tSeller("seller.nav.connections")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-slate-500">
-                  {tSeller("seller.settings.telegramTitle")}
-                </span>
-                <span
-                  className={
-                    settings?.telegramConnected
-                      ? "font-medium text-emerald-700"
-                      : "font-medium text-amber-700"
-                  }
-                >
-                  {settings?.telegramConnected && settings.telegramChatLast4
-                    ? tSeller("seller.settings.telegramConnected", {
-                        last4: settings.telegramChatLast4,
-                      })
-                    : tSeller("seller.settings.telegramDisconnected")}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">
-                  {tSeller("seller.settings.pixelLabel")}
-                </span>
-                <span>
-                  {settings?.metaPixelId ??
-                    tSeller("seller.settings.pixelMissing")}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">
-                  {tSeller("seller.settings.metaTitle")}
-                </span>
-                <span>
-                  {settings?.metaCapiConnected
-                    ? tSeller("seller.settings.capiConnected")
-                    : tSeller("seller.settings.capiDisconnected")}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">
-                  {tSeller("seller.settings.currencyLabel")}
-                </span>
-                <span>{settings?.metaCurrency ?? "UZS"}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">
-                  {tSeller("seller.settings.atmosTitle")}
-                </span>
-                <span>
-                  {settings?.atmosConnected
-                    ? tSeller("seller.settings.atmosConnected")
-                    : tSeller("seller.settings.atmosDisconnected")}
-                </span>
-              </div>
+              {(
+                [
+                  ["telegramTitle", settings?.telegramConnected],
+                  ["metaTitle", settings?.metaCapiConnected],
+                  ["atmosTitle", settings?.atmosConnected],
+                ] as const
+              ).map(([key, connected]) => (
+                <div key={key} className="flex items-center justify-between gap-3">
+                  <span className="text-slate-600">{tSeller(`seller.settings.${key}`)}</span>
+                  <StatusBadge
+                    label={tSeller(connected ? "seller.settings.connected" : "seller.settings.notConnected")}
+                    tone={connected ? "emerald" : "neutral"}
+                  />
+                </div>
+              ))}
+              <Link href="/kabinet/ulanishlar" className={cn(buttonVariants(), "h-11 w-full")}>
+                {tSeller("seller.settings.openConnections")}
+              </Link>
             </CardContent>
           </Card>
         </div>
@@ -191,9 +147,6 @@ async function SettingsContent() {
           />
         ) : null}
 
-        <p className="text-xs text-slate-500">
-          {tSeller("seller.settings.readOnlyNote")}
-        </p>
       </div>
     </SellerShell>
   );

@@ -19,7 +19,7 @@ test.describe("M37 — operator akkauntlari", () => {
     await context.addCookies([{ name: "sellera_e2e_seller", value: "1", url: baseURL! }]);
     await page.goto("/kabinet/sozlamalar");
     await expect(page.getByText("Operatorlar", { exact: true })).toBeVisible();
-    await expect(page.getByText("Tarifingizda: 0 / 3")).toBeVisible();
+    await expect(page.getByText("3 tadan 0 tasi band")).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );

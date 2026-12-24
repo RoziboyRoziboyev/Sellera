@@ -773,3 +773,10 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Soni tarif bo'yicha (`plan_limits.max_operators`: 1/3/10), bazada trigger bilan. Egasi hisobga kirmaydi.
 - [ ] Egasi faqat o'z do'konidagi operatorni o'chira oladi yoki parolini yangilay oladi; o'chirilgan operator keyingi so'rovda chiqib ketadi.
 - [ ] Kim nima qilgani `order_events.actor` va auditda `seller:<email>` bilan ko'rinadi.
+
+### M38 — Kabinet dizayni va matnlari (migratsiyasiz)
+
+- [ ] Telefonda menyu ekran pastida (5 ta band), yon tomonga siljimaydi. "Ulanishlar" telefonda "Sozlamalar" ichidan ochiladi.
+- [ ] Bitta buyurtmada bitta holat, u keyingi ishni aytadi (`src/lib/orders/next-step.ts`). Qatorning o'zi bosiladi.
+- [ ] Buyurtma sahifasida bitta asosiy tugma. "Asosiy" bugun qilinadigan ishlar sonidan boshlanadi.
+- [ ] Matn: qisqa gap, fe'l bilan, texnik so'zsiz ("slug", "fulfillment", "voronka" kabinetda yo'q).

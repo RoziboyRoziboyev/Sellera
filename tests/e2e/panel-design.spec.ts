@@ -13,14 +13,14 @@ test.describe("M28 — panel dizayni", () => {
     );
   });
 
-  for (const path of ["/admin", "/kabinet"]) {
+  for (const [path, funnelTitle] of [["/admin", "Voronka"], ["/kabinet", "Xaridor qayerda to'xtayapti"]] as const) {
     test(`${path}: grafik va voronka ko'rinadi, telefonda yon tomonga siljimaydi`, async ({
       page,
     }) => {
       await page.goto(path);
       await expect(page.getByRole("heading", { name: "Kunlik lidlar" })).toBeVisible();
-      await expect(page.getByRole("img", { name: /Lidlar/ })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Voronka", exact: true })).toBeVisible();
+      await expect(page.getByRole("img", { name: /Lid/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: funnelTitle, exact: true })).toBeVisible();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
