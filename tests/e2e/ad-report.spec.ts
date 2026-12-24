@@ -1,0 +1,38 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("Reklama tahlili", () => {
+  test("kirmagan odam ko'rmaydi", async ({ page }) => {
+    await page.goto("/kabinet/reklama");
+    await expect(page).toHaveURL(/\/kabinet\/login/);
+    await page.goto("/admin/reklama");
+    await expect(page).toHaveURL(/\/admin\/login/);
+  });
+
+  for (const [path, cookie] of [
+    ["/kabinet/reklama", "sellera_e2e_seller"],
+    ["/admin/reklama", "sellera_e2e_admin"],
+  ]) {
+    test(`${path}: kampaniya va e'lon kesimi, telefonda sahifa siljimaydi`, async ({
+      context,
+      page,
+      baseURL,
+    }) => {
+      const url = new URL(baseURL ?? "http://127.0.0.1:3000");
+      await context.addCookies([
+        { name: cookie, value: "1", domain: url.hostname, path: "/" },
+      ]);
+      await page.goto(path);
+      const rows = page.getByTestId("ad-report").locator("tbody tr");
+      await expect(rows).toHaveCount(3);
+      await expect(rows.first()).toContainText("Soat | Video");
+      await expect(rows.last()).toContainText("Belgisiz");
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      await page.getByRole("link", { name: "E'lonlar" }).click();
+      await expect(rows.first()).toContainText("Video 1");
+    });
+  }
+});

@@ -4,6 +4,7 @@
     "nav": {
       "overview": "Umumiy ko'rinish",
       "orders": "Buyurtmalar",
+      "ads": "Reklama",
       "funnels": "Voronkalar",
       "connections": "Ulanishlar",
       "settings": "Sozlamalar",
@@ -393,6 +394,32 @@
         "cancel": "Bekor qilish",
         "disconnectedMsg": "Oson Pochta uzildi"
       }
+    },
+    "ads": {
+      "title": "Reklama tahlili",
+      "subtitle": "Qaysi reklama yetkazilgan buyurtma keltirayotgani",
+      "shop": "Do'kon",
+      "levels": {
+        "campaign": "Kampaniyalar",
+        "adset": "Ad setlar",
+        "ad": "E'lonlar"
+      },
+      "columns": {
+        "name": "Nomi",
+        "leads": "Lid",
+        "confirmed": "Tasdiqlangan",
+        "delivered": "Yetkazilgan",
+        "returned": "Qaytgan",
+        "cancelled": "Bekor",
+        "deliveredPct": "Yetkazish %",
+        "amount": "Yetkazilgan summa"
+      },
+      "total": "Jami",
+      "unmarked": "Belgisiz (reklama ma'lumoti yo'q)",
+      "empty": "Bu davrda lid yo'q.",
+      "tooMany": "Bu davrda buyurtma juda ko'p. Qisqaroq davrni tanlang.",
+      "hint": "Davr lid kelgan kun bo'yicha. Yetkazish % faqat yetkazilgan va qaytgan buyurtmalardan hisoblanadi.",
+      "setup": "Reklama nomi ko'rinishi uchun \"Ulanishlar\" sahifasidagi URL parametrlarini Ads Manager'dagi e'longa qo'ying."
     }
   }
 }

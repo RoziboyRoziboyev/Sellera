@@ -640,3 +640,10 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 1. `/admin/health` → **Lid to'siqlari**. "Rad etilgan" 0 bo'lishi kerak. Reklama yoqilgan kunlari har kuni qarang.
 2. Kodlar: `rejected:ip_limit` — bitta IP'dan daqiqada 30 tadan ko'p; `rejected:unverified_ip_limit` va `rejected:unverified_funnel_limit` — robot tekshiruvidan o'tmaganlar chegarasi (IP 5/daq, voronka 30/soat); `rejected:phone_limit` — bitta telefon soatiga 3 tadan ko'p; `rejected:funnel_inactive` — reklama o'chiq voronkaga ketyapti; `rejected:internal` — baza xatosi.
 3. "Tekshiruvsiz qabul qilingan" ko'p bo'lsa, Turnstile xaridorlar brauzerida ishlamayapti: Cloudflare → Turnstile → widget domenlarini tekshiring. Lidlar soxta bo'lsa (telefonlar ishlamaydi), chegarani `src/lib/orders/create.ts` da kamaytiring.
+
+## Reklama tahlili (`/admin/reklama`, `/kabinet/reklama`)
+
+1. Kampaniya, ad set va e'lon bo'yicha: lid, tasdiqlangan, yetkazilgan, qaytgan, bekor va yetkazilgan summa. Manba faqat `orders`, Meta'dan so'ralmaydi.
+2. Reklama nomi ko'rinishi uchun `/kabinet/ulanishlar` dagi URL parametrlari Ads Manager'da e'lonning "URL parameters" maydoniga qo'yiladi. Belgisiz lidlar alohida qatorda.
+3. Davr lid kelgan kun bo'yicha. Yetkazish foizi = yetkazilgan / (yetkazilgan + qaytgan).
+4. Reklama xarajati, CPL va bitta sotuv narxi hozircha yo'q: Meta Marketing API (`ads_read`) kerak.
