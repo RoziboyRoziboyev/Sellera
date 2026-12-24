@@ -43,7 +43,9 @@ export async function loadSellerMembershipByUserId(
     .eq("user_id", userId)
     .maybeSingle();
 
-  if (memberErr || !member) return null;
+  // Baza xatosi "a'zo emas" degani emas: aks holda sotuvchi bir lahzalik uzilishda chiqarib yuboriladi
+  if (memberErr) throw new Error(`workspace_members: ${memberErr.message}`);
+  if (!member) return null;
 
   const { data: ws, error: wsErr } = await db
     .from("workspaces")
@@ -53,7 +55,8 @@ export async function loadSellerMembershipByUserId(
     .eq("id", member.workspace_id)
     .maybeSingle();
 
-  if (wsErr || !ws) return null;
+  if (wsErr) throw new Error(`workspaces: ${wsErr.message}`);
+  if (!ws) return null;
 
   const rawChatId =
     ws.telegram_chat_id !== null && ws.telegram_chat_id !== undefined
@@ -93,7 +96,7 @@ async function defaultDeps(): Promise<SellerAccessDeps> {
       return loadSellerMembershipByUserId(userId);
     },
     signOut: async () => {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: "local" });
     },
   };
 }
