@@ -11,12 +11,12 @@ test.describe("Bosh sahifa (/)", () => {
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: "Reklamadan kelgan har bir lid — sotuvga",
+        name: "Reklamadan kelgan lidni yo'qotmang",
       }),
     ).toBeVisible();
 
     const primaryCta = page
-      .getByRole("link", { name: "Sinov davriga yozilish" })
+      .getByRole("link", { name: "14 kun bepul sinash" })
       .first();
     await expect(primaryCta).toBeVisible();
     const href = await primaryCta.getAttribute("href");

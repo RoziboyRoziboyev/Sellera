@@ -808,3 +808,9 @@ Vazifa M9: Vercel production (fra1), Supabase production loyihasi (Frankfurt), e
 - [ ] Ulanmagan to'lov usuli xaridorga ko'rsatilmaydi ("Tez orada" yo'q).
 - [ ] Natija sahifasi keyin nima bo'lishini 3 qadamda aytadi.
 - [ ] Asosiy matn 14 px dan kichik emas.
+
+### M44 — Bosh sahifa (migratsiyasiz)
+
+- [ ] Faqat ishlaydigan imkoniyatlar aytiladi (AI agent, Oson Pochta va onlayn to'lov va'da qilinmaydi).
+- [ ] Ro'yxatdan o'tish ochiq yoki yopiqligiga qarab matn va tugma mos o'zgaradi.
+- [ ] Kabinet ko'rinishidagi namuna haqiqiy mijoz ma'lumotisiz.
