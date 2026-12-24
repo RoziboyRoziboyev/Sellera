@@ -12,6 +12,8 @@
       "subtitle": "Sotuvchi kabineti"
     },
     "login": {
+      "noAccount": "Akkauntingiz yo'qmi?",
+      "trial": "Sinov davriga yozilish",
       "title": "Sotuvchi kabinetiga kirish",
       "subtitle": "Do'koningiz buyurtmalari va statistikasini ko'rish uchun kiring",
       "emailLabel": "Email",

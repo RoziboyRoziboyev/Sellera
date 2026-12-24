@@ -33,6 +33,21 @@ test.describe("Bosh sahifa (/)", () => {
     expect(hasHorizontalScroll).toBe(false);
   });
 
+  test("Kirish tugmasi va /login sotuvchi kirish sahifasiga olib boradi", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Kirish", exact: true }).click();
+    await expect(page).toHaveURL(/\/kabinet\/login$/);
+    await expect(page.getByRole("button", { name: "Kirish" })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Sinov davriga yozilish" }),
+    ).toHaveAttribute("href", /^https:\/\/t\.me\//);
+
+    await page.goto("/login");
+    await expect(page).toHaveURL(/\/kabinet\/login$/);
+  });
+
   test("robots.txt va sitemap.xml to'g'ri javob beradi", async ({ request }) => {
     const robotsRes = await request.get("/robots.txt");
     expect(robotsRes.status()).toBe(200);

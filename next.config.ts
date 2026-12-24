@@ -16,6 +16,10 @@ const sentryHost = resolveSentryHost(process.env.NEXT_PUBLIC_SENTRY_DSN);
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  async redirects() {
+    // Sotuvchi yodda qoladigan qisqa manzil. Vaqtincha (307): keyin alohida sahifa bo'lishi mumkin.
+    return [{ source: "/login", destination: "/kabinet/login", permanent: false }];
+  },
   async headers() {
     const publicHeaders = buildSecurityHeaders({
       scope: "public",

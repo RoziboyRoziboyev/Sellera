@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SellerLoginForm } from "@/components/seller/SellerLoginForm";
+import { getTelegramTrialUrl } from "@/config/site";
 import { tSeller } from "@/lib/seller/i18n";
 
 async function LoginContent({
@@ -38,6 +39,17 @@ async function LoginContent({
               fallbackError: tSeller("seller.login.invalidCredentials"),
             }}
           />
+          <p className="mt-5 border-t border-slate-200 pt-4 text-center text-sm text-slate-600">
+            {tSeller("seller.login.noAccount")}{" "}
+            <a
+              href={getTelegramTrialUrl()}
+              target="_blank"
+              rel="noopener"
+              className="font-medium text-emerald-700 hover:underline"
+            >
+              {tSeller("seller.login.trial")}
+            </a>
+          </p>
         </CardContent>
       </Card>
     </div>
