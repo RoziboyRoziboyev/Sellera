@@ -7,16 +7,21 @@ import {
   GENERIC_STATUS_TONE,
   StatusBadge,
 } from "@/components/panel/StatusBadge";
+import { PageHeader } from "@/components/panel/PanelParts";
 import { SellerShell } from "@/components/seller/SellerShell";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
+import { getMaxActiveFunnels } from "@/lib/seller/editor-queries";
 import { getSellerFunnels } from "@/lib/seller/queries";
 import { requireSeller } from "@/lib/seller/require-seller";
 
 async function FunnelsContent() {
   await connection();
   const session = await requireSeller({ allowE2EFixtureReadOnly: true });
-  const funnels = await getSellerFunnels(session.workspaceId);
+  const [funnels, maxActive] = await Promise.all([
+    getSellerFunnels(session.workspaceId),
+    getMaxActiveFunnels(session.access.plan),
+  ]);
 
   return (
     <SellerShell
@@ -35,14 +40,24 @@ async function FunnelsContent() {
       }}
     >
       <div className="space-y-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {tSeller("seller.funnels.title")}
-          </h1>
-          <p className="text-sm text-slate-500">
-            {tSeller("seller.funnels.subtitle")}
-          </p>
-        </div>
+        <PageHeader
+          title={tSeller("seller.funnels.title")}
+          description={
+            maxActive === null
+              ? tSeller("seller.funnels.subtitle")
+              : tSeller("seller.funnels.usage", {
+                  max: maxActive,
+                  used: funnels.filter((f) => f.status === "active").length,
+                })
+          }
+        >
+          <Link
+            href="/kabinet/voronkalar/yangi"
+            className="inline-flex h-10 items-center justify-center rounded-lg bg-emerald-700 px-4 text-sm font-medium text-white hover:bg-emerald-800"
+          >
+            {tSeller("seller.funnels.newButton")}
+          </Link>
+        </PageHeader>
 
         <Card>
           <CardContent>
@@ -82,7 +97,12 @@ async function FunnelsContent() {
                     {funnels.map((f) => (
                       <tr key={f.id} className="border-b border-slate-100">
                         <td className="py-2.5 pr-3 font-medium">
-                          {f.productTitle}
+                          <Link
+                            href={`/kabinet/voronkalar/${encodeURIComponent(f.slug)}`}
+                            className="text-emerald-800 underline-offset-2 hover:underline"
+                          >
+                            {f.productTitle}
+                          </Link>
                         </td>
                         <td className="py-2.5 pr-3 text-slate-600">
                           /shop/{f.slug}
@@ -99,15 +119,25 @@ async function FunnelsContent() {
                         <td className="py-2.5 pr-3">{f.visits30d}</td>
                         <td className="py-2.5 pr-3">{f.orders30d}</td>
                         <td className="py-2.5">
-                          <Link
-                            href={`/shop/${f.slug}`}
-                            target="_blank"
-                            rel="noopener"
-                            className="inline-flex items-center gap-1 text-emerald-700 hover:underline"
-                          >
-                            {tSeller("seller.funnels.openLanding")}
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </Link>
+                          <span className="flex items-center gap-4 whitespace-nowrap">
+                            <Link
+                              href={`/kabinet/voronkalar/${encodeURIComponent(f.slug)}`}
+                              className="text-emerald-700 hover:underline"
+                            >
+                              {tSeller("seller.funnels.edit")}
+                            </Link>
+                            {f.status === "active" ? (
+                              <Link
+                                href={`/shop/${f.slug}`}
+                                target="_blank"
+                                rel="noopener"
+                                className="inline-flex items-center gap-1 text-emerald-700 hover:underline"
+                              >
+                                {tSeller("seller.funnels.openLanding")}
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </Link>
+                            ) : null}
+                          </span>
                         </td>
                       </tr>
                     ))}

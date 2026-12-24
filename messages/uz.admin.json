@@ -921,7 +921,8 @@
       "filterTrial": "Sinovda",
       "filterPaid": "Tarifli",
       "filterExpired": "Tugagan",
-      "filterBlocked": "Bloklangan"
+      "filterBlocked": "Bloklangan",
+      "newPage": "Yangi sahifa"
     }
   }
 }
