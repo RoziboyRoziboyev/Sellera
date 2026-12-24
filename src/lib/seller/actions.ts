@@ -642,25 +642,6 @@ export async function applySellerOrderAction(input: {
   return result;
 }
 
-export async function saveSellerOrderFollowupAction(input: {
-  orderId: string;
-  orderNumber: number;
-  note: string;
-  callbackLocal: string;
-}): Promise<SellerActionResult<{ changed: boolean }>> {
-  const session = await requireSeller();
-  const result = await saveOrderFollowup(adminDb(), {
-    workspaceId: session.workspaceId,
-    orderId: input.orderId,
-    note: input.note,
-    callbackLocal: input.callbackLocal,
-    actor: `seller:${session.email}`,
-  });
-  if (!result.ok) return handleSellerMutationFailure("order.followup", result);
-  refreshOrderViews(input.orderNumber);
-  return result;
-}
-
 /** Pochtaga berish yoki bekor qilish: Telegram'dagi 📮 va ↩️ tugmalari bilan bir xil. */
 export async function sellerPochtaAction(input: {
   orderId: string;
@@ -679,6 +660,25 @@ export async function sellerPochtaAction(input: {
       : await requestSellerShipment(adminDb(), target);
   if (!result.ok) return handleSellerMutationFailure("order.pochta", result);
   if (result.changed) scheduleAfter(() => runOrderOutboxFastPath(input.orderId));
+  refreshOrderViews(input.orderNumber);
+  return result;
+}
+
+export async function saveSellerOrderFollowupAction(input: {
+  orderId: string;
+  orderNumber: number;
+  note: string;
+  callbackLocal: string;
+}): Promise<SellerActionResult<{ changed: boolean }>> {
+  const session = await requireSeller();
+  const result = await saveOrderFollowup(adminDb(), {
+    workspaceId: session.workspaceId,
+    orderId: input.orderId,
+    note: input.note,
+    callbackLocal: input.callbackLocal,
+    actor: `seller:${session.email}`,
+  });
+  if (!result.ok) return handleSellerMutationFailure("order.followup", result);
   refreshOrderViews(input.orderNumber);
   return result;
 }
