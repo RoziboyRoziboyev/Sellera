@@ -643,7 +643,11 @@ export function CheckoutClient({
 
               <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm">
                 <span className="font-medium text-slate-600">
-                  {t("checkout.codTotalLabel")}
+                  {t(
+                    selectedMethod === "atmos_full" || selectedMethod === "atmos_prepay"
+                      ? "checkout.dueNowLabel"
+                      : "checkout.codTotalLabel",
+                  )}
                 </span>
                 <span className="text-base font-extrabold text-slate-950 tabular-nums">
                   {formatMoney(

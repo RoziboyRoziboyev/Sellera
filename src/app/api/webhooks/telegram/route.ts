@@ -7,7 +7,10 @@ import {
   matchPochtaDistrict,
   type PochtaDistrictRow,
 } from "@/lib/integrations/pochta-districts";
-import { POCHTA_SHIPMENT_ACTIVE_ERROR } from "@/lib/integrations/oson-pochta-shipments";
+import {
+  POCHTA_REQUEST_ERRORS,
+  POCHTA_SHIPMENT_ACTIVE_ERROR,
+} from "@/lib/integrations/oson-pochta-shipments";
 import {
   isCancelReasonCode,
   type CancelReasonCode,
@@ -691,22 +694,9 @@ export async function POST(request: Request): Promise<Response> {
           },
         );
         if (reqErr) {
-          const errTextMap: Array<[string, string]> = [
-            ["ADDRESS_REQUIRED", "Avval ko'cha va uyni kiriting"],
-            ["REGION_DISTRICT_MISSING", "Avval viloyat va tumanni kiriting"],
-            ["STALE_ORDER", "Buyurtma manzili o'zgargan, tugmani qayta bosing"],
-            ["DISTRICT_NOT_MAPPED", "Tuman Oson Pochta ro'yxatida topilmadi"],
-            [
-              "COD_NOT_WHOLE_UZS",
-              "To'lov summasi butun so'm emas — jo'natma ochib bo'lmaydi",
-            ],
-            [
-              "PAYMENT_IN_PROGRESS",
-              "Onlayn to'lov jarayonida — avval to'lov yakunlanishini kuting.",
-            ],
-            ["POCHTA_NOT_CONNECTED", "Oson Pochta ulanishi faol emas"],
-            ["CUSTOMER_ERASED", "O'chirilgan mijoz buyurtmasini yuborib bo'lmaydi"],
+          const errTextMap: ReadonlyArray<readonly [string, string]> = [
             ["INVALID_TRANSITION", t("telegram.invalidTransition")],
+            ...POCHTA_REQUEST_ERRORS,
           ];
           const hit = errTextMap.find(([code]) => reqErr.message.includes(code));
           if (hit) {

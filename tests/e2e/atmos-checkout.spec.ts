@@ -23,6 +23,8 @@ test.describe("M5 — Atmos checkout -> mock callback -> result", () => {
     await expect(fullCard).toBeVisible();
     await expect(fullCard).not.toHaveAttribute("aria-disabled", "true");
     await fullCard.click();
+    await expect(page.getByText("Hozir to'lanadi:").last()).toBeVisible();
+    await expect(page.getByText("Yetkazganda to'lanadi:")).toHaveCount(0);
 
     await page.getByRole("button", { name: "To'lovga o'tish" }).click();
 

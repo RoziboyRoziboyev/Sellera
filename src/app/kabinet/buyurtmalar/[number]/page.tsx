@@ -14,7 +14,10 @@ import { OrderAddressCard } from "@/components/admin/OrderAddressCard";
 import { OrderPochtaCard } from "@/components/panel/OrderPochtaCard";
 import { OrderOperatorCard } from "@/components/seller/OrderOperatorCard";
 import { SellerShell } from "@/components/seller/SellerShell";
-import { isOpenPochtaShipmentState } from "@/lib/integrations/oson-pochta-shipments";
+import {
+  getSellerPochtaButton,
+  isOpenPochtaShipmentState,
+} from "@/lib/integrations/oson-pochta-shipments";
 import { updateSellerOrderAddressAction } from "@/lib/seller/actions";
 import { adminOrderNumberSchema } from "@/lib/admin/filters";
 import { formatTashkentDateTime, toTashkentLocal } from "@/lib/admin/stats";
@@ -22,7 +25,7 @@ import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import { CANCEL_REASONS, getCancelReasonLabel } from "@/lib/orders/cancel-reasons";
 import { display as displayPhone, isErasedPhone } from "@/lib/phone";
 import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
-import { getSellerOrderDetail } from "@/lib/seller/queries";
+import { getOrderPochtaContext, getSellerOrderDetail } from "@/lib/seller/queries";
 import { requireSeller } from "@/lib/seller/require-seller";
 
 async function OrderDetailContent({
@@ -45,6 +48,14 @@ async function OrderDetailContent({
   if (!order) {
     notFound();
   }
+  const pochtaContext = await getOrderPochtaContext(session.workspaceId, order.id);
+  const pochta = isErasedPhone(order.customerPhone)
+    ? null
+    : getSellerPochtaButton({
+        context: pochtaContext,
+        shipment: order.pochtaShipment,
+        fulfillmentStatus: order.fulfillmentStatus,
+      });
 
   return (
     <SellerShell
@@ -111,6 +122,7 @@ async function OrderDetailContent({
           }
           note={order.operatorNote ?? ""}
           callbackLocal={order.callbackAt ? toTashkentLocal(order.callbackAt) : ""}
+          pochta={pochta ? (pochta.action === "cancel" ? "cancel" : "send") : null}
           cancelReasons={CANCEL_REASONS.map(({ code, label }) => ({ code, label }))}
           labels={{
             title: tSeller("seller.operator.title"),
@@ -142,6 +154,16 @@ async function OrderDetailContent({
             callbackLabel: tSeller("seller.operator.callbackLabel"),
             saveNote: tSeller("seller.operator.saveNote"),
             networkError: tSeller("seller.operator.networkError"),
+            pochtaButton: pochta
+              ? `${tSellerDynamic(`seller.operator.pochta.${pochta.action}`)}${
+                  pochta.isTest ? tSeller("seller.operator.pochta.testSuffix") : ""
+                }`
+              : "",
+            askPochta: tSeller(
+              pochta?.action === "cancel"
+                ? "seller.operator.pochta.askCancel"
+                : "seller.operator.pochta.askSend",
+            ),
           }}
         />
 

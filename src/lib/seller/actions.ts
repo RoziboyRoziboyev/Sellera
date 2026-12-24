@@ -42,6 +42,7 @@ import {
   saveOrderFollowup,
   type OperatorAction,
 } from "@/lib/orders/operator-actions";
+import { cancelSellerShipment, requestSellerShipment } from "@/lib/orders/pochta-actions";
 import { runOrderOutboxFastPath, scheduleAfter } from "@/lib/outbox/worker";
 import { checkRateLimit, hitPostgresRateLimit } from "@/lib/rate-limit";
 import { sellerPasswordRateLimitKey } from "./auth";
@@ -638,6 +639,28 @@ export async function applySellerOrderAction(input: {
     scheduleAfter(() => runOrderOutboxFastPath(input.orderId));
   }
   if (!result.ok) return handleSellerMutationFailure("order.action", result);
+  refreshOrderViews(input.orderNumber);
+  return result;
+}
+
+/** Pochtaga berish yoki bekor qilish: Telegram'dagi 📮 va ↩️ tugmalari bilan bir xil. */
+export async function sellerPochtaAction(input: {
+  orderId: string;
+  orderNumber: number;
+  action: "send" | "cancel";
+}): Promise<SellerActionResult<{ changed: boolean }>> {
+  const session = await requireSeller();
+  const target = {
+    workspaceId: session.workspaceId,
+    orderId: input.orderId,
+    actor: `seller:${session.email}`,
+  };
+  const result =
+    input.action === "cancel"
+      ? await cancelSellerShipment(adminDb(), target)
+      : await requestSellerShipment(adminDb(), target);
+  if (!result.ok) return handleSellerMutationFailure("order.pochta", result);
+  if (result.changed) scheduleAfter(() => runOrderOutboxFastPath(input.orderId));
   refreshOrderViews(input.orderNumber);
   return result;
 }

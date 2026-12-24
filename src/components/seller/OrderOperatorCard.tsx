@@ -10,6 +10,7 @@ import type { OperatorAction } from "@/lib/orders/operator-actions";
 import {
   applySellerOrderAction,
   saveSellerOrderFollowupAction,
+  sellerPochtaAction,
 } from "@/lib/seller/actions";
 
 export interface OrderOperatorLabels {
@@ -38,9 +39,11 @@ export interface OrderOperatorLabels {
   callbackLabel: string;
   saveNote: string;
   networkError: string;
+  pochtaButton: string;
+  askPochta: string;
 }
 
-type Asking = Exclude<OperatorAction, "call">;
+type Asking = Exclude<OperatorAction, "call"> | "pochta";
 
 /** Kabinetdagi operator tugmalari: Telegram guruhidagi bilan bir xil amallar. */
 export function OrderOperatorCard({
@@ -52,6 +55,7 @@ export function OrderOperatorCard({
   note,
   callbackLocal,
   cancelReasons,
+  pochta,
   labels,
 }: {
   orderId: string;
@@ -63,6 +67,8 @@ export function OrderOperatorCard({
   note: string;
   callbackLocal: string;
   cancelReasons: { code: CancelReasonCode; label: string }[];
+  /** Oson Pochta ulanmagan yoki amal mumkin bo'lmasa null */
+  pochta: "send" | "cancel" | null;
   labels: OrderOperatorLabels;
 }) {
   const router = useRouter();
@@ -99,6 +105,9 @@ export function OrderOperatorCard({
     }
   }
 
+  const sendPochta = () =>
+    run(() => sellerPochtaAction({ orderId, orderNumber, action: pochta ?? "send" }));
+
   const act = (action: OperatorAction, cancelReason?: CancelReasonCode) =>
     run(() => applySellerOrderAction({ orderId, orderNumber, action, cancelReason }));
 
@@ -114,6 +123,7 @@ export function OrderOperatorCard({
     ship: labels.askShip,
     deliver: labels.askDeliver,
     return: labels.askReturn,
+    pochta: labels.askPochta,
   };
 
   const button = (action: Asking, variant: "default" | "outline" = "default") => (
@@ -124,7 +134,7 @@ export function OrderOperatorCard({
       className="min-h-10"
       onClick={() => ask(action)}
     >
-      {labels[action]}
+      {action === "pochta" ? labels.pochtaButton : labels[action]}
     </Button>
   );
 
@@ -158,7 +168,10 @@ export function OrderOperatorCard({
               </>
             ) : null}
             {isNew && !paying ? button("confirm") : null}
-            {fulfillmentStatus === "confirmed" && stage === "placed" ? button("ship") : null}
+            {pochta ? button("pochta", pochta === "send" ? "default" : "outline") : null}
+            {fulfillmentStatus === "confirmed" && stage === "placed"
+              ? button("ship", pochta === "send" ? "outline" : "default")
+              : null}
             {fulfillmentStatus === "shipped" ? (
               <>
                 {button("deliver")}
@@ -198,7 +211,7 @@ export function OrderOperatorCard({
                   type="button"
                   className="min-h-10"
                   disabled={pending}
-                  onClick={() => act(asking)}
+                  onClick={() => (asking === "pochta" ? sendPochta() : act(asking))}
                 >
                   {pending ? labels.saving : labels.yes}
                 </Button>
