@@ -134,6 +134,7 @@ export interface SellerOrderDetail {
   deliveryFeeTiyin: string;
   totalTiyin: string;
   prepayTiyin: string;
+  paidTiyin: string;
   events: {
     id: string;
     type: string;
@@ -246,6 +247,7 @@ function getE2ESellerFixtureOrders(): SellerOrderDetail[] {
       deliveryFeeTiyin: "0",
       totalTiyin: "19900000",
       prepayTiyin: "0",
+      paidTiyin: "0",
       events: [
         {
           id: "evt-1",
@@ -759,6 +761,21 @@ export async function getSellerOrderDetail(
         shippedAt: "2026-12-14T10:00:00.000Z",
       };
     }
+    // Onlayn to'langan buyurtmalar: 1003 tasdiqlangan, 1004 bekor qilingan
+    if (orderNumber === 1003 || orderNumber === 1004) {
+      const sample = getE2ESellerFixtureOrders()[0]!;
+      const cancelled = orderNumber === 1004;
+      return {
+        ...sample,
+        id: `00000000-0000-4000-8000-00000000010${orderNumber - 1000}`,
+        number: orderNumber,
+        paymentStatus: "paid",
+        paymentMethod: "full",
+        paidTiyin: sample.totalTiyin,
+        fulfillmentStatus: cancelled ? "cancelled" : "confirmed",
+        cancelReason: cancelled ? "refused" : null,
+      };
+    }
     return null;
   }
 
@@ -766,7 +783,7 @@ export async function getSellerOrderDetail(
   const { data: order, error } = await db
     .from("orders")
     .select(
-      "id, number, customer_phone, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, region, district, address, customer_comment, operator_note, callback_at, utm_source, utm_campaign, utm_content, customer_id, product_id, offer_id",
+      "id, number, customer_phone, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, region, district, address, customer_comment, operator_note, callback_at, utm_source, utm_campaign, utm_content, customer_id, product_id, offer_id",
     )
     .eq("workspace_id", workspaceId)
     .eq("number", orderNumber)
@@ -890,6 +907,7 @@ export async function getSellerOrderDetail(
     deliveryFeeTiyin: parseDbTiyin(order.delivery_fee_tiyin).toString(),
     totalTiyin: parseDbTiyin(order.total_tiyin).toString(),
     prepayTiyin: parseDbTiyin(order.prepay_tiyin).toString(),
+    paidTiyin: parseDbTiyin(order.paid_tiyin).toString(),
     events: (eventsRes.data ?? [])
       .filter((e) =>
         isVisibleOrderEvent({
