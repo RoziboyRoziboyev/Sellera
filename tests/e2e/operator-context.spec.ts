@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M24 — Operator konteksti (mijoz tarixi va bekor qilish sabablari)", () => {
   test("admin sees customer history block on /admin/orders/1001 and cancel reasons card on /admin/pilot", async ({

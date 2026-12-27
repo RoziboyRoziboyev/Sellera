@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("Seller connections & address edit (M29 PR-A + M30 PR-A)", () => {
   test("390px mobile layout has no horizontal scroll on /kabinet/ulanishlar and renders all 5 cards", async ({

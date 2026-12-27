@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("Mini CRM (/kabinet/buyurtmalar)", () => {
   test.beforeEach(async ({ context, baseURL }) => {

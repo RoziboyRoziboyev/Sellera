@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M2 — Lead creation (/shop/[slug] -> checkout)", () => {
   test("submits lead form and navigates to checkout", async ({ page }) => {
@@ -81,9 +81,10 @@ test.describe("M2 — Lead creation (/shop/[slug] -> checkout)", () => {
           body: `
             window.turnstile = {
               render: function (_el, opts) {
-                setTimeout(function () {
+                // Tokenni vaqt emas, testning o'zi beradi: aks holda sekin mashinada u bosishdan oldin kelib qoladi
+                window.__giveTurnstileToken = function () {
                   opts.callback("e2e-turnstile-token-ok");
-                }, 600);
+                };
                 return "w-1";
               },
               reset: function () {},
@@ -129,6 +130,10 @@ test.describe("M2 — Lead creation (/shop/[slug] -> checkout)", () => {
     const submitBtn = page.locator('#order-form button[type="submit"]');
     await submitBtn.click();
     await expect(submitBtn).toContainText("Tekshirilmoqda...");
+    await page.waitForFunction(() => "__giveTurnstileToken" in window);
+    await page.evaluate(() =>
+      (window as unknown as { __giveTurnstileToken: () => void }).__giveTurnstileToken(),
+    );
 
     const orderRes = await orderPromise;
     expect(orderRes.status()).toBe(201);

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M22 — Ma'lumot gigiyenasi (/admin/health va /admin/privacy)", () => {
   test("unauthenticated visitor is redirected from /admin/privacy to /admin/login", async ({

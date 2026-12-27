@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test("bosh sahifa ochiladi va o'zbek tilida", async ({ page }) => {
   await page.goto("/");

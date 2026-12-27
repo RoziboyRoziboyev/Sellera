@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("Lid formasi: orqaga qaytish va klaviatura taklif qilgan raqam", () => {
   test("orqaga qaytganda tugma ochiq, tuzatilgan raqam yangi so'rov bo'lib ketadi", async ({

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M28 — panel dizayni", () => {
   test.beforeEach(async ({ context, baseURL }) => {

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M16 — Admin order fulfillment & Pilot COD yakuni", () => {
   test("shows state-appropriate buttons with confirmation dialog on /admin/orders/[number] and COD yakuni on /admin/pilot", async ({

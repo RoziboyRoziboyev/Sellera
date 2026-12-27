@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M5 — Atmos checkout -> mock callback -> result", () => {
   test("completes atmos_full checkout with mock callback and polling on result", async ({

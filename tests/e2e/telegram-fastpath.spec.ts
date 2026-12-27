@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M4 — Telegram fast-path after() on lead & COD", () => {
   test("triggers sendMessage on lead creation and editMessageText on COD order", async ({

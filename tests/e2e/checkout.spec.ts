@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M3 — Checkout and COD (/shop/[slug]/checkout -> result)", () => {
   test("completes full COD flow from landing -> checkout -> result", async ({

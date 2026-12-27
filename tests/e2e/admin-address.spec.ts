@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M27 — Order address card (/admin/orders/[number])", () => {
   test("allows opening edit form on placed+confirmed order and clears district on region change; hides edit on shipped", async ({
