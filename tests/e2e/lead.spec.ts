@@ -37,6 +37,34 @@ test.describe("M2 — Lead creation (/shop/[slug] -> checkout)", () => {
     await expect(page.getByText("Yetkazganda to'lash")).toBeVisible();
   });
 
+  test("skript ulanmasdan bosilsa raqam manzilga tushmaydi, keyin lid yuboriladi", async ({
+    page,
+  }) => {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/_next\/static\/.*\.js/, async (route) => {
+      await released;
+      await route.continue();
+    });
+    await page.goto("/shop/test", { waitUntil: "commit" });
+    await page.getByLabel("Ismingiz").fill("Erta Bosgan");
+    const phoneInput = page.getByLabel("Telefon raqamingiz");
+    await phoneInput.fill("+998 93 111 22 33");
+    const submitButton = page.locator('#order-form button[type="submit"]');
+    await expect(submitButton).toBeDisabled();
+    await phoneInput.press("Enter");
+    await expect(page).toHaveURL(/\/shop\/test$/);
+
+    release();
+    await expect(submitButton).toBeEnabled();
+    await expect(page.getByLabel("Ismingiz")).toHaveValue("Erta Bosgan");
+    await expect(phoneInput).toHaveValue("+998 93 111 22 33");
+    await submitButton.click();
+    await page.waitForURL(/\/shop\/test\/checkout\?t=.+/);
+  });
+
   test("rapid 5x submit sends only 1 order request", async ({ page }) => {
     await page.goto("/shop/test");
     await expect(page.locator("#order-form")).toHaveAttribute(
