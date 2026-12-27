@@ -26,7 +26,7 @@ describe("Telegram kartasida pul qaytarish ogohlantirishi", () => {
     stage: "placed",
     paymentStatus: "paid",
     fulfillmentStatus: "cancelled",
-    paymentMethod: "full",
+    paymentMethod: "atmos_full",
     customerName: "Alisher Karimov",
     customerPhone: "998901234567",
     productTitle: "Soat",

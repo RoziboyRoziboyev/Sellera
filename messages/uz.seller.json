@@ -153,7 +153,7 @@
       "paymentMethod": "To'lov",
       "timelineTitle": "Buyurtma tarixi",
       "emptyTimeline": "Hodisalar yo'q",
-      "paymentsTitle": "Onlayn to'lovlar",
+      "paymentsTitle": "To'lovlar",
       "adSource": "Reklama",
       "freeDelivery": "Bepul"
     },
@@ -235,6 +235,18 @@
       "active": "Faol",
       "paused": "To'xtatilgan",
       "archived": "Arxivlangan"
+    },
+    "paymentProviders": {
+      "cash": "Naqd",
+      "atmos": "Atmos"
+    },
+    "paymentStates": {
+      "created": "boshlangan",
+      "pending": "kutilmoqda",
+      "paid": "to'langan",
+      "cancelled": "bekor qilingan",
+      "failed": "o'tmadi",
+      "refunded": "qaytarilgan"
     },
     "paymentMethods": {
       "cod": "Yetkazganda to'lash",
