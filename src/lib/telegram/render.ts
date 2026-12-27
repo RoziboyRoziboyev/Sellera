@@ -8,6 +8,7 @@ import {
   CANCEL_REASONS,
   getCancelReasonLabel,
 } from "@/lib/orders/cancel-reasons";
+import { getRefundDueTiyin } from "@/lib/orders/refund-due";
 import type { CustomerOrderHistory } from "@/lib/orders/history";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import {
@@ -424,6 +425,21 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
     lines.push("↩️ Holat: Qaytdi");
   } else if (input.fulfillmentStatus === "cancelled") {
     lines.push("❌ Holat: Bekor qilingan");
+  }
+
+  const refundDue = getRefundDueTiyin({
+    fulfillmentStatus: input.fulfillmentStatus,
+    paymentStatus: input.paymentStatus,
+    paidTiyin,
+  });
+  if (refundDue > 0n) {
+    lines.push(
+      `⚠️ Mijoz ${escapeHtml(formatMoney(refundDue))} to'lagan. ${
+        input.fulfillmentStatus === "returned"
+          ? "Qaytarish shartlaringizni tekshiring"
+          : "Pulni qaytaring"
+      }`,
+    );
   }
 
   for (const evt of input.auditEvents ?? []) {

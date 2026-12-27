@@ -23,6 +23,7 @@ import { display as displayPhone, isErasedPhone } from "@/lib/phone";
 import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 import { getOrderPochtaContext, getSellerOrderDetail } from "@/lib/seller/queries";
 import { formatWhen, getOrderStep } from "@/lib/orders/next-step";
+import { getRefundDueTiyin } from "@/lib/orders/refund-due";
 import { isOperator } from "@/lib/seller/auth";
 import { requireSeller } from "@/lib/seller/require-seller";
 
@@ -59,6 +60,8 @@ async function OrderDetailContent({
       });
 
   const { step, tone } = getOrderStep(order);
+  const paid = parseDbTiyin(order.paidTiyin);
+  const refundDue = getRefundDueTiyin(order);
 
   return (
     <SellerShell
@@ -110,6 +113,23 @@ async function OrderDetailContent({
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
         <div className="space-y-4">
+        {refundDue > 0n ? (
+          <div
+            role="status"
+            className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 lg:p-5"
+          >
+            <p className="font-semibold">
+              {tSeller("seller.orderDetail.refundTitle", { amount: formatMoney(refundDue) })}
+            </p>
+            <p className="mt-1 text-sm">
+              {tSeller(
+                order.fulfillmentStatus === "returned"
+                  ? "seller.orderDetail.refundReturnedHint"
+                  : "seller.orderDetail.refundCancelledHint",
+              )}
+            </p>
+          </div>
+        ) : null}
         <OrderOperatorCard
           orderId={order.id}
           orderNumber={order.number}
@@ -142,7 +162,10 @@ async function OrderDetailContent({
             askShip: tSeller("seller.operator.askShip"),
             askDeliver: tSeller("seller.operator.askDeliver"),
             askReturn: tSeller("seller.operator.askReturn"),
-            askCancel: tSeller("seller.operator.askCancel"),
+            askCancel:
+              paid > 0n
+                ? tSeller("seller.operator.askCancelPaid", { amount: formatMoney(paid) })
+                : tSeller("seller.operator.askCancel"),
             yes: tSeller("seller.operator.yes"),
             no: tSeller("seller.operator.no"),
             saving: tSeller("seller.operator.saving"),
