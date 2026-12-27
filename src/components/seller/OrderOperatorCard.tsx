@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Fragment, useState } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Phone } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -75,7 +75,10 @@ export function OrderOperatorCard({
   const [asking, setAsking] = useState<Asking | null>(null);
   const [noteText, setNoteText] = useState(note);
   const [callback, setCallback] = useState(callbackLocal);
-  const [pending, setPending] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  // Yangi holat ekranga chiqquncha band turadi: aks holda "Saqlandi" yonida eski tugmalar qoladi
+  const [refreshing, startRefresh] = useTransition();
+  const pending = submitting || refreshing;
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -86,7 +89,7 @@ export function OrderOperatorCard({
   async function run(
     task: () => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>,
   ) {
-    setPending(true);
+    setSubmitting(true);
     setError(null);
     setMessage(null);
     try {
@@ -95,12 +98,12 @@ export function OrderOperatorCard({
         setError(res.error);
       } else {
         setMessage(res.changed ? labels.done : labels.unchanged);
-        router.refresh();
+        startRefresh(() => router.refresh());
       }
     } catch {
       setError(labels.networkError);
     } finally {
-      setPending(false);
+      setSubmitting(false);
       setAsking(null);
     }
   }
@@ -236,7 +239,13 @@ export function OrderOperatorCard({
 
         <p aria-live="polite" className="text-sm font-medium empty:hidden">
           {error ? <span className="text-red-700">{error}</span> : null}
-          {message ? <span className="text-emerald-700">{message}</span> : null}
+          {message ? (
+            refreshing ? (
+              <span className="text-slate-600">{labels.saving}</span>
+            ) : (
+              <span className="text-emerald-700">{message}</span>
+            )
+          ) : null}
         </p>
       </section>
 

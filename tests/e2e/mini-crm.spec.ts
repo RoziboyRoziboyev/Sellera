@@ -41,6 +41,7 @@ test.describe("Mini CRM (/kabinet/buyurtmalar)", () => {
     await expect(page.getByText(/199 000 so'm to'lagan. Bekor qilsangiz/)).toBeVisible();
 
     await page.goto("/kabinet/buyurtmalar/1004");
+    await expect(page.getByText("(to'langan)")).toBeVisible();
     await expect(page.getByText("Mijoz 199 000 so'm to'lagan", { exact: true })).toBeVisible();
     await expect(page.getByText(/Pulni mijozga o'zingiz qaytaring/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Bekor qilish" })).toHaveCount(0);

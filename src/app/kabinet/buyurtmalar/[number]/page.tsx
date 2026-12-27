@@ -295,11 +295,11 @@ async function OrderDetailContent({
                       className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5"
                     >
                       <div>
-                        <span className="font-medium uppercase">
-                          {p.provider}
+                        <span className="font-medium">
+                          {tSellerDynamic(`seller.paymentProviders.${p.provider}`)}
                         </span>{" "}
                         <span className="text-xs text-slate-500">
-                          ({p.state})
+                          ({tSellerDynamic(`seller.paymentStates.${p.state}`)})
                         </span>
                       </div>
                       <span className="font-medium">
