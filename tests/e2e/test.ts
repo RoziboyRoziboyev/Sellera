@@ -21,7 +21,8 @@ export const test = base.extend({
     const reload = page.reload.bind(page);
     page.goto = async (url, options) => {
       const response = await goto(url, options);
-      await waitForHydration(page);
+      // "commit": test ulanishdan oldingi holatni ataylab tekshiradi
+      if (options?.waitUntil !== "commit") await waitForHydration(page);
       return response;
     };
     page.reload = async (options) => {
