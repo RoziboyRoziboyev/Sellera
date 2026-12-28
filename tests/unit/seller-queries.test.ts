@@ -177,7 +177,13 @@ describe("seller queries", () => {
   it("sanitizes search query q='a,b)' without PostgREST filter injection", async () => {
     expect(sanitizeSellerSearchQuery("a,b)")).toBe("ab");
     expect(sanitizeSellerSearchQuery(",()")).toBe("");
-    expect(sanitizeSellerSearchQuery("  +998 90-123  ")).toBe("+998 90-123");
+    expect(sanitizeSellerSearchQuery("  +998 90-123  ")).toBe("99890123");
+    expect(sanitizeSellerSearchQuery("90 123 45 67")).toBe("901234567");
+    expect(sanitizeSellerSearchQuery("#1012")).toBe("1012");
+    // Apostrofning hamma ko'rinishi bitta belgiga mos keladi, yolg'iz apostrof esa hammasini topib bermaydi
+    expect(sanitizeSellerSearchQuery("G'ani")).toBe("G_ani");
+    expect(sanitizeSellerSearchQuery("Oʻktam aka")).toBe("O_ktam aka");
+    expect(sanitizeSellerSearchQuery("'")).toBe("");
 
     vi.stubEnv("SELLERA_E2E_FIXTURES", "1");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");

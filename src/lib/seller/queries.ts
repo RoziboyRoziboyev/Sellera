@@ -185,8 +185,18 @@ const sellerOrdersFilterSchema = z.object({
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
+/**
+ * `or()` filtriga tushadigan matn. Raqam ekrandagi ko'rinishda ("+998 90 123 45 67") yozilsa faqat
+ * sonlari qoladi: bazada probelsiz turadi. Apostrof (G'ani, Gʻani, G’ani) `_` bo'ladi, ya'ni istalgan belgi.
+ */
 export function sanitizeSellerSearchQuery(raw: string): string {
-  return raw.replace(/[^\p{L}\p{N}\s+-]/gu, "").trim();
+  const text = raw.trim();
+  if (/^[#+(]?\d[\d\s()+-]*$/.test(text)) return text.replace(/\D/g, "");
+  return text
+    .replace(/['\u2018\u2019\u02BB\u02BC`\u00B4]/g, "_")
+    .replace(/[^\p{L}\p{N}\s_+-]/gu, "")
+    .replace(/^[_\s]+$/, "")
+    .trim();
 }
 
 export function parseSellerOrdersSearchParams(
