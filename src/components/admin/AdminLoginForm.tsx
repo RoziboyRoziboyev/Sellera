@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useIsHydrated } from "@/hooks/use-is-hydrated";
 
 export interface AdminLoginLabels {
   title: string;
@@ -28,14 +29,15 @@ export interface AdminLoginLabels {
 
 export function AdminLoginForm({ labels }: { labels: AdminLoginLabels }) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const isHydrated = useIsHydrated();
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
+    // Skript ulanguncha yozilgan yoki brauzer to'ldirgan qiymat ham olinadi
+    const fields = new FormData(event.currentTarget);
     setError(null);
     setSubmitting(true);
 
@@ -43,7 +45,10 @@ export function AdminLoginForm({ labels }: { labels: AdminLoginLabels }) {
       const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({
+          email: fields.get("email"),
+          password: fields.get("password"),
+        }),
       });
 
       const body = (await res.json().catch(() => null)) as {
@@ -76,7 +81,7 @@ export function AdminLoginForm({ labels }: { labels: AdminLoginLabels }) {
         <CardDescription>{labels.subtitle}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form method="post" onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="admin-email">{labels.emailLabel}</Label>
             <Input
@@ -86,8 +91,6 @@ export function AdminLoginForm({ labels }: { labels: AdminLoginLabels }) {
               required
               autoComplete="email"
               placeholder={labels.emailPlaceholder}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
             />
           </div>
 
@@ -100,8 +103,6 @@ export function AdminLoginForm({ labels }: { labels: AdminLoginLabels }) {
               required
               autoComplete="current-password"
               placeholder={labels.passwordPlaceholder}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
             />
           </div>
 
@@ -116,7 +117,7 @@ export function AdminLoginForm({ labels }: { labels: AdminLoginLabels }) {
 
           <Button
             type="submit"
-            disabled={submitting}
+            disabled={!isHydrated || submitting}
             className="h-9 w-full bg-emerald-700 text-white hover:bg-emerald-800"
           >
             {submitting ? labels.submitting : labels.submit}
