@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M1 — Landing (/shop/[slug])", () => {
   test("renders mobile landing page, tracks visit beacon, and preserves UTM + fb_ad_id", async ({

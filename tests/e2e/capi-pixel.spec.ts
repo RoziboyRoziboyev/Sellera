@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M7 — Meta Pixel Purchase on result page", () => {
   test("fires fbq Purchase once with eventID on paid order and skips reload duplicate", async ({

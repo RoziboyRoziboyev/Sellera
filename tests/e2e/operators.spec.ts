@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M37 — operator akkauntlari", () => {
   test("operator sees only orders and is sent back from other sections", async ({ context, page, baseURL }) => {

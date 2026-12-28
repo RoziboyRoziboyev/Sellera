@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("Admin panel access protection & robots", () => {
   test("unauthenticated requests to /admin, /admin/orders, /admin/health redirect to /admin/login", async ({

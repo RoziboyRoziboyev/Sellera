@@ -1,4 +1,4 @@
-import { expect, test, type APIResponse, type Response } from "@playwright/test";
+import { expect, test, type APIResponse, type Response } from "./test";
 
 const EXPECTED_BASE = {
   "x-content-type-options": "nosniff",

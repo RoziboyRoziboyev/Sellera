@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M9 — Production tayyorgarligi", () => {
   test("/api/health 200 va db=ok qaytaradi", async ({ request }) => {

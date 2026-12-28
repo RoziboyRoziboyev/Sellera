@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("Bosh sahifa (/)", () => {
   test("ochiladi, h1 ko'rinadi, CTA va namuna havolalari to'g'ri, 360px da gorizontal skroll yo'q", async ({

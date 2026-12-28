@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("M36 — GAPI ovozli agenti panel kartasi", () => {
   test("GAPI agent card renders on /admin/sellers/test at 390px without horizontal overflow", async ({

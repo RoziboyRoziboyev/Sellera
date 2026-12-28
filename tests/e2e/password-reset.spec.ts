@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test("parolni unutdim: email → bot kodi → yangi parol → kabinet", async ({ page }) => {
   await page.goto("/kabinet/login");
