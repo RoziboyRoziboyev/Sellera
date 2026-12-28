@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useIsHydrated } from "@/hooks/use-is-hydrated";
 
 export interface SellerLoginLabels {
   title: string;
@@ -25,20 +26,24 @@ export function SellerLoginForm({
   initialError?: string | null;
 }) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const isHydrated = useIsHydrated();
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [submitting, setSubmitting] = useState(false);
 
-  async function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // Skript ulanguncha yozilgan yoki brauzer to'ldirgan qiymat ham olinadi
+    const fields = new FormData(e.currentTarget);
     setError(null);
     setSubmitting(true);
     try {
       const res = await fetch("/api/kabinet/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({
+          email: fields.get("email"),
+          password: fields.get("password"),
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
@@ -58,7 +63,7 @@ export function SellerLoginForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form method="post" onSubmit={onSubmit} className="space-y-4">
       {error && (
         <div
           role="alert"
@@ -77,8 +82,6 @@ export function SellerLoginForm({
           autoComplete="email"
           required
           placeholder={labels.emailPlaceholder}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
         />
       </div>
 
@@ -90,12 +93,10 @@ export function SellerLoginForm({
           type="password"
           autoComplete="current-password"
           required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
         />
       </div>
 
-      <Button type="submit" className="w-full" disabled={submitting}>
+      <Button type="submit" className="w-full" disabled={!isHydrated || submitting}>
         {submitting ? labels.submitting : labels.submit}
       </Button>
     </form>

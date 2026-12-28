@@ -363,4 +363,33 @@ describe("POST /api/v1/orders (createLeadOrder)", () => {
       "rejected:funnel_inactive",
     );
   });
+
+  it("reklama belgilari yaroqsiz yoki juda uzun bo'lsa ham lid qabul qilinadi", async () => {
+    const id = "a".repeat(400);
+    const res = await POST(
+      makeOrderRequest(
+        validPayload({
+          utm: { source: "fb", campaign: "k".repeat(900), content: 42 },
+          fb: { fbclid: id, fbc: `fb.1.1700000000000.${id}`, fbp: "z".repeat(5000) },
+          landingUrl: `https://sellera.uz/shop/watch?fbclid=${"b".repeat(4000)}`,
+          name: "Ali ".repeat(60),
+        }),
+      ),
+    );
+    expect(res.status).toBe(201);
+    const args = rpcMock.mock.calls.find((c) => c[0] === "create_lead_order")![1];
+    expect(args).toMatchObject({
+      p_utm_source: "fb",
+      p_utm_campaign: "k".repeat(256),
+      p_utm_content: null,
+      p_fbclid: id,
+      p_fbc: `fb.1.1700000000000.${id}`,
+      p_fbp: null,
+    });
+    expect(args.p_landing_url).toHaveLength(2048);
+    expect(args.p_customer_name).toHaveLength(120);
+
+    const broken = await POST(makeOrderRequest(validPayload({ utm: "x", fb: null, landingUrl: 1 })));
+    expect(broken.status).toBe(201);
+  });
 });

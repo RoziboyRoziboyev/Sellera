@@ -36,6 +36,14 @@ function cleanParam(value: string | null): string | undefined {
   return trimmed ? trimmed.slice(0, 256) : undefined;
 }
 
+/** fbclid bir necha yuz belgi bo'lishi mumkin. Kesilgan ID Meta uchun yaroqsiz, shuning uchun kesilmaydi. */
+export const MAX_FBCLID_LENGTH = 1000;
+
+function cleanClickId(value: string | null): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed && trimmed.length <= MAX_FBCLID_LENGTH ? trimmed : undefined;
+}
+
 /**
  * Meta CAPI standarti bo'yicha _fbc formati: fb.1.<timestamp_ms>.<fbclid>
  */
@@ -79,7 +87,7 @@ export function extractAttributionFromSearch(
   const campaignId = cleanParam(params.get("fb_campaign_id"));
   const adsetId = cleanParam(params.get("fb_adset_id"));
   const adId = cleanParam(params.get("fb_ad_id"));
-  const fbclid = cleanParam(params.get("fbclid"));
+  const fbclid = cleanClickId(params.get("fbclid"));
 
   if (campaignId) fb.campaignId = campaignId;
   if (adsetId) fb.adsetId = adsetId;
@@ -113,7 +121,13 @@ export function readCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = document.cookie.match(new RegExp(`(?:^|; )${escaped}=([^;]*)`));
-  return match?.[1] ? decodeURIComponent(match[1]) : null;
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    // Boshqa skript yozgan cookie'da yakka "%" bo'lishi mumkin
+    return match[1];
+  }
 }
 
 export function writeCookie(
@@ -190,6 +204,24 @@ export function readStoredAttribution(): StoredAttribution | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Buyurtma bilan yuboriladigan reklama belgilari. Ichki brauzer sessionStorage'ni bloklagan bo'lsa,
+ * belgilar sahifa manzili va cookie'dan olinadi: aks holda lid reklamaga bog'lanmay qoladi.
+ */
+export function readOrderAttribution(): StoredAttribution | null {
+  const stored = readStoredAttribution();
+  if (stored || typeof window === "undefined") return stored;
+  const { utm, fb } = extractAttributionFromSearch(window.location.search);
+  const fbp = readCookie(FBP_COOKIE_NAME);
+  const fbc = readCookie(FBC_COOKIE_NAME);
+  return {
+    utm,
+    fb: { ...fb, ...(fbp ? { fbp } : {}), ...(fbc ? { fbc } : {}) },
+    landingUrl: window.location.href,
+    capturedAt: new Date().toISOString(),
+  };
 }
 
 export function captureLandingAttribution(): {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Lock, Phone as PhoneIcon, User } from "lucide-react";
@@ -13,6 +13,7 @@ import {
   TurnstileWidget,
 } from "@/components/shop/TurnstileWidget";
 import type { LandingOffer } from "@/lib/funnel/queries";
+import { useIsHydrated } from "@/hooks/use-is-hydrated";
 import { useResetOnReturn } from "@/hooks/use-reset-on-return";
 import { t } from "@/lib/i18n";
 import {
@@ -21,7 +22,7 @@ import {
 } from "@/lib/integrations/meta-currency";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import { formatInput, normalize as normalizePhone } from "@/lib/phone";
-import { readStoredAttribution } from "@/lib/tracking/attribution";
+import { readOrderAttribution } from "@/lib/tracking/attribution";
 import { createTokenWaiter } from "@/lib/turnstile-wait";
 
 // Token kelmasa ham lid yuboriladi (server qattiqroq chegara bilan qabul qiladi).
@@ -47,8 +48,6 @@ function createIdempotencyKey(): string {
   return `idem_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-const emptySubscribe = () => () => {};
-
 type FbqWindow = Window & {
   fbq?: (
     cmd: string,
@@ -71,11 +70,7 @@ export function LeadForm({
   turnstileSiteKey,
 }: LeadFormProps) {
   const router = useRouter();
-  const isHydrated = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
+  const isHydrated = useIsHydrated();
   const [name, setName] = useState("");
   const [phoneValue, setPhoneValue] = useState("+998 ");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -191,7 +186,7 @@ export function LeadForm({
       }
 
       setIsSubmitting(true);
-      const stored = readStoredAttribution();
+      const stored = readOrderAttribution();
       const response = await fetch("/api/v1/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

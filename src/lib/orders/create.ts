@@ -22,6 +22,7 @@ import {
   orderUnverifiedFunnelRateLimitKey,
   orderUnverifiedIpRateLimitKey,
 } from "@/lib/rate-limit";
+import { MAX_FBCLID_LENGTH } from "@/lib/tracking/attribution";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 
 // Mobil operatorda ko'p xaridor bitta IP'dan chiqadi, shuning uchun tekshiruvdan o'tganlarga keng.
@@ -44,32 +45,50 @@ export class RateLimitError extends AppError {
   }
 }
 
+/**
+ * Reklama belgilari buyurtma uchun shart emas: noto'g'ri yoki juda uzun bo'lsa lid rad etilmaydi.
+ * Matn kesiladi, Meta click ID esa tashlab yuboriladi (kesilgani yaroqsiz).
+ */
+const trackingText = (max: number) =>
+  z
+    .string()
+    .transform((v) => v.trim().slice(0, max))
+    .optional()
+    .catch(undefined);
+const clickId = z.string().trim().max(MAX_FBCLID_LENGTH + 50).optional().catch(undefined);
+
 export const createOrderBodySchema = z.object({
   funnelId: z.uuid("Voronka ID noto'g'ri"),
   idempotencyKey: z.string().trim().min(8).max(128),
   offerId: z.uuid("Paketni tanlang"),
-  name: z.string().trim().min(2, t("landing.nameError")).max(120),
+  name: z
+    .string()
+    .trim()
+    .min(2, t("landing.nameError"))
+    .transform((v) => v.slice(0, 120)),
   phone: z.string().trim().min(1, t("errors.phone.empty")).max(40),
   utm: z
     .object({
-      source: z.string().trim().max(256).optional(),
-      medium: z.string().trim().max(256).optional(),
-      campaign: z.string().trim().max(256).optional(),
-      content: z.string().trim().max(256).optional(),
-      term: z.string().trim().max(256).optional(),
+      source: trackingText(256),
+      medium: trackingText(256),
+      campaign: trackingText(256),
+      content: trackingText(256),
+      term: trackingText(256),
     })
-    .optional(),
+    .optional()
+    .catch(undefined),
   fb: z
     .object({
-      campaignId: z.string().trim().max(256).optional(),
-      adsetId: z.string().trim().max(256).optional(),
-      adId: z.string().trim().max(256).optional(),
-      fbclid: z.string().trim().max(256).optional(),
-      fbc: z.string().trim().max(256).optional(),
-      fbp: z.string().trim().max(256).optional(),
+      campaignId: trackingText(256),
+      adsetId: trackingText(256),
+      adId: trackingText(256),
+      fbclid: clickId,
+      fbc: clickId,
+      fbp: clickId,
     })
-    .optional(),
-  landingUrl: z.string().trim().max(2048).optional(),
+    .optional()
+    .catch(undefined),
+  landingUrl: trackingText(2048),
   turnstileToken: z.string().trim().max(2048).optional(),
 });
 

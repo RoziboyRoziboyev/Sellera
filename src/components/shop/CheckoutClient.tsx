@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getDistrictsForRegion, UZ_REGIONS } from "@/config/regions";
+import { useIsHydrated } from "@/hooks/use-is-hydrated";
 import { useResetOnReturn } from "@/hooks/use-reset-on-return";
 import { t } from "@/lib/i18n";
 import {
@@ -78,6 +79,7 @@ export function CheckoutClient({
   metaCurrency,
 }: CheckoutClientProps) {
   const router = useRouter();
+  const isHydrated = useIsHydrated();
   const openedTrackedRef = useRef(false);
   const submittingRef = useRef(false);
 
@@ -618,7 +620,8 @@ export function CheckoutClient({
 
               <Button
                 type="submit"
-                disabled={isSubmitting || priceChanged}
+                // Skript ulanguncha yuborilsa manzildagi buyurtma kaliti (?t=) o'chib ketadi
+                disabled={!isHydrated || isSubmitting || priceChanged}
                 className="h-13 w-full rounded-xl bg-brand text-base font-bold text-white shadow-sm hover:bg-brand-strong"
               >
                 {isSubmitting
