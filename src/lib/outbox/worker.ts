@@ -568,6 +568,28 @@ async function processSingleRow(
   return "retried";
 }
 
+/**
+ * Bitta qatordagi kutilmagan xato (baza, buzuq ma'lumot) navbatni to'xtatmasin. Navbat `id` tartibida
+ * olinadi: urinish sanalmasa, buzuq qator har daqiqa birinchi bo'lib chiqib, hamma do'konni ushlab turardi.
+ */
+async function processRowSafely(
+  row: OutboxRow,
+  store: OutboxWorkerStore,
+  run: () => Promise<"done" | "retried" | "dead">,
+): Promise<"done" | "retried" | "dead"> {
+  try {
+    return await run();
+  } catch (err) {
+    captureServerException(err, {
+      tags: { source: "outbox", topic: row.topic },
+      extra: { outboxId: row.id, orderId: row.order_id },
+    });
+    // Baza butunlay uzilgan bo'lsa bu ham xato beradi: worker to'xtaydi, qulf 60 s da o'zi ochiladi
+    const failRes = await store.fail(row.id, "internal_error", { countAttempt: true });
+    return failRes?.status === "dead" ? "dead" : "retried";
+  }
+}
+
 const CRON_HARD_BUDGET_MS = 55_000;
 const POCHTA_MAX_SLICE_MS = 12_000;
 const POCHTA_MIN_CLAIM_BUDGET_MS = 7_000;
@@ -741,12 +763,8 @@ export async function runOutboxWorker(options?: {
       if (now() - startedAt >= maxDurationMs) {
         break;
       }
-      const outcome = await processSingleRow(
-        row,
-        store,
-        options?.telegram,
-        now,
-        options?.capiStore,
+      const outcome = await processRowSafely(row, store, () =>
+        processSingleRow(row, store, options?.telegram, now, options?.capiStore),
       );
       if (outcome === "done") done += 1;
       else if (outcome === "dead") dead += 1;
@@ -912,7 +930,9 @@ export async function runOrderOutboxFastPath(
   let dead = 0;
 
   for (const row of rows) {
-    const outcome = await processSingleRow(row, store, options?.telegram, now);
+    const outcome = await processRowSafely(row, store, () =>
+      processSingleRow(row, store, options?.telegram, now),
+    );
     if (outcome === "done") done += 1;
     else if (outcome === "dead") dead += 1;
     else retried += 1;
