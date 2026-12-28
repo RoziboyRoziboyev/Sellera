@@ -37,6 +37,29 @@ test.describe("Lid formasi: orqaga qaytish va klaviatura taklif qilgan raqam", (
     expect(new Set(keys).size).toBe(2);
   });
 
+  test("orqaga qaytib boshqa paket tanlansa checkout yangi narxni ko'rsatadi", async ({ page }) => {
+    await page.goto("/shop/test");
+    await page.getByText("1 dona", { exact: true }).first().click();
+    await page.getByLabel("Ismingiz").fill("Paket Almashtirgan");
+    await page.getByLabel("Telefon raqamingiz").fill("945550147");
+    const submit = page.locator('#order-form button[type="submit"]');
+    await submit.click();
+    await page.waitForURL(/\/shop\/test\/checkout\?t=.+/);
+    const firstUrl = page.url();
+    await expect(page.getByText("199 000 so'm").first()).toBeVisible();
+
+    await page.goBack();
+    await expect(submit).toBeEnabled();
+    await page.getByText("2 dona", { exact: true }).first().click();
+    await submit.click();
+    await page.waitForURL(firstUrl);
+    // Oldingi sahifa DOM'da yashirin qoladi (React Activity): faqat ko'rinib turgani tekshiriladi
+    const shown = (text: string) => page.getByText(text).filter({ visible: true });
+    await expect(page.getByRole("button", { name: "Buyurtmani tasdiqlash" })).toBeVisible();
+    await expect(shown("349 000 so'm")).not.toHaveCount(0);
+    await expect(shown("199 000 so'm")).toHaveCount(0);
+  });
+
   test("COD tasdiqlangach orqaga qaytilsa checkout tugmasi qotmaydi", async ({
     page,
   }) => {

@@ -423,12 +423,14 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
                       <td className="whitespace-nowrap py-2 pr-3 text-slate-600">
                         {formatTashkentDateTime(ev.createdAt)}
                       </td>
-                      <td className={ev.type === "address" || ev.type === "agent_call" ? "px-2 py-2 font-medium text-slate-900" : "px-2 py-2 font-mono"}>
+                      <td className={["address", "agent_call", "offer"].includes(ev.type) ? "px-2 py-2 font-medium text-slate-900" : "px-2 py-2 font-mono"}>
                         {ev.type === "address"
                           ? tAdmin("admin.orderDetail.eventTypes.address")
                           : ev.type === "agent_call"
                             ? tAdmin("admin.orderDetail.eventTypes.agentCall")
-                            : ev.type}
+                            : ev.type === "offer"
+                              ? tAdmin("admin.orderDetail.eventTypes.offer")
+                              : ev.type}
                       </td>
                       <td className="px-2 py-2">
                         {ev.type === "address"
