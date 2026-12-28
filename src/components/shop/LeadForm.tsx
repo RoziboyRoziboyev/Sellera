@@ -89,6 +89,16 @@ export function LeadForm({
   const turnstileUnavailableRef = useRef(false);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
+  // Sekin internetda skript ulanguncha yozilgan ism va raqam React holatiga tushmaydi: maydondan olamiz
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const typedName = nameInputRef.current?.value;
+    const typedPhone = phoneInputRef.current?.value;
+    if (typedName) setName((current) => current || typedName);
+    if (typedPhone) setPhoneValue((current) => formatInput(typedPhone, current));
+  }, []);
+
   const displayPrice = formatMoney(
     parseDbTiyin(selectedOffer?.priceTiyin ?? fallbackPriceTiyin),
   );
@@ -297,6 +307,7 @@ export function LeadForm({
                 aria-hidden="true"
               />
               <Input
+                ref={nameInputRef}
                 id="customer-name"
                 name="name"
                 type="text"
@@ -326,6 +337,7 @@ export function LeadForm({
                 aria-hidden="true"
               />
               <Input
+                ref={phoneInputRef}
                 id="customer-phone"
                 name="phone"
                 type="tel"
@@ -359,7 +371,8 @@ export function LeadForm({
 
           <Button
             type="submit"
-            disabled={isSubmitting || isWaitingTurnstile}
+            // Skript ulanguncha bosilsa brauzer formani o'zi yuboradi: lid yo'qoladi, telefon manzil qatoriga tushadi
+            disabled={!isHydrated || isSubmitting || isWaitingTurnstile}
             className="h-13 w-full rounded-xl bg-brand text-base font-bold text-white shadow-sm hover:bg-brand-strong"
           >
             {isWaitingTurnstile
