@@ -27,6 +27,15 @@ export class TelegramApiError extends Error {
   }
 }
 
+/** Karta guruhdan o'chirilgan yoki do'kon boshqa guruhga ulangan: tahrirlab bo'lmaydi, yangisi kerak. */
+export function isMessageGone(err: unknown): boolean {
+  return (
+    err instanceof TelegramApiError &&
+    err.kind === "permanent" &&
+    /message to edit not found|message can't be edited|message_id_invalid/i.test(err.description)
+  );
+}
+
 export interface SendMessageParams {
   chatId: number | string;
   text: string;
@@ -85,6 +94,10 @@ function classifyError(
   }
   if (statusCode === 400 && lower.includes("message is not modified")) {
     return new TelegramApiError("not_modified", 400, description);
+  }
+  if (lower.includes("upgraded to a supergroup")) {
+    // Yangi chat_id webhook orqali keladi (telegram_migrate_chat): lid yo'qolmasin, qayta urinamiz
+    return new TelegramApiError("transient", statusCode, description);
   }
   if (statusCode >= 400 && statusCode < 500) {
     return new TelegramApiError("permanent", statusCode, description || `Telegram ${statusCode}`);
@@ -152,7 +165,13 @@ export function createTelegramClient(options?: {
         parse_mode: params.parseMode ?? "HTML",
         reply_markup: params.replyMarkup,
         ...(params.replyToMessageId !== undefined
-          ? { reply_to_message_id: params.replyToMessageId }
+          ? {
+              // Karta o'chirilgan bo'lsa ham xabar yetib borsin
+              reply_parameters: {
+                message_id: params.replyToMessageId,
+                allow_sending_without_reply: true,
+              },
+            }
           : {}),
         link_preview_options: {
           is_disabled: params.disableWebPagePreview ?? true,

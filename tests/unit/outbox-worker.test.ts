@@ -102,6 +102,45 @@ describe("runOutboxWorker & /api/cron/[job]", () => {
     expect(stats.dead).toBe(0);
   });
 
+  it("bitta buzuq qator boshqa do'konlar navbatini to'xtatmaydi va urinishi sanaladi", async () => {
+    const row = (id: number, workspaceId: string): OutboxRow => ({
+      id,
+      workspace_id: workspaceId,
+      topic: "telegram.send",
+      order_id: `order-${id}`,
+      payload: {},
+      dedupe_key: `k${id}`,
+      status: "processing",
+      attempts: 0,
+      next_attempt_at: "2026-12-06T09:35:00.000Z",
+      locked_until: null,
+      last_error: null,
+      created_at: "2026-12-06T09:35:00.000Z",
+    });
+    const batches = [[row(1, "buzuq"), row(2, "sog'lom")], []];
+    const complete = vi.fn().mockResolvedValue(undefined);
+    const fail = vi.fn().mockResolvedValue({ status: "pending" });
+    const claim = vi.fn().mockImplementation(async () => batches.shift() ?? []);
+    const store = {
+      claim,
+      complete,
+      fail,
+      findPendingIdsForOrder: vi.fn(),
+      setTelegramMessageId: vi.fn(),
+      getOrderBundle: vi.fn().mockImplementation(async (workspaceId: string) => {
+        if (workspaceId === "buzuq") throw new Error("orders select xatosi");
+        return { workspace: { id: workspaceId, telegramChatId: null }, order: {} };
+      }),
+    } as unknown as OutboxWorkerStore;
+
+    const stats = await runOutboxWorker({ store });
+    expect(fail).toHaveBeenCalledWith(1, "internal_error", { countAttempt: true });
+    expect(complete).toHaveBeenCalledWith(2, "no_chat");
+    expect(stats).toMatchObject({ claimed: 2, done: 1, retried: 1 });
+    // CRM va boshqa navbatlar ham ishlagan
+    expect(claim.mock.calls.length).toBeGreaterThan(2);
+  });
+
   it("enforces CRON_SECRET and 404 on unknown cron jobs", async () => {
     vi.stubEnv("CRON_SECRET", "cron-secret-value-123456");
 

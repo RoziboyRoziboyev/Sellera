@@ -2,6 +2,7 @@ import { getGithubActionRunUrl, SITE_CONFIG } from "@/config/site";
 import { tAdmin } from "@/lib/admin/i18n";
 import {
   createTelegramClient,
+  isMessageGone,
   TelegramApiError,
   type TelegramClient,
 } from "@/lib/integrations/telegram";
@@ -553,62 +554,31 @@ export async function handleTelegramOutbox(
   const telegram = deps.telegram ?? createTelegramClient();
 
   try {
-    if (row.topic === "telegram.send") {
-      const rendered = renderOrderMessage(toRenderInput(bundle, nowMs));
-      if (bundle.order.telegramMessageId != null) {
-        // Idempotentlik: agar telegram_message_id allaqachon yozilgan bo'lsa, qayta yubormay tahrirlaymiz.
-        await telegram.editMessageText({
-          chatId,
-          messageId: bundle.order.telegramMessageId,
-          text: rendered.text,
-          parseMode: rendered.parseMode,
-          replyMarkup: rendered.replyMarkup,
-        });
-        return { outcome: "done" };
+    if (row.topic === "telegram.send" || row.topic === "telegram.edit") {
+      const { text, parseMode, replyMarkup } = renderOrderMessage(toRenderInput(bundle, nowMs));
+      const messageId = bundle.order.telegramMessageId;
+      if (messageId != null) {
+        // Idempotentlik: karta allaqachon yuborilgan bo'lsa, qayta yubormay tahrirlaymiz.
+        try {
+          await telegram.editMessageText({ chatId, messageId, text, parseMode, replyMarkup });
+          return { outcome: "done" };
+        } catch (err) {
+          if (!isMessageGone(err)) throw err;
+        }
+      } else if (
+        row.topic === "telegram.edit" &&
+        !isSendTerminalOrMissing(bundle.sendOutboxStatus)
+      ) {
+        return deferOrExpire(row, nowMs);
       }
-      const sent = await telegram.sendMessage({
-        chatId,
-        text: rendered.text,
-        parseMode: rendered.parseMode,
-        replyMarkup: rendered.replyMarkup,
-      });
+
+      const sent = await telegram.sendMessage({ chatId, text, parseMode, replyMarkup });
       await deps.store.setTelegramMessageId(
         bundle.workspace.id,
         bundle.order.id,
         sent.messageId,
       );
       return { outcome: "done" };
-    }
-
-    if (row.topic === "telegram.edit") {
-      const rendered = renderOrderMessage(toRenderInput(bundle, nowMs));
-      if (bundle.order.telegramMessageId != null) {
-        await telegram.editMessageText({
-          chatId,
-          messageId: bundle.order.telegramMessageId,
-          text: rendered.text,
-          parseMode: rendered.parseMode,
-          replyMarkup: rendered.replyMarkup,
-        });
-        return { outcome: "done" };
-      }
-
-      if (isSendTerminalOrMissing(bundle.sendOutboxStatus)) {
-        const sent = await telegram.sendMessage({
-          chatId,
-          text: rendered.text,
-          parseMode: rendered.parseMode,
-          replyMarkup: rendered.replyMarkup,
-        });
-        await deps.store.setTelegramMessageId(
-          bundle.workspace.id,
-          bundle.order.id,
-          sent.messageId,
-        );
-        return { outcome: "done" };
-      }
-
-      return deferOrExpire(row, nowMs);
     }
 
     if (row.topic === "telegram.reply") {

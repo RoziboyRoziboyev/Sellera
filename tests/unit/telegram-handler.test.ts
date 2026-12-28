@@ -211,6 +211,55 @@ describe("handleTelegramOutbox", () => {
     });
   });
 
+  it("karta o'chirilgan yoki boshqa guruhda qolgan bo'lsa yangisini yuboradi", async () => {
+    for (const topic of ["telegram.send", "telegram.edit"] as const) {
+      const { store, setTelegramMessageId } = makeStore(makeBundle({ telegramMessageId: 555 }));
+      const telegram = makeMockTelegram();
+      telegram.editMessageText.mockRejectedValue(
+        new TelegramApiError("permanent", 400, "Bad Request: message to edit not found"),
+      );
+      const res = await handleTelegramOutbox(makeRow({ topic }), { store, telegram });
+      expect(res).toEqual({ outcome: "done" });
+      expect(telegram.sendMessage).toHaveBeenCalledTimes(1);
+      expect(setTelegramMessageId).toHaveBeenCalledWith(
+        "22222222-2222-4222-8222-222222222222",
+        "11111111-1111-4111-8111-111111111111",
+        777,
+      );
+    }
+  });
+
+  it("guruh supergroup'ga aylansa lid o'lik bo'lmaydi, javob esa o'chirilgan kartasiz ham ketadi", async () => {
+    const { store } = makeStore(makeBundle());
+    const upgraded = createTelegramClient({
+      token: "t",
+      fetchImpl: vi.fn().mockResolvedValue(
+        Response.json(
+          {
+            ok: false,
+            error_code: 400,
+            description: "Bad Request: group chat was upgraded to a supergroup chat",
+            parameters: { migrate_to_chat_id: -1001 },
+          },
+          { status: 400 },
+        ),
+      ),
+    });
+    const res = await handleTelegramOutbox(makeRow(), { store, telegram: upgraded });
+    expect(res).toMatchObject({ outcome: "retry", countAttempt: true });
+    expect(res).not.toHaveProperty("forceDead");
+
+    const fetchImpl = vi.fn().mockResolvedValue(Response.json({ ok: true, result: { message_id: 9 } }));
+    await createTelegramClient({ token: "t", fetchImpl }).sendMessage({
+      chatId: 1,
+      text: "x",
+      replyToMessageId: 555,
+    });
+    expect(JSON.parse(fetchImpl.mock.calls[0]![1].body)).toMatchObject({
+      reply_parameters: { message_id: 555, allow_sending_without_reply: true },
+    });
+  });
+
   it("handles 429 rate limit without counting attempts, 400 permanent as dead, 500 as transient retry", async () => {
     const { store } = makeStore(makeBundle({ telegramMessageId: 555 }));
     const telegram = makeMockTelegram();
