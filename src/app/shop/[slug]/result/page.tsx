@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { OrderResultClient } from "@/components/shop/OrderResultClient";
 import { PixelScript } from "@/components/shop/PixelScript";
+import { AppError } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { getOrderByToken } from "@/lib/orders/by-token";
 
@@ -24,7 +25,9 @@ async function ResultServerContent({ params, searchParams }: ResultPageProps) {
   let order;
   try {
     order = await getOrderByToken(query.t, slug);
-  } catch {
+  } catch (err) {
+    // Baza xatosida "topilmadi" emas, "Qayta urinish" ko'rsatiladi (error.tsx): buyurtma joyida turibdi
+    if (!(err instanceof AppError && err.code === "NOT_FOUND")) throw err;
     notFound();
   }
 

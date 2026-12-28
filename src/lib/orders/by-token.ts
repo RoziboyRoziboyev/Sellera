@@ -147,15 +147,12 @@ export async function getOrderByToken(
         .maybeSingle(),
     ]);
 
-  if (
-    workspaceRes.error ||
-    !workspaceRes.data ||
-    funnelRes.error ||
-    !funnelRes.data ||
-    productRes.error ||
-    !productRes.data ||
-    offerRes.error
-  ) {
+  for (const res of [workspaceRes, funnelRes, productRes, offerRes, capiIntRes]) {
+    if (res.error) {
+      throw new AppError("INTERNAL", t("errors.generic"), res.error.message);
+    }
+  }
+  if (!workspaceRes.data || !funnelRes.data || !productRes.data) {
     throw new AppError("NOT_FOUND", t("errors.notFound"));
   }
 

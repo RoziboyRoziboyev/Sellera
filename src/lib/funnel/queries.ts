@@ -92,7 +92,12 @@ async function fetchActiveFunnelCached(
     .eq("status", "active")
     .maybeSingle();
 
-  if (funnelError || !funnel) {
+  // Baza xatosi "sahifa yo'q" emas: null keshlanadi va ishlab turgan reklama sahifasi 404 bo'lib qoladi.
+  // Xato esa keshlanmaydi, oldingi yaxshi nusxa turaveradi.
+  if (funnelError) {
+    throw new Error(`Voronkani o'qishda xato: ${funnelError.message}`);
+  }
+  if (!funnel) {
     return null;
   }
 
@@ -128,11 +133,12 @@ async function fetchActiveFunnelCached(
       .maybeSingle(),
   ]);
 
-  if (workspaceRes.error || !workspaceRes.data) {
-    return null;
+  for (const res of [workspaceRes, productRes, offersRes, capiIntRes]) {
+    if (res.error) {
+      throw new Error(`Voronka ma'lumotini o'qishda xato: ${res.error.message}`);
+    }
   }
-
-  if (productRes.error || !productRes.data) {
+  if (!workspaceRes.data || !productRes.data) {
     return null;
   }
 
