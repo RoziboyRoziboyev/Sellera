@@ -199,6 +199,10 @@ jobs:
             echo "pg_restore completed with expected 'schema \"public\" already exists' notice only."
           fi
 
+          # Haqiqiy tiklashdagi tartib: avval huquqlar yopiladi, keyin barcha obyektlar tekshiriladi
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f supabase/restore-lockdown.sql
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f supabase/tests/smoke_m35.sql
+
           EXPECTED_VER="$(grep -Eo 'EXPECTED_SCHEMA_VERSION\s*=\s*[0-9]+' src/config/schema.ts | grep -Eo '[0-9]+')"
           if [ -z "$EXPECTED_VER" ]; then
             echo "Error: EXPECTED_SCHEMA_VERSION topilmadi" >&2

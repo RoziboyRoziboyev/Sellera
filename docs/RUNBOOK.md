@@ -254,12 +254,17 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
    ```bash
    psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/ci-prelude.sql
    pg_restore --no-owner --clean --if-exists --schema=public -d "$TARGET_DB_URL" sellera.dump
+   psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -f supabase/restore-lockdown.sql
    ```
    *(Eslatma: maqsadli bo'sh bazada `public` sxemasi allaqachon borligi sababli `pg_restore --clean --if-exists` oxirida `"schema public already exists"` ogohlantirishi chiqishi normal — xato emas.)*
 4. Haqiqiy yangi Supabase loyihasiga tiklashda `ci-prelude.sql` kerak emas (u yerda rollar va `auth`/`vault` allaqachon bor), faqat quyidagi buyruq ishlatiladi:
    ```bash
    pg_restore --no-owner --schema=public -d "$TARGET_DB_URL" sellera.dump
+   psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -f supabase/restore-lockdown.sql
+   psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/smoke_m35.sql
    ```
+   > **Diqqat:** `restore-lockdown.sql` o'tkazib yuborilmasin. Supabase yangi obyektlarni `anon` ga o'zi ochadi, zaxira esa ularning yopilganini saqlamaydi: busiz mijozlar ma'lumoti va funksiyalar ommaviy kalit bilan ochiq qolishi mumkin. `smoke_m35.sql` "smoke_m35 OK" demaguncha saytni bu bazaga ulamang.
+
    Tiklashdan keyin vaqtinchalik `sellera.dump` faylini o'chiring (`rm -f sellera.dump`), so'ng quyidagi tartibda xizmatlarni tiklang:
    1. **Vault sirlari va `secret_id` bog'lanishi:**
       Yangi Supabase loyihasiga tiklashda `vault` sxemasi olinmagani uchun Vault sirlari yangi `id` (UUID) oladi va `integrations.secret_id` (hamda boshqa `*_secret_id` ustunlari) eski UUID'larga ishora qilib qoladi:
