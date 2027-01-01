@@ -8,6 +8,7 @@ import {
   isE2EFixtureAtmosConnected,
   isE2EFixturesEnabled,
 } from "@/lib/funnel/fixtures";
+import { AppError } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { getOrderByToken } from "@/lib/orders/by-token";
 import { computeCheckoutOptions } from "@/lib/orders/pricing";
@@ -34,7 +35,9 @@ async function CheckoutServerContent({
   let order;
   try {
     order = await getOrderByToken(token, slug);
-  } catch {
+  } catch (err) {
+    // Baza xatosida "topilmadi" emas, "Qayta urinish" ko'rsatiladi (error.tsx): buyurtma joyida turibdi
+    if (!(err instanceof AppError && err.code === "NOT_FOUND")) throw err;
     notFound();
   }
 
