@@ -366,6 +366,9 @@ export async function handleCrmOutbox(
     if (!bundle) {
       return { outcome: "done", note: "order_not_found" };
     }
+    if (bundle.workspaceId !== row.workspace_id || bundle.id !== orderId) {
+      return { outcome: "retry", error: "crm_order_mismatch", countAttempt: false, forceDead: true };
+    }
     if (isErasedPhone(bundle.customerPhone)) {
       return { outcome: "done", note: "customer_erased" };
     }
