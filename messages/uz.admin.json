@@ -180,6 +180,7 @@
         "doneMessage": "Buyurtma holati yangilandi"
       },
       "eventTypes": {
+        "manualRefund": "Jami qaytarilgan pul (tiyin)",
         "address": "Manzil yangilandi",
         "agentCall": "AI agent qo'ng'irog'i",
         "offer": "Boshqa paket tanlandi (dona)"

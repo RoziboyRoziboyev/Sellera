@@ -206,7 +206,7 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
       const { data: order, error: orderErr } = await db
         .from("orders")
         .select(
-          "id, workspace_id, product_id, offer_id, customer_id, number, stage, payment_status, fulfillment_status, payment_method, total_tiyin, paid_tiyin, prepay_tiyin, discount_tiyin, customer_name, customer_phone, region, district, address, customer_comment, utm_source, utm_medium, utm_campaign, utm_content, utm_term, telegram_message_id, created_at",
+          "id, workspace_id, product_id, offer_id, customer_id, number, stage, payment_status, fulfillment_status, payment_method, total_tiyin, paid_tiyin, manual_refund_tiyin, prepay_tiyin, discount_tiyin, customer_name, customer_phone, region, district, address, customer_comment, utm_source, utm_medium, utm_campaign, utm_content, utm_term, telegram_message_id, created_at",
         )
         .eq("id", orderId)
         .eq("workspace_id", workspaceId)
@@ -373,6 +373,7 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
           paymentMethod: order.payment_method ? String(order.payment_method) : null,
           totalTiyin: order.total_tiyin as string | number,
           paidTiyin: order.paid_tiyin as string | number,
+          manualRefundTiyin: order.manual_refund_tiyin as string | number,
           prepayTiyin: order.prepay_tiyin as string | number,
           discountTiyin: order.discount_tiyin as string | number,
           customerName: String(order.customer_name),

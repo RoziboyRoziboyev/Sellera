@@ -136,6 +136,8 @@ export interface SellerOrderDetail {
   totalTiyin: string;
   prepayTiyin: string;
   paidTiyin: string;
+  manualRefundTiyin?: string;
+  manualRefundRevision?: number;
   events: {
     id: string;
     type: string;
@@ -811,7 +813,7 @@ export async function getSellerOrderDetail(
   const { data: order, error } = await db
     .from("orders")
     .select(
-      "id, number, customer_phone, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, region, district, address, customer_comment, operator_note, callback_at, utm_source, utm_campaign, utm_content, customer_id, product_id, offer_id",
+      "id, number, customer_phone, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, manual_refund_tiyin, manual_refund_revision, region, district, address, customer_comment, operator_note, callback_at, utm_source, utm_campaign, utm_content, customer_id, product_id, offer_id",
     )
     .eq("workspace_id", workspaceId)
     .eq("number", orderNumber)
@@ -936,6 +938,8 @@ export async function getSellerOrderDetail(
     totalTiyin: parseDbTiyin(order.total_tiyin).toString(),
     prepayTiyin: parseDbTiyin(order.prepay_tiyin).toString(),
     paidTiyin: parseDbTiyin(order.paid_tiyin).toString(),
+    manualRefundTiyin: parseDbTiyin(order.manual_refund_tiyin).toString(),
+    manualRefundRevision: Number(order.manual_refund_revision ?? 0),
     events: (eventsRes.data ?? [])
       .filter((e) =>
         isVisibleOrderEvent({

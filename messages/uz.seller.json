@@ -140,6 +140,16 @@
       "historyReturnWarning": "Oldin qaytargan",
       "historyEmpty": "Birinchi marta",
       "cancelReasonLabel": "Bekor sababi",
+      "refundRecord": {
+        "edit": "Qaytarilgan pulni qayd qilish",
+        "total": "Jami qaytarilgan summa (so'm)",
+        "note": "Sellera pul o'tkazmaydi. Faqat amalda qaytargan jami summani kiriting. Xatoni tuzatish uchun yangi jami summani yozing. Avvalgi yozuv tarixda qoladi.",
+        "confirm": "Qaytargan jami summam",
+        "save": "Qaydni saqlash",
+        "error": "Summani tekshiring. Buyurtma o'zgargan bo'lsa, sahifani yangilang."
+      },
+      "recorded": "Qaytarilgan pul — {amount}",
+      "remaining": "Qolgan summa — {amount}",
       "refundTitle": "Mijoz {amount} to'lagan",
       "refundCancelledHint": "Buyurtma bekor qilingan. Pulni mijozga o'zingiz qaytaring: Sellera avtomatik qaytarmaydi.",
       "refundReturnedHint": "Buyurtma qaytib keldi. Qaytarish shartlaringizga qarab, pulni mijozga o'zingiz qaytaring: Sellera avtomatik qaytarmaydi.",
@@ -256,6 +266,7 @@
       "atmos_prepay": "Atmos (avans)"
     },
     "events": {
+      "manual_refund": "Qaytarilgan pul qayd etildi",
       "lead_captured": "Lid qoldirildi",
       "checkout_opened": "Checkout ochildi",
       "payment_started": "To'lov boshlandi",
@@ -775,6 +786,8 @@
       "askConfirm": "Mijoz rozi bo'ldimi? Pulni yetkazganda to'laydi.",
       "askConfirmPlaced": "Mijoz rozi bo'ldimi?",
       "askShip": "Buyurtma jo'natildimi?",
+      "confirmCash": "#{number} buyurtma uchun {amount} olindimi? Tasdiqlasangiz, naqd to'lov yoziladi. Amalni ortga qaytarib bo'lmaydi.",
+      "confirmPrepaid": "#{number} buyurtma to'langan. Mijoz mahsulotni oldimi? Qo'shimcha pul olmang.",
       "askDeliver": "Mijoz oldi va pul olindimi? Buni ortga qaytarib bo'lmaydi.",
       "askReturn": "Buyurtma qaytib keldimi? Buni ortga qaytarib bo'lmaydi.",
       "askCancel": "Nega bekor qilinyapti?",

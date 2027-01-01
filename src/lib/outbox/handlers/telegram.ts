@@ -66,6 +66,7 @@ export interface TelegramOrderBundle {
     paymentMethod: string | null;
     totalTiyin: string | number | bigint;
     paidTiyin: string | number | bigint;
+    manualRefundTiyin?: string | number | bigint;
     prepayTiyin: string | number | bigint;
     discountTiyin: string | number | bigint;
     customerName: string;
@@ -150,6 +151,7 @@ function toRenderInput(bundle: TelegramOrderBundle, nowMs: number) {
     offerTitle: bundle.offerTitle,
     totalTiyin: bundle.order.totalTiyin,
     paidTiyin: bundle.order.paidTiyin,
+    manualRefundTiyin: bundle.order.manualRefundTiyin,
     prepayTiyin: bundle.order.prepayTiyin,
     discountTiyin: bundle.order.discountTiyin,
     region: bundle.order.region,

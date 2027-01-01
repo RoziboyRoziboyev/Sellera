@@ -64,3 +64,10 @@ describe("Telegram kartasida pul qaytarish ogohlantirishi", () => {
     expect(renderOrderMessage(order({ fulfillmentStatus: "confirmed" })).text).not.toContain("⚠️");
   });
 });
+
+it("subtracts only recorded refunds, without negative balances", () => {
+  const order = { fulfillmentStatus: "cancelled", paymentStatus: "paid", paidTiyin: "10000" };
+  expect(getRefundDueTiyin({ ...order, manualRefundTiyin: 2000n })).toBe(8000n);
+  expect(getRefundDueTiyin({ ...order, manualRefundTiyin: "10000" })).toBe(0n);
+  expect(getRefundDueTiyin({ ...order, manualRefundTiyin: 12000 })).toBe(0n);
+});
