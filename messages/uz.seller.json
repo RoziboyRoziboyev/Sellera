@@ -585,6 +585,10 @@
       }
     },
     "access": {
+      "trialDeadline": "Sinov {time} da tugaydi (Toshkent vaqti).",
+      "paidDeadline": "Tarif {time} da tugaydi (Toshkent vaqti).",
+      "lastHour": "Bir soat yoki kamroq vaqt qoldi. Tarifni uzaytiring yoki reklamani to'xtating.",
+      "adWarning": "Muddat tugaganda yangi buyurtmalar qabul qilinmaydi. Reklamani tekshiring.",
       "trialLeft": "Sinov davri: {days} kun qoldi",
       "paidLeft": "Tarif muddati: {days} kun qoldi",
       "trialExpired": "Sinov davri tugadi. Sahifangiz yangi buyurtma olmayapti, eski buyurtmalar bilan ishlayverasiz.",

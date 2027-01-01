@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { describeAccess, toTashkentDay } from "@/lib/admin/access-label";
 import {
   canSell,
+  expiryWarning,
   getAccessState,
   parseWorkspaceAccess,
   UNLIMITED_ACCESS,
@@ -69,4 +70,16 @@ describe("M32 PR-A: nomdan havola", () => {
     expect(slug).toBe("a".repeat(39));
     expect(withSlugSuffix("shop", () => 1234)).toBe("shop-434");
   });
+});
+
+it("shows the exact Tashkent deadline in the last 72, 24 and 1 hours", () => {
+  const hour = 3600000;
+  const warning = (hours: number) => expiryWarning(trial, untilMs - hours * hour);
+  expect(warning(73)).toBeNull();
+  expect(warning(72)).toEqual({ time: "01.01.2027 00:00", urgent: false, today: false });
+  expect(warning(24)?.today).toBe(true);
+  expect(warning(1)?.urgent).toBe(true);
+  expect(warning(0)).toBeNull();
+  expect(expiryWarning(UNLIMITED_ACCESS, untilMs)).toBeNull();
+  expect(expiryWarning({ ...trial, blocked: true }, untilMs - hour)).toBeNull();
 });
