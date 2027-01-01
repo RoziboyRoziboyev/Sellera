@@ -21,6 +21,13 @@ test.describe("M28 — panel dizayni", () => {
       await expect(page.getByRole("heading", { name: "Kunlik lidlar" })).toBeVisible();
       await expect(page.getByRole("img", { name: /Lid/ })).toBeVisible();
       await expect(page.getByRole("heading", { name: funnelTitle, exact: true })).toBeVisible();
+      const details = page.getByTestId("daily-details");
+      const day = details.getByRole("combobox");
+      await expect(day).toBeVisible();
+      const initial = await day.inputValue();
+      await day.selectOption({ index: 1 });
+      await expect(day).not.toHaveValue(initial);
+      await expect(details.locator("dd")).toHaveCount(2);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
