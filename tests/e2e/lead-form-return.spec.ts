@@ -112,3 +112,28 @@ test("Pixel xatosi saqlangan lidni checkoutdan to'smaydi", async ({ page }) => {
   await page.locator('#order-form button[type="submit"]').click();
   await expect(page).toHaveURL(/\/shop\/test\/checkout\?t=.+/);
 });
+
+test("javob uzilsa kalit saqlanadi, raqam o'zgarsa yangilanadi", async ({ page }) => {
+  const keys: string[] = [];
+  await page.route("**/api/v1/orders", async (route) => {
+    keys.push(route.request().postDataJSON().idempotencyKey);
+    if (keys.length < 3) await route.abort("failed");
+    else await route.continue();
+  });
+  await page.goto("/shop/test");
+  await page.getByLabel("Ismingiz").fill("Sinov");
+  const phone = page.getByLabel("Telefon raqamingiz");
+  const submit = page.locator('#order-form button[type="submit"]');
+  await phone.fill("945550151");
+  await submit.click();
+  await expect(page.locator('#order-form [role="alert"]')).toBeVisible();
+  await submit.click();
+  await expect.poll(() => keys.length).toBe(2);
+  await expect(submit).toBeEnabled();
+  await phone.fill("945550152");
+  await submit.click();
+  await expect(page).toHaveURL(/\/shop\/test\/checkout\?t=.+/);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[1]);
+});
