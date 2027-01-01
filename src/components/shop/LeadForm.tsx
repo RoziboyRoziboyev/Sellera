@@ -77,7 +77,7 @@ export function LeadForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isWaitingTurnstile, setIsWaitingTurnstile] = useState(false);
   const submittingRef = useRef(false);
-  const [idempotencyKey, setIdempotencyKey] = useState<string>(createIdempotencyKey);
+  const attempt = useRef<{ phone: string; funnel: string; key: string } | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const turnstileTokenRef = useRef<string | null>(null);
   const tokenWaiterRef = useRef(createTokenWaiter());
@@ -134,7 +134,7 @@ export function LeadForm({
     submittingRef.current = false;
     turnstileTokenRef.current = null;
     setTurnstileToken(null);
-    setIdempotencyKey(createIdempotencyKey());
+    attempt.current = null;
     setIsWaitingTurnstile(false);
     setIsSubmitting(false);
   });
@@ -169,6 +169,7 @@ export function LeadForm({
 
     submittingRef.current = true;
     let navigated = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     try {
       let activeToken = turnstileTokenRef.current ?? turnstileToken;
@@ -187,12 +188,19 @@ export function LeadForm({
 
       setIsSubmitting(true);
       const stored = readOrderAttribution();
+      // Javob uzilsa ayni arizaga eski kalit, tuzatilgan raqamga yangi kalit.
+      if (attempt.current?.phone !== phoneResult.phone || attempt.current.funnel !== funnelId) {
+        attempt.current = { phone: phoneResult.phone, funnel: funnelId, key: createIdempotencyKey() };
+      }
+      const controller = new AbortController();
+      timer = setTimeout(() => controller.abort(), 20000);
       const response = await fetch("/api/v1/orders", {
+        signal: controller.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           funnelId,
-          idempotencyKey,
+          idempotencyKey: attempt.current.key,
           offerId: selectedOffer.id,
           name: trimmedName,
           phone: phoneResult.phone,
@@ -253,6 +261,7 @@ export function LeadForm({
       setTurnstileToken(null);
       setTurnstileResetKey((k) => k + 1);
     } finally {
+      clearTimeout(timer);
       // Muvaffaqiyatda navigatsiya tugaguncha tugma qulflangan holda qoladi.
       if (!navigated) {
         submittingRef.current = false;
