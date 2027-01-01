@@ -24,12 +24,16 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
 
-  migrations:
+  migration-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: [15, 17]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:15
+        image: postgres:${{ matrix.postgres }}
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
@@ -53,3 +57,15 @@ jobs:
             echo "== $f"
             psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$f"
           done
+
+  # Preserve the required status name and reject skipped or failed matrix runs.
+  migrations:
+    if: always()
+    needs: migration-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require both PostgreSQL versions
+        env:
+          RESULT: ${{ needs.migration-tests.result }}
+        run: test "$RESULT" = success
