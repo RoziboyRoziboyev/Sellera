@@ -227,22 +227,26 @@ export function LeadForm({
       }
 
       if (typeof window !== "undefined") {
-        const monetaryParams = buildPixelMonetaryParams(
-          parseDbTiyin(selectedOffer.priceTiyin ?? fallbackPriceTiyin),
-          metaCurrency,
-        );
-        (window as FbqWindow).fbq?.(
-          "track",
-          "Lead",
-          monetaryParams,
-          { eventID: body.data.eventId },
-        );
+        try {
+          const monetaryParams = buildPixelMonetaryParams(
+            parseDbTiyin(selectedOffer.priceTiyin ?? fallbackPriceTiyin),
+            metaCurrency,
+          );
+          (window as FbqWindow).fbq?.(
+            "track",
+            "Lead",
+            monetaryParams,
+            { eventID: body.data.eventId },
+          );
+        } catch {
+          // Lid saqlandi. Pixel xatosi xaridorni checkoutdan to'smasin.
+        }
       }
 
       const target = `/shop/${encodeURIComponent(slug)}/checkout?t=${encodeURIComponent(body.data.orderToken)}`;
+      router.push(target);
       navigated = true;
       navigatedRef.current = true;
-      router.push(target);
     } catch {
       setErrorMessage(t("landing.orderError"));
       turnstileTokenRef.current = null;

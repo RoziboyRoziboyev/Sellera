@@ -99,3 +99,16 @@ test.describe("Lid formasi: orqaga qaytish va klaviatura taklif qilgan raqam", (
     await expect(phone).toHaveValue("+998 99 504 22 06");
   });
 });
+
+test("Pixel xatosi saqlangan lidni checkoutdan to'smaydi", async ({ page }) => {
+  await page.goto("/shop/test");
+  await page.evaluate(() => {
+    Object.assign(window, { fbq: (_: string, name: string) => {
+      if (name === "Lead") throw new Error("Pixel unavailable");
+    } });
+  });
+  await page.getByLabel("Ismingiz").fill("Sinov");
+  await page.getByLabel("Telefon raqamingiz").fill("945550149");
+  await page.locator('#order-form button[type="submit"]').click();
+  await expect(page).toHaveURL(/\/shop\/test\/checkout\?t=.+/);
+});
