@@ -88,6 +88,7 @@ export type SellerOrderTab = (typeof SELLER_ORDER_TABS)[number];
 
 export interface SellerOrdersFilter {
   tab?: SellerOrderTab;
+  overdue?: boolean;
   q?: string;
   stage?: OrderStage;
   paymentStatus?: PaymentStatus;
@@ -178,6 +179,7 @@ export interface SellerSettingsData {
 
 const sellerOrdersFilterSchema = z.object({
   tab: z.enum(SELLER_ORDER_TABS).optional(),
+  overdue: z.boolean().optional(),
   q: z.string().trim().max(100).optional(),
   stage: z.enum(ORDER_STAGES).optional(),
   paymentStatus: z.enum(PAYMENT_STATUSES).optional(),
@@ -206,6 +208,7 @@ export function parseSellerOrdersSearchParams(
     Array.isArray(v) ? v[0] : v;
   const parsed = sellerOrdersFilterSchema.safeParse({
     tab: first(raw.tab) || undefined,
+    overdue: first(raw.tab) === "callback" && first(raw.overdue) === "1" ? true : undefined,
     q: first(raw.q) || undefined,
     stage: first(raw.stage) || undefined,
     paymentStatus: first(raw.payment) || undefined,
@@ -598,6 +601,7 @@ export async function getSellerOrders(
     }));
     const filtered = all.filter((item) => {
       if (filter.tab && getSellerOrderTab(item) !== filter.tab) return false;
+      if (filter.tab === "callback" && filter.overdue && !(item.callbackAt && Date.parse(item.callbackAt) < Date.now())) return false;
       if (filter.stage && item.stage !== filter.stage) return false;
       if (filter.paymentStatus && item.paymentStatus !== filter.paymentStatus)
         return false;
@@ -659,6 +663,9 @@ export async function getSellerOrders(
     .eq("workspace_id", workspaceId);
 
   if (filter.tab) query = applySellerOrderTab(query, filter.tab);
+  if (filter.tab === "callback" && filter.overdue) {
+    query = query.lt("callback_at", new Date().toISOString());
+  }
   if (filter.stage) query = query.eq("stage", filter.stage);
   if (filter.paymentStatus)
     query = query.eq("payment_status", filter.paymentStatus);
@@ -681,7 +688,7 @@ export async function getSellerOrders(
   const { data, count, error } = await (filter.tab === "callback"
     ? query.order("callback_at", { ascending: true })
     : query.order("created_at", { ascending: false })
-  ).range(from, to);
+  ).order("id", { ascending: true }).range(from, to);
 
   if (error) {
     throw new Error(`Seller buyurtmalar so'rovida xato: ${error.message}`);

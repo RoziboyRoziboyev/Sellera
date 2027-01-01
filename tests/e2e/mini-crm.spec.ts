@@ -59,3 +59,13 @@ test.describe("Mini CRM (/kabinet/buyurtmalar)", () => {
     await expect(page.getByRole("button", { name: "Bekor qilish" })).toHaveCount(0);
   });
 });
+
+test("kechikkan qo'ng'iroqlar filtri qidiruvni saqlaydi", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "sellera_e2e_seller", value: "1", url: baseURL! }]);
+  await page.goto("/kabinet/buyurtmalar?tab=callback&q=1001");
+  await page.getByRole("link", { name: "Faqat kechikkan qo'ng'iroqlar" }).click();
+  await expect(page).toHaveURL(/overdue=1/);
+  await expect(page.getByRole("searchbox")).toHaveValue("1001");
+  await page.getByRole("link", { name: "Barcha qayta qo'ng'iroqlar" }).click();
+  await expect(page).not.toHaveURL(/overdue=1/);
+});

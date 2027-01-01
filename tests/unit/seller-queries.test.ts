@@ -575,3 +575,9 @@ describe("seller queries", () => {
     );
   });
 });
+
+it("only applies overdue to the callback queue", () => {
+  expect(parseSellerOrdersSearchParams({ tab: "callback", overdue: "1" }).overdue).toBe(true);
+  expect(parseSellerOrdersSearchParams({ tab: "new", overdue: "1" }).overdue).toBeUndefined();
+  expect(parseSellerOrdersSearchParams({ tab: "callback", overdue: "0" }).overdue).toBeUndefined();
+});
