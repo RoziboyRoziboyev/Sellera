@@ -323,9 +323,16 @@ export function createE2EFixtureLeadOrder(input: {
   const phoneExisting = store.byPhone.get(input.phone);
   if (
     phoneExisting &&
+    phoneExisting.funnelId === input.funnelId &&
     phoneExisting.stage !== "placed" &&
     now - phoneExisting.createdAtMs < 30 * 60 * 1000
   ) {
+    // 0033 bilan bir xil: orqaga qaytib boshqa paket tanlansa, buyurtma yangi paketga o'tadi
+    if (phoneExisting.offerId !== offer.id && phoneExisting.stage !== "payment_started") {
+      phoneExisting.offerId = offer.id;
+      phoneExisting.quantity = offer.quantity;
+      phoneExisting.subtotalTiyin = parseDbTiyin(offer.priceTiyin);
+    }
     return {
       orderToken: phoneExisting.orderToken,
       orderNumber: phoneExisting.orderNumber,

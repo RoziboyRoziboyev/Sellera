@@ -267,6 +267,7 @@
       "fulfillment": "Yetkazish holati o'zgardi",
       "payment": "To'lov holati o'zgardi",
       "address": "Manzil yangilandi",
+      "offer": "Xaridor boshqa paket tanladi",
       "followup": "Izoh yoki qayta aloqa yangilandi",
       "agent_call": "AI agent qo'ng'irog'i"
     },

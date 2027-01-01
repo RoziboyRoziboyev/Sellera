@@ -181,7 +181,8 @@
       },
       "eventTypes": {
         "address": "Manzil yangilandi",
-        "agentCall": "AI agent qo'ng'irog'i"
+        "agentCall": "AI agent qo'ng'irog'i",
+        "offer": "Boshqa paket tanlandi (dona)"
       },
       "addressFields": {
         "region": "Viloyat",
