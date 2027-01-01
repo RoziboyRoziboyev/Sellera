@@ -1,3 +1,4 @@
+import { workspaceRounds } from "@/lib/outbox/workspace-rounds";
 import { loadAgentCallView } from "@/lib/agent/call-view";
 import { after } from "next/server";
 import { adminDb } from "@/lib/db/admin";
@@ -633,7 +634,7 @@ async function runIsolatedOutboxSlice(params: {
     params.lockSec,
     null,
   );
-  const rows = rawClaimed.filter((r) => topicSet.has(r.topic));
+  const rows = workspaceRounds(rawClaimed.filter((r) => topicSet.has(r.topic)));
 
   let done = 0;
   let retried = 0;
