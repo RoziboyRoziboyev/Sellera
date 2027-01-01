@@ -7,11 +7,14 @@ import { parseDbTiyin, type Tiyin } from "@/lib/money";
 export function getRefundDueTiyin(order: {
   fulfillmentStatus: string;
   paymentStatus: string;
+  manualRefundTiyin?: bigint | string | number;
   paidTiyin: bigint | string | number | null | undefined;
 }): Tiyin {
   const closed =
     order.fulfillmentStatus === "cancelled" || order.fulfillmentStatus === "returned";
   if (!closed || order.paymentStatus === "refunded") return 0n;
   const paid = parseDbTiyin(order.paidTiyin ?? 0);
-  return paid > 0n ? paid : 0n;
+  const recorded = parseDbTiyin(order.manualRefundTiyin ?? 0);
+  const due = paid - recorded;
+  return due > 0n ? due : 0n;
 }

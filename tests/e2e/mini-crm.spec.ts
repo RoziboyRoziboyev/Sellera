@@ -69,3 +69,21 @@ test("kechikkan qo'ng'iroqlar filtri qidiruvni saqlaydi", async ({ page, context
   await page.getByRole("link", { name: "Barcha qayta qo'ng'iroqlar" }).click();
   await expect(page).not.toHaveURL(/overdue=1/);
 });
+
+test("qaytarish qaydi summani va tasdiqni tekshiradi", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "sellera_e2e_seller", value: "1", url: baseURL! }]);
+  await page.goto("/kabinet/buyurtmalar/1004");
+  await page.getByText("Qaytarilgan pulni qayd qilish", { exact: true }).click();
+  const amount = page.getByLabel(/Jami qaytarilgan summa/);
+  const save = page.getByRole("button", { name: "Qaydni saqlash" });
+  await amount.fill("200000");
+  await expect(save).toBeDisabled();
+  await amount.fill("100000");
+  await page.getByRole("checkbox", { name: /Qaytargan jami summam/ }).check();
+  await expect(save).toBeEnabled();
+  await amount.fill("90000");
+  await expect(save).toBeDisabled();
+  await page.goto("/kabinet/buyurtmalar/1002");
+  await page.getByRole("button", { name: "Yetkazildi" }).click();
+  await expect(page.getByText(/#1002 buyurtma uchun 199 000 so'm olindimi/)).toBeVisible();
+});

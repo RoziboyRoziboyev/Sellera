@@ -20,7 +20,8 @@ import { formatTashkentDateTime, toTashkentLocal } from "@/lib/admin/stats";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import { CANCEL_REASONS, getCancelReasonLabel } from "@/lib/orders/cancel-reasons";
 import { display as displayPhone, isErasedPhone } from "@/lib/phone";
-import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
+import { RefundRecord } from "@/components/seller/RefundRecord";
+import { getSellerMessages, tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 import { getOrderPochtaContext, getSellerOrderDetail } from "@/lib/seller/queries";
 import { formatWhen, getOrderStep } from "@/lib/orders/next-step";
 import { getRefundDueTiyin } from "@/lib/orders/refund-due";
@@ -61,6 +62,8 @@ async function OrderDetailContent({
 
   const { step, tone } = getOrderStep(order);
   const paid = parseDbTiyin(order.paidTiyin);
+  const recorded = parseDbTiyin(order.manualRefundTiyin);
+  const cashDue = parseDbTiyin(order.totalTiyin) - paid;
   const refundDue = getRefundDueTiyin(order);
 
   return (
@@ -113,13 +116,18 @@ async function OrderDetailContent({
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
         <div className="space-y-4">
+        {recorded > 0n && (
+          <p className="rounded-xl bg-emerald-50 p-4 font-medium text-emerald-900">
+            {tSeller("seller.orderDetail.recorded", { amount: formatMoney(recorded) })}
+          </p>
+        )}
         {refundDue > 0n ? (
           <div
             role="status"
             className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 lg:p-5"
           >
             <p className="font-semibold">
-              {tSeller("seller.orderDetail.refundTitle", { amount: formatMoney(refundDue) })}
+              {tSeller(recorded ? "seller.orderDetail.remaining" : "seller.orderDetail.refundTitle", { amount: formatMoney(refundDue) })}
             </p>
             <p className="mt-1 text-sm">
               {tSeller(
@@ -130,6 +138,18 @@ async function OrderDetailContent({
             </p>
           </div>
         ) : null}
+        {session.role === "owner" && (refundDue > 0n || recorded > 0n) &&
+          ["returned", "cancelled"].includes(order.fulfillmentStatus) &&
+          ["paid", "partially_paid"].includes(order.paymentStatus) && (
+          <RefundRecord
+            key={order.id + "-" + order.manualRefundRevision}
+            id={order.id}
+            number={order.number}
+            max={paid}
+            revision={order.manualRefundRevision ?? 0}
+            labels={getSellerMessages().orderDetail.refundRecord}
+          />
+        )}
         <OrderOperatorCard
           orderId={order.id}
           orderNumber={order.number}
@@ -160,7 +180,11 @@ async function OrderDetailContent({
                 : "seller.operator.askConfirm",
             ),
             askShip: tSeller("seller.operator.askShip"),
-            askDeliver: tSeller("seller.operator.askDeliver"),
+            askDeliver: order.paymentStatus === "paid"
+              ? tSeller("seller.operator.confirmPrepaid", { number: order.number })
+              : cashDue > 0n
+                ? tSeller("seller.operator.confirmCash", { number: order.number, amount: formatMoney(cashDue) })
+                : tSeller("seller.operator.askDeliver"),
             askReturn: tSeller("seller.operator.askReturn"),
             askCancel:
               paid > 0n
@@ -534,7 +558,12 @@ async function OrderDetailContent({
                       key={ev.id}
                       className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5"
                     >
-                      <span>{tSellerDynamic(`seller.events.${ev.type}`)}</span>
+                      <span>{tSellerDynamic(`seller.events.${ev.type}`)}
+                        {ev.type === "manual_refund" && (
+                          <span className="block tabular-nums">
+                            {formatMoney(parseDbTiyin(ev.fromValue))} → {formatMoney(parseDbTiyin(ev.toValue))}
+                          </span>
+                        )}</span>
                       <span className="text-xs text-slate-500">
                         {formatTashkentDateTime(ev.createdAt)}
                       </span>

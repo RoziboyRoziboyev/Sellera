@@ -1,3 +1,4 @@
+import { tSeller } from "@/lib/seller/i18n";
 import { describeAgentCall, type AgentCallView } from "@/lib/agent/call-view";
 import {
   formatPochtaShipmentError,
@@ -67,6 +68,7 @@ export interface RenderOrderMessageInput {
   offerTitle: string | null;
   totalTiyin: bigint | string | number;
   paidTiyin?: bigint | string | number;
+  manualRefundTiyin?: bigint | string | number;
   prepayTiyin?: bigint | string | number;
   discountTiyin?: bigint | string | number;
   region?: string | null;
@@ -428,11 +430,18 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
   }
 
   const refundDue = getRefundDueTiyin({
+    manualRefundTiyin: input.manualRefundTiyin,
     fulfillmentStatus: input.fulfillmentStatus,
     paymentStatus: input.paymentStatus,
     paidTiyin,
   });
-  if (refundDue > 0n) {
+  const recorded = parseDbTiyin(input.manualRefundTiyin);
+  if (recorded > 0n) {
+    lines.push("↩️ " + escapeHtml(tSeller("seller.orderDetail.recorded", { amount: formatMoney(recorded) })));
+    if (refundDue > 0n) {
+      lines.push("⚠️ " + escapeHtml(tSeller("seller.orderDetail.remaining", { amount: formatMoney(refundDue) })));
+    }
+  } else if (refundDue > 0n) {
     lines.push(
       `⚠️ Mijoz ${escapeHtml(formatMoney(refundDue))} to'lagan. ${
         input.fulfillmentStatus === "returned"

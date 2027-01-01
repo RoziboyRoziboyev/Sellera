@@ -430,7 +430,9 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
                             ? tAdmin("admin.orderDetail.eventTypes.agentCall")
                             : ev.type === "offer"
                               ? tAdmin("admin.orderDetail.eventTypes.offer")
-                              : ev.type}
+                              : ev.type === "manual_refund"
+                                ? tAdmin("admin.orderDetail.eventTypes.manualRefund")
+                                : ev.type}
                       </td>
                       <td className="px-2 py-2">
                         {ev.type === "address"
