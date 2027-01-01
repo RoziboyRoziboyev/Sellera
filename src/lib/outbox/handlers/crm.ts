@@ -255,7 +255,10 @@ function buildOrderPayload(
   const totalTiyin = parseDbTiyin(order.totalTiyin);
   const paidTiyin = parseDbTiyin(order.paidTiyin);
   const codTiyin =
-    order.paymentStatus === "paid" || order.stage === "cancelled"
+    order.paymentStatus === "paid" ||
+    order.paymentStatus === "refunded" ||
+    order.fulfillmentStatus === "cancelled" ||
+    order.fulfillmentStatus === "returned"
       ? 0n
       : totalTiyin > paidTiyin
         ? totalTiyin - paidTiyin
