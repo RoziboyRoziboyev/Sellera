@@ -347,6 +347,21 @@ describe("M29 PR-B: CRM webhook SSRF, signature, service & worker", () => {
     expect(stateUpdates).toEqual([{ status: "connected", lastError: null }]);
     expect(sentBodies[0]?.event).toBe("order.created");
 
+    expect(sentBodies[0]?.order).toMatchObject({ cod_uzs: "398000.00" });
+    for (const [fulfillmentStatus, paymentStatus, paidTiyin, expected] of [
+      ["cancelled", "unpaid", "0", "0.00"],
+      ["returned", "partially_paid", "1000000", "0.00"],
+      ["shipped", "partially_paid", "1000000", "388000.00"],
+      ["delivered", "paid", "39800000", "0.00"],
+      ["cancelled", "refunded", "0", "0.00"],
+    ]) {
+      const index = sentBodies.length;
+      await dispatch({ ...baseBundle, fulfillmentStatus, paymentStatus, paidTiyin });
+      expect(sentBodies[index]?.order).toMatchObject({
+        fulfillment_status: fulfillmentStatus, total_uzs: "398000.00", cod_uzs: expected,
+      });
+    }
+
     // 2. Worker: Telegram finishes before CRM; failed workspace defers 2nd row with countAttempt:false
     let nowMs = 1_000_000;
     const completed: number[] = [];
