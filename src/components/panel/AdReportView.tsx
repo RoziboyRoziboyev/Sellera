@@ -10,7 +10,8 @@ import {
   type AdReportCounts,
 } from "@/lib/analytics/ad-report";
 import { format as formatMoney } from "@/lib/money";
-import { tSeller, tSellerDynamic } from "@/lib/seller/i18n";
+import { AdCosts } from "./AdCosts";
+import { getSellerMessages, tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 
 const NUMBER = "px-3 py-3 text-right tabular-nums whitespace-nowrap";
 const HEAD = "px-3 py-2 text-right font-medium whitespace-nowrap";
@@ -76,6 +77,20 @@ export function AdReportView({
           active: l === level,
         }))}
       />
+      {report && report.lines.length > 0 && (
+        <AdCosts
+          key={buildHref(level, period)}
+          labels={getSellerMessages().ads.costs}
+          rows={[
+            { ...report.total, key: "total", name: tSeller("seller.ads.total") },
+            ...report.lines.map((line) => ({
+              ...line,
+              name: (line.name ?? tSeller("seller.ads.unmarked")) +
+                (line.key.startsWith("id:") ? " · " + line.key.slice(3) : ""),
+            })),
+          ]}
+        />
+      )}
       <Panel flush>
         {!report || report.lines.length === 0 ? (
           <p className="px-5 py-12 text-center text-sm text-slate-500">
