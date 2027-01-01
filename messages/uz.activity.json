@@ -1,0 +1,15 @@
+{
+  "title": "Kabinetdagi operatorlar faoliyati",
+  "employee": "Xodim",
+  "hint": "Tanlangan davrda kabinetda bajarilgan amallar. Har bir ustunda bitta buyurtma bir xodim uchun bir marta sanaladi. Telegram va ovozli agent kiritilmagan.",
+  "empty": "Bu davrda kabinet orqali amal bajarilmagan.",
+  "unavailable": "To'liq hisobotni yuklab bo'lmadi. Qisqaroq davrni tanlang yoki qayta urining.",
+  "orders": "Buyurtmalar",
+  "call": "Qo'ng'iroq belgilandi",
+  "confirm": "Tasdiqlandi",
+  "cancel": "Bekor qilindi",
+  "ship": "Jo'natildi",
+  "deliver": "Yetkazildi",
+  "return": "Qaytdi",
+  "save": "CSV yuklash"
+}
