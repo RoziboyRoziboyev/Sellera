@@ -316,27 +316,33 @@ describe("M29 PR-B: CRM webhook SSRF, signature, service & worker", () => {
     };
 
     // 1. status='error' sends and returns to 'connected' on 200
-    const r1 = await handleCrmOutbox(
-      {
-        id: 10,
-        workspace_id: WS_A,
-        topic: "crm.upsert",
-        order_id: ORDER_ID,
-        payload: {},
-        dedupe_key: "crm:1",
-        status: "pending",
-        attempts: 0,
-        next_attempt_at: "2026-12-22T10:05:00Z",
-        locked_until: null,
-        last_error: null,
-        created_at: "2026-12-22T10:05:00Z",
-      },
-      {
-        store: crmStore,
-        lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }],
-        requestImpl: makeReq(200),
-      },
-    );
+    const crmRow = {
+      id: 10,
+      workspace_id: WS_A,
+      topic: "crm.upsert",
+      order_id: ORDER_ID,
+      payload: {},
+      dedupe_key: "crm:1",
+      status: "pending",
+      attempts: 0,
+      next_attempt_at: "2026-12-22T10:05:00Z",
+      locked_until: null,
+      last_error: null,
+      created_at: "2026-12-22T10:05:00Z",
+    } as const;
+    const dispatch = (bundle: typeof baseBundle) => handleCrmOutbox(crmRow, {
+      store: { ...crmStore, getCrmOrderBundle: async () => bundle },
+      lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }],
+      requestImpl: makeReq(200),
+    });
+    for (const other of [{ workspaceId: WS_B }, { id: WS_B }]) {
+      expect(await dispatch({ ...baseBundle, ...other })).toMatchObject({
+        outcome: "retry", forceDead: true, error: "crm_order_mismatch",
+      });
+    }
+    expect(sentBodies).toHaveLength(0);
+    expect(stateUpdates).toHaveLength(0);
+    const r1 = await dispatch(baseBundle);
     expect(r1.outcome).toBe("done");
     expect(stateUpdates).toEqual([{ status: "connected", lastError: null }]);
     expect(sentBodies[0]?.event).toBe("order.created");
