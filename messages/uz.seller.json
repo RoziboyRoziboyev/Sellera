@@ -111,6 +111,8 @@
         "shipped": "Yo'lda",
         "closed": "Tugagan"
       },
+      "showOverdue": "Faqat kechikkan qo'ng'iroqlar",
+      "showAllCalls": "Barcha qayta qo'ng'iroqlar",
       "callbackAt": "{date} da qo'ng'iroq",
       "callbackLate": "{date} da qo'ng'iroq kerak edi",
       "emptyAll": "Hali buyurtma yo'q. Reklama yoqilgach, lidlar shu yerga tushadi.",

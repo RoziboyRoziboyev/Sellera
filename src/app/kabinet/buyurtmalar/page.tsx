@@ -57,7 +57,7 @@ async function OrdersContent({
     })),
   ];
 
-  const hasFilters = Boolean(filter.stage || filter.paymentStatus || filter.fulfillmentStatus);
+  const hasFilters = Boolean(filter.overdue || filter.stage || filter.paymentStatus || filter.fulfillmentStatus);
 
   return (
     <SellerShell
@@ -84,6 +84,9 @@ async function OrdersContent({
 
         <form method="GET" action="/kabinet/buyurtmalar" className="space-y-3">
           {filter.tab ? <input type="hidden" name="tab" value={filter.tab} /> : null}
+          {filter.tab === "callback" && (
+            <input type="hidden" name="overdue" value={filter.overdue ? "1" : "0"} />
+          )}
           <div className="flex gap-2">
             <Input
               name="q"
@@ -186,6 +189,17 @@ async function OrdersContent({
             );
           })}
         </nav>
+        {filter.tab === "callback" && (
+          <Link
+            href={buildOrdersHref({
+              tab: filter.tab, q: filter.q, stage: filter.stage, payment: filter.paymentStatus,
+              fulfillment: filter.fulfillmentStatus, overdue: filter.overdue ? undefined : 1,
+            })}
+            className="inline-flex min-h-11 items-center rounded-lg border bg-white px-4 text-sm font-medium text-emerald-800"
+          >
+            {tSeller(filter.overdue ? "seller.orders.showAllCalls" : "seller.orders.showOverdue")}
+          </Link>
+        )}
 
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             {data.items.length === 0 ? (
@@ -210,6 +224,7 @@ async function OrdersContent({
                       <Link
                         href={buildOrdersHref({
                           tab: filter.tab,
+                          overdue: filter.overdue ? 1 : undefined,
                           q: filter.q,
                           stage: filter.stage,
                           payment: filter.paymentStatus,
@@ -228,6 +243,7 @@ async function OrdersContent({
                       <Link
                         href={buildOrdersHref({
                           tab: filter.tab,
+                          overdue: filter.overdue ? 1 : undefined,
                           q: filter.q,
                           stage: filter.stage,
                           payment: filter.paymentStatus,
