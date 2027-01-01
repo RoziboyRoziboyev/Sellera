@@ -58,3 +58,22 @@ export function canSell(access: WorkspaceAccess, nowMs: number): boolean {
   const { status } = getAccessState(access, nowMs);
   return status === "unlimited" || status === "active";
 }
+
+/** Toshkentda reklama qachon to'xtatilishi kerakligini aniq ko'rsatish. */
+export function expiryWarning(access: WorkspaceAccess, now: number) {
+  if (!access.accessUntil || access.blocked) return null;
+  const end = Date.parse(access.accessUntil);
+  const remaining = end - now;
+  if (!(remaining > 0 && remaining <= 3 * DAY_MS)) return null;
+  const local = new Date(end + 5 * 3600000).toISOString();
+  const [year, month, day] = local.slice(0, 10).split("-");
+  return {
+    time: day + "." + month + "." + year + " " + local.slice(11, 16),
+    urgent: remaining <= 3600000,
+    today: remaining <= DAY_MS,
+  };
+}
+
+export function getAccessBannerState(access: WorkspaceAccess, now = Date.now()) {
+  return { state: getAccessState(access, now), warning: expiryWarning(access, now) };
+}

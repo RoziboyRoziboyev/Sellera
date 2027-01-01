@@ -9,7 +9,7 @@ import {
   Settings,
 } from "lucide-react";
 import { getTelegramContactUrl } from "@/config/site";
-import { getAccessState, type WorkspaceAccess } from "@/lib/access";
+import { getAccessBannerState, type WorkspaceAccess } from "@/lib/access";
 import { tSeller } from "@/lib/seller/i18n";
 import { PanelShell } from "@/components/panel/PanelShell";
 
@@ -31,13 +31,17 @@ function AccessBanner({
   access: WorkspaceAccess;
   workspaceName: string;
 }) {
-  const state = getAccessState(access);
+  const { state, warning } = getAccessBannerState(access);
   if (state.status === "unlimited") return null;
   // To'lagan sotuvchini oxirgi haftagacha bezovta qilmaymiz
   if (state.status === "active" && !access.isTrial && state.daysLeft > 7) return null;
 
   const isBlocked = state.status === "blocked";
-  const text = isBlocked
+  const text = warning
+    ? tSeller(access.isTrial ? "seller.access.trialDeadline" : "seller.access.paidDeadline", {
+        time: warning.time,
+      })
+    : isBlocked
     ? tSeller("seller.access.blocked")
     : state.status === "expired"
       ? tSeller(access.isTrial ? "seller.access.trialExpired" : "seller.access.paidExpired")
@@ -45,7 +49,11 @@ function AccessBanner({
           days: state.daysLeft,
         });
   const tone =
-    state.status === "active"
+    warning?.today
+      ? "border-red-200 bg-red-50 text-red-900"
+      : warning
+        ? "border-amber-200 bg-amber-50 text-amber-950"
+        : state.status === "active"
       ? "border-emerald-200 bg-emerald-50 text-emerald-900"
       : "border-red-200 bg-red-50 text-red-900";
 
@@ -53,7 +61,14 @@ function AccessBanner({
     <div
       className={`flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2.5 text-sm lg:px-8 ${tone}`}
     >
-      <span>{text}</span>
+      <span>
+        {text}
+        {warning && (
+          <strong className="block">
+            {tSeller(warning.urgent ? "seller.access.lastHour" : "seller.access.adWarning")}
+          </strong>
+        )}
+      </span>
       <a
         href={getTelegramContactUrl(
           tSeller(isBlocked ? "seller.access.contactPrefill" : "seller.access.planPrefill", {
