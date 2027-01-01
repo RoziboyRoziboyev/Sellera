@@ -41,3 +41,15 @@ test.describe("Reklama tahlili", () => {
     });
   }
 });
+
+test("reklama sarfi qatorlar orasida aralashmaydi", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "sellera_e2e_seller", value: "1", url: baseURL! }]);
+  await page.goto("/kabinet/reklama");
+  await page.getByText("Reklama xarajatlarini hisoblash").click();
+  await page.getByLabel("Reklama sarfi").fill("100000");
+  await expect(page.getByText("13,93×")).toBeVisible();
+  await page.getByLabel("Hisobot qatori").selectOption({ index: 1 });
+  await expect(page.getByLabel("Reklama sarfi")).toHaveValue("");
+  await page.getByLabel("Reklama sarfi").fill("100000");
+  await expect(page.getByText("11,94×")).toBeVisible();
+});

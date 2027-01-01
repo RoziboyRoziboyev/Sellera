@@ -501,6 +501,21 @@
       }
     },
     "ads": {
+      "costs": {
+        "title": "Reklama xarajatlarini hisoblash",
+        "hint": "Tanlangan davr va qator uchun jami summalarni so'mda kiriting. Xarajat bo'lmasa 0 yozing. Hisob faqat shu sahifada, qiymatlar saqlanmaydi. ROAS yetkazilgan summaga asoslanadi.",
+        "scope": "Hisobot qatori",
+        "spend": "Reklama sarfi",
+        "goods": "Sotilgan tovarlar tannarxi",
+        "shipping": "Yetkazish va qaytish xarajati",
+        "lead": "Bitta lid",
+        "confirmation": "Bitta tasdiq",
+        "delivery": "Bitta yetkazilgan buyurtma",
+        "roas": "ROAS",
+        "balance": "Kiritilgan xarajatlardan keyin",
+        "invalid": "16 xonagacha butun musbat son yoki 0 kiriting.",
+        "clear": "Qatorni tozalash"
+      },
       "title": "Reklama",
       "subtitle": "Qaysi reklama sotuv keltiryapti",
       "shop": "Do'kon",
