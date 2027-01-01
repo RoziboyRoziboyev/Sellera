@@ -1,3 +1,4 @@
+import { DailyDetails } from "./DailyDetails";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { formatDayLabel, type DailyOrderPoint } from "@/lib/orders/daily-stats";
@@ -256,6 +257,7 @@ export function DailyOrdersChart({
           );
         })}
       </svg>
+      <DailyDetails points={points} leadsLabel={leadsLabel} placedLabel={placedLabel} />
     </div>
   );
 }
