@@ -1,6 +1,6 @@
 # M67 — Tekshiruv paketi va yakuniy hisobot
 
-Holat: 2027-01-02. ChatGPT'ning ikki tekshiruvi o'tdi, topilmalar tuzatildi (1a va 1b-bo'lim). **Oxirgi tuzatish (#109) tekshiruvi kutilmoqda**, hech bir PR `main` ga qo'shilmagan.
+> **Tarixiy hujjat.** #105–#114 `main` ga qo'shilgan, `0035` va `0036` production'da. Joriy holat: `docs/M77-hisobot.md`. Quyidagi "kutilmoqda" yozuvlari qo'shilishdan oldingi holat.
 
 ## 1. Tekshiruv paketi
 
