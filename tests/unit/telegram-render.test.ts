@@ -113,7 +113,7 @@ describe("telegram render & HTML escaping", () => {
       [
         {
           text: "❌ Bekor",
-          callback_data: "cancel:11111111-1111-4111-8111-111111111111",
+          callback_data: "cancel:11111111-1111-4111-8111-111111111111:n",
         },
       ],
     ]);
@@ -145,7 +145,7 @@ describe("telegram render & HTML escaping", () => {
         },
         {
           text: "❌ Bekor",
-          callback_data: "cancel:11111111-1111-4111-8111-111111111111",
+          callback_data: "cancel:11111111-1111-4111-8111-111111111111:c",
         },
       ],
     ]);

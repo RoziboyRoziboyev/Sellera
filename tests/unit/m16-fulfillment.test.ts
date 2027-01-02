@@ -160,7 +160,7 @@ describe("M16 — COD fulfillment yakuni", () => {
     expect(buildOrderKeyboard(id, "confirmed").inline_keyboard).toEqual([
       [
         { text: "🚚 Jo'natildi", callback_data: `ship:${id}` },
-        { text: "❌ Bekor", callback_data: `cancel:${id}` },
+        { text: "❌ Bekor", callback_data: `cancel:${id}:c` },
       ],
     ]);
     expect(buildOrderKeyboard(id, "shipped").inline_keyboard).toEqual([

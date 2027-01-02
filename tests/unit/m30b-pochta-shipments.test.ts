@@ -198,7 +198,7 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
       inline_keyboard: [
         [
           { text: "🚚 Jo'natildi", callback_data: `ship:${ORDER_1}` },
-          { text: "❌ Bekor", callback_data: `cancel:${ORDER_1}` },
+          { text: "❌ Bekor", callback_data: `cancel:${ORDER_1}:c` },
         ],
       ],
     });

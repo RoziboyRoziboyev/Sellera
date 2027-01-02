@@ -169,6 +169,9 @@ export function buildOrderKeyboard(
     pochta?: TelegramOrderPochtaContext | null;
   },
 ): TelegramInlineKeyboardMarkup {
+  // Bekor qilish ikki holatda mumkin, shuning uchun tugma karta qaysi holatda chizilganini olib yuradi
+  // (64 baytlik chegara sabab bitta harf). Qolgan tugmalar faqat bitta holatda ishlaydi.
+  const seen = fulfillmentStatus === "confirmed" ? "c" : "n";
   const pochta = options?.pochta ?? null;
   const hasPochtaActiveOrConnected = Boolean(
     pochta && (pochta.connected || pochta.shipment),
@@ -279,11 +282,11 @@ export function buildOrderKeyboard(
   if (isCancelAskActive) {
     const firstRow = CANCEL_REASONS.slice(0, 3).map((r) => ({
       text: r.buttonText,
-      callback_data: `cxr:${orderId}:${r.code}`,
+      callback_data: `cxr:${orderId}:${r.code}:${seen}`,
     }));
     const secondRow = CANCEL_REASONS.slice(3, 5).map((r) => ({
       text: r.buttonText,
-      callback_data: `cxr:${orderId}:${r.code}`,
+      callback_data: `cxr:${orderId}:${r.code}:${seen}`,
     }));
     return {
       inline_keyboard: [
@@ -306,7 +309,7 @@ export function buildOrderKeyboard(
           [{ text: primaryText, callback_data: `pochta:${orderId}` }],
           [
             { text: "🚚 Jo'natildi", callback_data: `ship:${orderId}` },
-            { text: "❌ Bekor", callback_data: `cancel:${orderId}` },
+            { text: "❌ Bekor", callback_data: `cancel:${orderId}:${seen}` },
           ],
         ],
       };
@@ -315,7 +318,7 @@ export function buildOrderKeyboard(
       inline_keyboard: [
         [
           { text: "🚚 Jo'natildi", callback_data: `ship:${orderId}` },
-          { text: "❌ Bekor", callback_data: `cancel:${orderId}` },
+          { text: "❌ Bekor", callback_data: `cancel:${orderId}:${seen}` },
         ],
       ],
     };
@@ -326,7 +329,7 @@ export function buildOrderKeyboard(
         { text: "📞 Qo'ng'iroq qildim", callback_data: `call:${orderId}` },
         { text: "✅ Tasdiqlash", callback_data: `confirm:${orderId}` },
       ],
-      [{ text: "❌ Bekor", callback_data: `cancel:${orderId}` }],
+      [{ text: "❌ Bekor", callback_data: `cancel:${orderId}:${seen}` }],
     ],
   };
 }

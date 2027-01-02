@@ -76,6 +76,14 @@ export function OrderOperatorCard({
   const [asking, setAsking] = useState<Asking | null>(null);
   const [noteText, setNoteText] = useState(note);
   const [callback, setCallback] = useState(callbackLocal);
+  const [shown, setShown] = useState({ note, callbackLocal });
+  // Sahifa yangilandi: operator tegmagan maydon yangi qiymatni oladi, yozib turgani saqlanadi.
+  // Aks holda keyingi saqlash boshqa xodim qo'ygan vaqt ustidan eskisini yozadi.
+  if (shown.note !== note || shown.callbackLocal !== callbackLocal) {
+    setShown({ note, callbackLocal });
+    if (noteText === shown.note) setNoteText(note);
+    if (callback === shown.callbackLocal) setCallback(callbackLocal);
+  }
   const [submitting, setSubmitting] = useState(false);
   // Yangi holat ekranga chiqquncha band turadi: aks holda "Saqlandi" yonida eski tugmalar qoladi
   const [refreshing, startRefresh] = useTransition();

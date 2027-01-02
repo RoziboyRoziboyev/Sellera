@@ -98,9 +98,11 @@ const telegramUpdateSchema = z
 const START_CODE_REGEX =
   /^\/start(?:@[A-Za-z0-9_]+)?\s+([A-Za-z0-9_-]{4,64})\s*$/;
 const CALLBACK_DATA_REGEX =
-  /^(call|confirm|cancel|back|ship|deliver|return|pochta|pcancel):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+  /^(call|confirm|cancel|back|ship|deliver|return|pochta|pcancel):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?::([nc]))?$/i;
 const CANCEL_REASON_CALLBACK_REGEX =
-  /^cxr:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([a-z_]+)$/i;
+  /^cxr:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([a-z_]+)(?::([nc]))?$/i;
+// Bekor tugmasi karta qaysi holatda chizilganini olib yuradi (`buildOrderKeyboard`)
+const SEEN_STATUS: Record<string, FulfillmentStatus> = { n: "new", c: "confirmed" };
 
 export type ParsedTelegramCallback =
   | {
@@ -115,11 +117,14 @@ export type ParsedTelegramCallback =
         | "pochta"
         | "pcancel";
       orderId: string;
+      /** Karta chizilgandagi holat. Eski kartalarda yo'q. */
+      seenStatus?: FulfillmentStatus;
     }
   | {
       kind: "cancel_reason";
       orderId: string;
       reason: CancelReasonCode;
+      seenStatus?: FulfillmentStatus;
     };
 
 export function parseTelegramCallbackData(
@@ -140,6 +145,7 @@ export function parseTelegramCallbackData(
         | "pochta"
         | "pcancel",
       orderId: standard[2].toLowerCase(),
+      ...(standard[3] ? { seenStatus: SEEN_STATUS[standard[3].toLowerCase()] } : {}),
     };
   }
   const reasonMatch = CANCEL_REASON_CALLBACK_REGEX.exec(raw);
@@ -152,6 +158,7 @@ export function parseTelegramCallbackData(
       kind: "cancel_reason",
       orderId: reasonMatch[1].toLowerCase(),
       reason: code,
+      ...(reasonMatch[3] ? { seenStatus: SEEN_STATUS[reasonMatch[3].toLowerCase()] } : {}),
     };
   }
   return null;
@@ -976,9 +983,14 @@ export async function POST(request: Request): Promise<Response> {
         rpcParams.p_cancel_reason = parsedData.reason;
       }
 
+      // Kartadan keyin holat o'zgargan bo'lsa (masalan, kabinetda tasdiqlangan) baza amalni bajarmaydi
+      const seenStatus =
+        parsedData.kind === "cancel" || parsedData.kind === "cancel_reason"
+          ? parsedData.seenStatus
+          : undefined;
       const { data: actionRows, error: actionErr } = await db.rpc(
-        "apply_telegram_action",
-        rpcParams,
+        seenStatus ? "apply_operator_action" : "apply_telegram_action",
+        seenStatus ? { ...rpcParams, p_expected_status: seenStatus } : rpcParams,
       );
 
       if (actionErr) {

@@ -3,60 +3,54 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/admin/audit", () => ({ writeAdminAuditLog: vi.fn() }));
 
+import { parseTelegramCallbackData } from "@/app/api/webhooks/telegram/route";
 import { applyOperatorAction, saveOrderFollowup } from "@/lib/orders/operator-actions";
+import { buildOrderKeyboard } from "@/lib/telegram/render";
 
 const ORDER = "11111111-1111-4111-8111-111111111111";
 const base = { workspaceId: "ws", orderId: ORDER, actor: "seller:b@b.uz" };
 const rpc = vi.fn();
-const filters: unknown[][] = [];
+// Alohida o'qish yo'q: solishtirish baza ichida (0036), `from` chaqirilsa test yiqiladi
+const db = { rpc } as unknown as SupabaseClient;
 
-function dbWith(row: Record<string, unknown> | null): SupabaseClient {
-  const query = {
-    select: () => query,
-    eq: (...args: unknown[]) => (filters.push(args), query),
-    maybeSingle: async () => ({ data: row, error: null }),
-  };
-  return { from: () => query, rpc } as unknown as SupabaseClient;
-}
-
-beforeEach(() => {
-  filters.length = 0;
-  rpc.mockReset().mockResolvedValue({ data: true, error: null });
-});
+beforeEach(() => rpc.mockReset());
 
 describe("eskirgan sahifadagi amal", () => {
-  it("holat o'zgargan bo'lsa RPC chaqirilmaydi, o'qish do'kon bilan cheklangan", async () => {
-    const res = await applyOperatorAction(dbWith({ fulfillment_status: "confirmed" }), {
-      ...base, action: "cancel", cancelReason: "expensive", expectedStatus: "new",
-    });
-    expect(res).toEqual({ ok: true, changed: false });
-    expect(rpc).not.toHaveBeenCalled();
-    expect(filters).toContainEqual(["workspace_id", "ws"]);
-  });
-
-  it("holat mos bo'lsa odatdagidek o'tadi, begona buyurtma topilmaydi", async () => {
-    rpc.mockResolvedValue({ data: [{ changed: true }], error: null });
+  it("holat o'zgargan: baza changed=false qaytaradi, xato emas", async () => {
+    rpc.mockResolvedValue({ data: [{ changed: false, from_status: "confirmed", to_status: "confirmed" }], error: null });
     expect(
-      await applyOperatorAction(dbWith({ fulfillment_status: "new" }), { ...base, action: "confirm", expectedStatus: "new" }),
-    ).toEqual({ ok: true, changed: true });
+      await applyOperatorAction(db, { ...base, action: "cancel", cancelReason: "expensive", expectedStatus: "new" }),
+    ).toEqual({ ok: true, changed: false });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("apply_operator_action", expect.objectContaining({ p_expected_status: "new", p_cancel_reason: "expensive" }));
+  });
+
+  it("izoh: to'qnashuv CONFLICT bo'lib chiqadi, oldingi qiymatlar bazaga beriladi", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "FOLLOWUP_CONFLICT" } });
     expect(
-      await applyOperatorAction(dbWith(null), { ...base, action: "confirm", expectedStatus: "new" }),
-    ).toMatchObject({ ok: false, code: "NOT_FOUND" });
+      await saveOrderFollowup(db, {
+        ...base, note: "meniki", callbackLocal: "", previous: { note: "eski", callbackLocal: "2027-01-01T10:10" },
+      }),
+    ).toMatchObject({ ok: false, code: "CONFLICT" });
+    expect(rpc).toHaveBeenCalledWith("save_order_followup", expect.objectContaining({
+      p_prev_note: "eski", p_prev_callback_at: "2027-01-01T05:10:00.000Z", p_callback_at: null,
+    }));
+  });
+});
+
+describe("Telegram: bekor tugmasi karta holatini olib yuradi", () => {
+  const data = (status: "new" | "confirmed") =>
+    buildOrderKeyboard(ORDER, status).inline_keyboard.flat().map((b) => b.callback_data).find((d) => d.startsWith("cancel"));
+
+  it("karta → tugma → o'qish", () => {
+    expect(parseTelegramCallbackData(data("new"))).toEqual({ kind: "cancel", orderId: ORDER, seenStatus: "new" });
+    expect(parseTelegramCallbackData(data("confirmed"))).toEqual({ kind: "cancel", orderId: ORDER, seenStatus: "confirmed" });
+    expect(parseTelegramCallbackData(`cxr:${ORDER}:no_answer:c`)).toMatchObject({ reason: "no_answer", seenStatus: "confirmed" });
   });
 
-  it("izoh: boshqa xodim yozgan bo'lsa ustidan yozilmaydi", async () => {
-    const res = await saveOrderFollowup(dbWith({ operator_note: "yangi", callback_at: null }), {
-      ...base, note: "meniki", callbackLocal: "", previous: { note: "", callbackLocal: "" },
-    });
-    expect(res).toMatchObject({ ok: false, code: "CONFLICT" });
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("vaqtga tegilmasa bazadagi aniq vaqt qaytadi (o'tib ketgan vaqt izohni to'smaydi)", async () => {
-    const saved = "2027-01-01T05:10:17+00:00";
-    await saveOrderFollowup(dbWith({ operator_note: null, callback_at: saved }), {
-      ...base, note: "ko'tarmadi", callbackLocal: "2027-01-01T10:10", previous: { note: "", callbackLocal: "2027-01-01T10:10" },
-    });
-    expect(rpc).toHaveBeenCalledWith("set_order_followup", expect.objectContaining({ p_callback_at: saved }));
+  it("eski kartadagi tugma ham ishlaydi, notanish belgi rad", () => {
+    expect(parseTelegramCallbackData(`cancel:${ORDER}`)).toEqual({ kind: "cancel", orderId: ORDER });
+    expect(parseTelegramCallbackData(`cxr:${ORDER}:no_answer`)).toEqual({ kind: "cancel_reason", orderId: ORDER, reason: "no_answer" });
+    expect(parseTelegramCallbackData(`cancel:${ORDER}:x`)).toBeNull();
   });
 });

@@ -73,7 +73,7 @@ describe("M24 — cancel reasons TS <-> SQL & callback size", () => {
 
   it("keeps all cxr: and back: callback_data within Telegram 64-byte limit", () => {
     for (const r of CANCEL_REASONS) {
-      const data = `cxr:${ORDER_ID}:${r.code}`;
+      const data = `cxr:${ORDER_ID}:${r.code}:c`;
       expect(Buffer.byteLength(data, "utf8")).toBeLessThanOrEqual(64);
     }
     expect(Buffer.byteLength(`back:${ORDER_ID}`, "utf8")).toBeLessThanOrEqual(64);

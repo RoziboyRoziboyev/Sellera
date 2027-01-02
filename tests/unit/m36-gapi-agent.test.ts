@@ -307,7 +307,7 @@ describe("M36 — GAPI ovozli agenti", () => {
         { text: "📞 Qo'ng'iroq qildim", callback_data: "call:ord-1" },
         { text: "✅ Tasdiqlash", callback_data: "confirm:ord-1" },
       ],
-      [{ text: "❌ Bekor", callback_data: "cancel:ord-1" }],
+      [{ text: "❌ Bekor", callback_data: "cancel:ord-1:n" }],
     ]);
   });
 
