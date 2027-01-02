@@ -558,6 +558,8 @@
       "empty": "Bu davrda lid yo'q.",
       "tooMany": "Bu davrda buyurtma juda ko'p. Qisqaroq davrni tanlang.",
       "hint": "Yetkazish foizi faqat yetkazilgan va qaytgan buyurtmalardan hisoblanadi.",
+      "confirmedHint": "\"Tasdiqlangan\" ichida jo'natilgan, yetkazilgan va qaytganlar ham bor, ustunlarni bir-biriga qo'shmang. Buyurtma lid kelgan kunda sanaladi.",
+      "computedAt": "Hisob olindi:",
       "setup": "Reklama nomi chiqishi uchun \"Ulanishlar\"dagi reklama havolasini e'longa qo'ying."
     },
     "signup": {

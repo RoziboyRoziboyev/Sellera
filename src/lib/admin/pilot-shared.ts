@@ -74,6 +74,8 @@ export interface PilotFilter {
   to: string;
   fromIso: string;
   toIso: string;
+  /** So'ralgan davr yaroqsiz (teskari yoki 92 kundan uzun): standart 14 kun ko'rsatildi */
+  reset: boolean;
 }
 
 function formatTashkentYmd(date: Date): string {
@@ -119,7 +121,8 @@ export function parsePilotFilter(
   const toMs = Date.parse(tashkentEndExclusiveUtcIso(to));
   const diffDays = (toMs - fromMs) / (24 * 60 * 60 * 1000);
 
-  if (!Number.isFinite(diffDays) || diffDays <= 0 || diffDays > 92) {
+  const reset = !Number.isFinite(diffDays) || diffDays <= 0 || diffDays > 92;
+  if (reset) {
     from = defaultFrom;
     to = defaultTo;
   }
@@ -130,6 +133,7 @@ export function parsePilotFilter(
     to,
     fromIso: tashkentStartOfDayUtcIso(from),
     toIso: tashkentEndExclusiveUtcIso(to),
+    reset,
   };
 }
 

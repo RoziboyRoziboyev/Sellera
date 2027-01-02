@@ -43,7 +43,8 @@ export interface AdReport {
   total: AdReportCounts;
 }
 
-const CONFIRMED = new Set(["confirmed", "shipped", "delivered", "returned"]);
+/** Bir marta tasdiqlangan: keyingi bosqichlar ham shu songa kiradi */
+export const CONFIRMED = new Set(["confirmed", "shipped", "delivered", "returned"]);
 const UNMARKED_KEY = "unmarked";
 
 function emptyCounts(): AdReportCounts {

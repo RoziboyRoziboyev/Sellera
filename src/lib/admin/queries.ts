@@ -153,6 +153,7 @@ export async function getAdminOverview(
           workspaceSlug: "test",
           visits: 120,
           leads: 14,
+          siteLeads: 14,
           checkoutOpened: 9,
           cod: 6,
           paid: 3,
@@ -177,6 +178,7 @@ export async function getAdminOverview(
       const [
         visits,
         leads,
+        siteLeads,
         checkoutOpened,
         cod,
         paid,
@@ -195,6 +197,14 @@ export async function getAdminOverview(
             .from("orders")
             .select("id", { count: "exact", head: true })
             .eq("workspace_id", wsId)
+            .gte("created_at", fromIso),
+        ),
+        countHead(
+          db
+            .from("orders")
+            .select("id", { count: "exact", head: true })
+            .eq("workspace_id", wsId)
+            .eq("source", "site")
             .gte("created_at", fromIso),
         ),
         countHead(
@@ -247,6 +257,7 @@ export async function getAdminOverview(
         workspaceSlug: String(ws.slug),
         visits,
         leads,
+        siteLeads,
         checkoutOpened,
         cod,
         paid,

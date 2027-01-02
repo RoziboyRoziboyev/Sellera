@@ -136,7 +136,8 @@ describe("admin queries (head count queries & secret hygiene)", () => {
         c.options?.count === "exact" &&
         c.options?.head === true,
     );
-    expect(headCountCalls).toHaveLength(7);
+    // 7 ko'rsatkich + konversiya uchun alohida sayt lidlari
+    expect(headCountCalls).toHaveLength(8);
     expect(res.rows[0]?.visits).toBe(1540);
     expect(res.rows[0]?.leads).toBe(120);
     expect(res.totals.visits).toBe(1540);

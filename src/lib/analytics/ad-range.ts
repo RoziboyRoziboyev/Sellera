@@ -16,7 +16,7 @@ export function adRange(period: AdminPeriod, from: unknown, to: unknown, now = n
   const end = Date.parse(last + "T00:00:00+05:00") + DAY;
   const prior = start - (end - start);
   return {
-    today, from: ymd(start), to: last, invalid: custom && !valid,
+    today, computedAt: now.toISOString(), from: ymd(start), to: last, invalid: custom && !valid,
     suffix: valid ? "&from=" + from + "&to=" + to : "",
     current: { sinceIso: new Date(start).toISOString(), untilIso: new Date(Math.min(end, now.getTime()+1)).toISOString() },
     previous: valid ? { sinceIso: new Date(prior).toISOString(), untilIso: new Date(start).toISOString() } : null,
