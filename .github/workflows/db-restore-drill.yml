@@ -229,7 +229,9 @@ jobs:
           ")"
 
           echo "schema_version=${DB_SCHEMA_VER} (expected=${EXPECTED_VER}), schema_migrations=${SCHEMA_MIG_CNT}, tables=${TABLES_CNT}"
-          echo "counts: workspaces=${WS_CNT}, funnels=${FUNNELS_CNT}, orders=${ORDERS_CNT}, outbox=${OUTBOX_CNT}, anon_priv_bad=${ANON_PRIV_BAD}"
+          # Repo ommaviy, log ham: do'kon va buyurtma soni (savdo hajmi) yozilmaydi, faqat bo'sh emasligi
+          filled() { if [ "$1" -gt 0 ]; then echo "bor"; else echo "bo'sh"; fi; }
+          echo "rows: workspaces=$(filled "$WS_CNT"), funnels=$(filled "$FUNNELS_CNT"), orders=$(filled "$ORDERS_CNT"), outbox=$(filled "$OUTBOX_CNT"), anon_priv_bad=${ANON_PRIV_BAD}"
 
           if [ "$DB_SCHEMA_VER" != "$EXPECTED_VER" ]; then
             echo "Error: schema_version()=${DB_SCHEMA_VER}, kutilgan=${EXPECTED_VER}" >&2
@@ -259,10 +261,10 @@ jobs:
             echo "| \`schema_version()\` | ${DB_SCHEMA_VER} / kutilgan ${EXPECTED_VER} |"
             echo "| \`schema_migrations\` qatorlari | ${SCHEMA_MIG_CNT} |"
             echo "| \`public\` jadvallar soni | ${TABLES_CNT} |"
-            echo "| \`workspaces\` qatorlari | ${WS_CNT} |"
-            echo "| \`funnels\` qatorlari | ${FUNNELS_CNT} |"
-            echo "| \`orders\` qatorlari | ${ORDERS_CNT} |"
-            echo "| \`outbox\` qatorlari | ${OUTBOX_CNT} |"
+            echo "| \`workspaces\` | $(filled "$WS_CNT") |"
+            echo "| \`funnels\` | $(filled "$FUNNELS_CNT") |"
+            echo "| \`orders\` | $(filled "$ORDERS_CNT") |"
+            echo "| \`outbox\` | $(filled "$OUTBOX_CNT") |"
             echo "| \`anon\` huquqlari | Barchasi \`false\` (xavfsiz) |"
           } >> "$GITHUB_STEP_SUMMARY"
 
