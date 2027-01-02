@@ -57,6 +57,8 @@ export interface OutboxWorkerStore extends TelegramHandlerStore {
     lockSec: number,
     ids?: number[] | null,
   ): Promise<OutboxRow[]>;
+  /** Vaqti kelgan xabarlar, har do'konga navbat bilan. Bo'lmasa `claim` o'zi id tartibida oladi. */
+  listDueInRounds?(topics: string[]): Promise<number[]>;
   complete(id: number, note?: string | null): Promise<void>;
   fail(
     id: number,
@@ -80,6 +82,9 @@ export interface OutboxRunStats {
   elapsedMs: number;
 }
 
+const DUE_WINDOW_SIZE = 1000;
+const DUE_WINDOWS = 5;
+
 export function createSupabaseOutboxStore(): OutboxWorkerStore {
   const db = adminDb();
 
@@ -95,6 +100,33 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
         throw new Error(`outbox_claim xatosi: ${error.message}`);
       }
       return (data ?? []) as OutboxRow[];
+    },
+
+    async listDueInRounds(topics) {
+      const due: { id: number; workspace_id: string }[] = [];
+      const seen = new Set<string>();
+      const nowIso = new Date().toISOString();
+      // Bitta do'kon butun oynani egallasa, keyingi so'rov uni chetlab o'tib qolganlarini topadi
+      for (let i = 0; i < DUE_WINDOWS; i += 1) {
+        let query = db
+          .from("outbox")
+          .select("id, workspace_id")
+          .in("topic", topics)
+          .or(
+            `and(status.eq.pending,next_attempt_at.lte.${nowIso}),and(status.eq.processing,locked_until.lt.${nowIso})`,
+          );
+        if (seen.size > 0) query = query.not("workspace_id", "in", `(${[...seen].join(",")})`);
+        const { data, error } = await query.order("id", { ascending: true }).limit(DUE_WINDOW_SIZE);
+        if (error) {
+          throw new Error(`outbox navbatini o'qish xatosi: ${error.message}`);
+        }
+        for (const row of data ?? []) {
+          due.push({ id: Number(row.id), workspace_id: String(row.workspace_id) });
+          seen.add(String(row.workspace_id));
+        }
+        if ((data ?? []).length < DUE_WINDOW_SIZE) break;
+      }
+      return workspaceRounds(due).map((row) => row.id);
     },
 
     async complete(id, note = null) {
@@ -749,16 +781,34 @@ export async function runOutboxWorker(options?: {
     }
   }
 
+  // Bitta do'konda yuzlab xabar yig'ilib qolsa ham boshqa do'konning xabari uning oxirini kutmaydi
+  let rounds: number[] = [];
+  try {
+    rounds = (await store.listDueInRounds?.([...SUPPORTED_OUTBOX_TOPICS])) ?? [];
+  } catch (err) {
+    // Navbat tartibi aniqlanmasa ham xabarlar ketaversin: claim id tartibida oladi
+    captureServerException(err, { tags: { source: "outbox", phase: "list_due" } });
+  }
+
   while (now() - startedAt < maxDurationMs) {
-    const rows = await store.claim(
+    const ids = rounds.slice(0, batchSize);
+    rounds = rounds.slice(batchSize);
+    const claimedRows = await store.claim(
       [...SUPPORTED_OUTBOX_TOPICS],
       batchSize,
       lockSec,
-      null,
+      ids.length > 0 ? ids : null,
     );
-    if (rows.length === 0) {
+    if (claimedRows.length === 0) {
+      // Bu qismni boshqa worker olib bo'lgan: qolganlariga o'tamiz
+      if (ids.length > 0) continue;
       break;
     }
+    const order = new Map(ids.map((id, index) => [id, index]));
+    const rows =
+      ids.length > 0
+        ? claimedRows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+        : workspaceRounds(claimedRows.sort((a, b) => a.id - b.id));
     claimed += rows.length;
 
     for (const row of rows) {
