@@ -36,6 +36,7 @@
     },
     "generic": "Xatolik yuz berdi. Qayta urinib ko'ring.",
     "rateLimited": "Juda ko'p urinish. Bir daqiqadan keyin qayta urinib ko'ring.",
+    "phoneLimited": "Bu raqamdan juda ko'p urinish bo'ldi. Bir soatdan keyin qayta urinib ko'ring.",
     "notFound": "Sahifa topilmadi",
     "loadTitle": "Sahifa ochilmadi",
     "loadText": "Internet yoki serverda uzilish bo'ldi. Bir necha soniyadan keyin qayta urinib ko'ring.",

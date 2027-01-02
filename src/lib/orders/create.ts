@@ -34,6 +34,9 @@ const ORDER_UNVERIFIED_FUNNEL_WINDOW_SEC = 3600;
 const ORDER_IP_WINDOW_SEC = 60;
 const ORDER_PHONE_LIMIT = 3;
 const ORDER_PHONE_WINDOW_SEC = 3600;
+// Tugallanmagan buyurtmasiga qaytayotgan xaridor (paket almashtirish, uzilgan javob): yangi lid ochilmaydi.
+const ORDER_PHONE_RETURN_LIMIT = 20;
+const OPEN_ORDER_WINDOW_MS = 30 * 60 * 1000;
 
 export class RateLimitError extends AppError {
   readonly retryAfterSec: number;
@@ -111,6 +114,27 @@ function emptyToNull(value: string | undefined): string | null {
   if (!value) return null;
   const trimmed = value.trim();
   return trimmed ? trimmed : null;
+}
+
+/** `create_lead_order` shu shart bilan yangi buyurtma ochmay, borini qaytaradi (0033, 3-band). */
+async function hasOpenOrder(funnelId: string, phone: string): Promise<boolean> {
+  const db = adminDb();
+  const { data: funnel } = await db
+    .from("funnels")
+    .select("workspace_id")
+    .eq("id", funnelId)
+    .maybeSingle();
+  if (!funnel) return false;
+  const { data } = await db
+    .from("orders")
+    .select("id")
+    .eq("workspace_id", funnel.workspace_id)
+    .eq("funnel_id", funnelId)
+    .eq("customer_phone", phone)
+    .neq("stage", "placed")
+    .gte("created_at", new Date(Date.now() - OPEN_ORDER_WINDOW_MS).toISOString())
+    .limit(1);
+  return Boolean(data?.length);
 }
 
 export async function parseOrderRequestJson(
@@ -229,9 +253,19 @@ export async function createLeadOrder(
         ORDER_PHONE_LIMIT,
       );
 
-  if (!phoneAllowed) {
+  const returning =
+    !phoneAllowed &&
+    !useFixture &&
+    (await hasOpenOrder(parsed.funnelId, normalizedPhone)) &&
+    (await hitPostgresRateLimit(
+      `${phoneKey}:return`,
+      ORDER_PHONE_WINDOW_SEC,
+      ORDER_PHONE_RETURN_LIMIT,
+    ));
+
+  if (!phoneAllowed && !returning) {
     await recordLeadGuard("rejected:phone_limit", { funnelId: parsed.funnelId });
-    throw new RateLimitError(t("errors.rateLimited"), ORDER_PHONE_WINDOW_SEC);
+    throw new RateLimitError(t("errors.phoneLimited"), ORDER_PHONE_WINDOW_SEC);
   }
 
   // E2E fixture rejimi (production'da hech qachon ishlamaydi)
