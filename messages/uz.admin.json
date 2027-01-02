@@ -675,7 +675,7 @@
       "schemaBehind": "Kod bazadan oldin chiqdi: {next} migratsiya production'ga qo'llanmagan. RUNBOOK 14-bo'lim.",
       "outboxMatrixTitle": "Outbox holati (topic × status)",
       "countColumn": "Soni",
-      "oldestPending": "Eng eski pending yoshi",
+      "oldestPending": "Eng eski kutayotgan xabar yoshi",
       "secondsAgo": "{sec} soniya",
       "deadOutboxTitle": "Oxirgi 20 ta dead outbox",
       "capiSummaryTitle": "Meta CAPI (oxirgi 7 kun)",

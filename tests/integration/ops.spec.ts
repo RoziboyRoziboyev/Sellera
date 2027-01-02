@@ -130,3 +130,18 @@ test("ogohlantirish: ops guruhi yo'q bo'lsa navbatga tushmaydi, admin sahifada k
     exec("update platform_settings set ops_chat_id = null where id = 1");
   }
 });
+
+test("kechikish nazorati: qulfda kutib qolgan xabar ham eng eski yoshga kiradi", async ({ browser }) => {
+  const shop = createShop();
+  exec(`insert into outbox(workspace_id, topic, payload, dedupe_key, status, locked_until, created_at, next_attempt_at)
+    values ('${shop.id}', 'telegram.reply', '{}', 'it-stuck:${shop.id}', 'processing', now() + interval '10 minutes', now() - interval '5000 seconds', now())`);
+  try {
+    const admin = await (await login(browser, createAdmin(), "admin")).newPage();
+    await admin.goto("/admin/health");
+    const row = admin.getByRole("row").filter({ hasText: "telegram.reply" }).filter({ hasText: "Jarayonda" });
+    await expect(row).toHaveCount(1);
+    expect(Number((await row.getByRole("cell").last().innerText()).replace(/\D/g, ""))).toBeGreaterThanOrEqual(5000);
+  } finally {
+    exec(`delete from outbox where workspace_id = '${shop.id}'`);
+  }
+});

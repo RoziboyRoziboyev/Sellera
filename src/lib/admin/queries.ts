@@ -1415,6 +1415,7 @@ export async function getAdminHealth(
     dataHygiene,
     pochtaDistrictsRes,
     leadGuard,
+    processingRes,
   ] = await Promise.all([
     getHealthStatus(),
     db.rpc("outbox_status_summary"),
@@ -1467,7 +1468,20 @@ export async function getAdminHealth(
       .from("pochta_districts")
       .select("id, region_id, region_name, name_uz, kind, soato, active"),
     loadLeadGuardSafe(db, now.getTime()),
+    // Vaqt yetmagan xabar qulf tugaguncha "processing" da kutadi: outbox_status_summary uning yoshini bermaydi
+    db
+      .from("outbox")
+      .select("topic, created_at")
+      .eq("status", "processing")
+      .order("created_at", { ascending: true })
+      .limit(1000),
   ]);
+  if (processingRes.error) throw new Error(processingRes.error.message);
+  const processingAgeSec = new Map<string, number>();
+  for (const row of processingRes.data ?? []) {
+    const age = Math.max(0, Math.round((now.getTime() - Date.parse(String(row.created_at))) / 1000));
+    if (!processingAgeSec.has(String(row.topic))) processingAgeSec.set(String(row.topic), age);
+  }
   if (outboxRpc.error) throw new Error(outboxRpc.error.message);
   if (deadOutboxRes.error) throw new Error(deadOutboxRes.error.message);
   if (capiFailedRes.error) throw new Error(capiFailedRes.error.message);
@@ -1504,7 +1518,9 @@ export async function getAdminHealth(
         row.oldest_pending_age_sec !== null &&
         row.oldest_pending_age_sec !== undefined
           ? Number(row.oldest_pending_age_sec)
-          : null,
+          : row.status === "processing"
+            ? (processingAgeSec.get(String(row.topic)) ?? null)
+            : null,
     })),
     deadOutbox: (deadOutboxRes.data ?? []).map((row) => ({
       id: Number(row.id),
