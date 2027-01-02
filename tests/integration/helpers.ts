@@ -155,3 +155,32 @@ export async function operatorAction(page: Page, button: string): Promise<void> 
   await page.getByRole("button", { name: button, exact: true }).click();
   await page.getByRole("button", { name: "Ha", exact: true }).click();
 }
+
+type OrderAction = "confirm" | "cancel" | "ship" | "deliver" | "return";
+/** Operator amallari ekransiz: kabinet chaqiradigan RPC'larning o'zi. */
+export function advance(shop: Shop, orderId: string, ...actions: OrderAction[]): void {
+  for (const action of actions) {
+    exec(
+      action === "confirm" || action === "cancel"
+        ? `select public.apply_telegram_action('${shop.id}', '${orderId}', '${action}', 'seller:${shop.operators[0]}', null, ${action === "cancel" ? "'refused'" : "null"})`
+        : `select public.apply_fulfillment_action('${shop.id}', '${orderId}', '${action}', 'seller:${shop.operators[0]}', null, null)`,
+    );
+  }
+}
+
+/** Do'konga Pixel va CAPI ulaydi. So'rovlar soxta serverga ketadi. */
+export function connectMeta(shop: Shop, config: Record<string, unknown> = { currency: "UZS" }): void {
+  exec(`update workspaces set meta_pixel_id = '123456789012345' where id = '${shop.id}';
+    insert into integrations(workspace_id, provider, status, config, secret_id)
+    values ('${shop.id}', 'meta_capi', 'connected', '${JSON.stringify(config)}', app_create_secret('{"access_token":"sinov-token"}', 'meta-${shop.slug}'));`);
+}
+
+/** Soxta xizmatni ishdan chiqaradi: {"telegram": 502}. Bo'sh obyekt tiklaydi. */
+export async function breakExternal(request: APIRequestContext, failures: Partial<Record<"telegram" | "meta", number>>) {
+  await request.post(`${STACK_URL}/control/fail`, { data: failures });
+}
+
+/** Keyingi cron'ni kutmasdan, kutayotgan xabarlarni hozir yuboriladigan qiladi. */
+export function makeOutboxDue(shop: Shop): void {
+  exec(`update outbox set next_attempt_at = now() where workspace_id = '${shop.id}' and status = 'pending'`);
+}
