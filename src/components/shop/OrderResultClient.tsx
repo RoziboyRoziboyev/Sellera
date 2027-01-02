@@ -22,6 +22,8 @@ interface OrderResultClientProps {
   offerTitle: string;
   initialStage: OrderStage;
   initialPaymentStatus: PaymentStatus;
+  /** `shouldTrackBrowserPurchase`: serverdagi to'lov turi va vaqti bo'yicha */
+  trackPurchase: boolean;
   initialPaidTiyin: string;
   initialTotalTiyin: string;
   orderNumber: number;
@@ -42,6 +44,7 @@ export function OrderResultClient({
   offerTitle,
   initialStage,
   initialPaymentStatus,
+  trackPurchase,
   initialPaidTiyin,
   initialTotalTiyin,
   orderNumber,
@@ -105,13 +108,14 @@ export function OrderResultClient({
   }, [isPendingStage, timedOut, token]);
 
   useEffect(() => {
-    if (paymentStatus !== "paid") return;
+    if (paymentStatus !== "paid" || !trackPurchase) return;
 
+    // Shu brauzerda sahifa qayta yuklansa ortiqcha so'rov ketmasin. Asosiy himoya serverda (trackPurchase).
     const storageKey = `sellera_px_purchase:${orderId}`;
     try {
-      if (window.sessionStorage.getItem(storageKey)) return;
+      if (window.localStorage.getItem(storageKey)) return;
     } catch {
-      // sessionStorage bloklangan bo'lsa ham davom etamiz
+      // localStorage bloklangan bo'lsa ham davom etamiz
     }
 
     const monetaryParams = buildPixelMonetaryParams(
@@ -135,7 +139,7 @@ export function OrderResultClient({
         { eventID: `${orderId}:Purchase` },
       );
       try {
-        window.sessionStorage.setItem(storageKey, "1");
+        window.localStorage.setItem(storageKey, "1");
       } catch {
         // E'tiborsiz
       }
@@ -158,7 +162,7 @@ export function OrderResultClient({
       window.clearInterval(checkInterval);
       window.clearTimeout(stopTimeout);
     };
-  }, [metaCurrency, orderId, paymentStatus, productId, totalTiyin]);
+  }, [metaCurrency, orderId, paymentStatus, productId, totalTiyin, trackPurchase]);
 
   const total = parseDbTiyin(totalTiyin);
   const paid = parseDbTiyin(paidTiyin);

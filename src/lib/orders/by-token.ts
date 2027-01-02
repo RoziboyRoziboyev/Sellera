@@ -33,6 +33,7 @@ export interface OrderByTokenData {
   totalTiyin: Tiyin;
   prepayTiyin: Tiyin;
   paidTiyin: Tiyin;
+  paidAt: string | null;
   frozen: {
     subtotalTiyin: Tiyin;
     quantity: number;
@@ -97,7 +98,7 @@ export async function getOrderByToken(
   const { data: order, error: orderError } = await db
     .from("orders")
     .select(
-      "id, workspace_id, number, public_token, funnel_id, product_id, offer_id, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, lead_delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, customer_name, customer_phone, region, district, address",
+      "id, workspace_id, number, public_token, funnel_id, product_id, offer_id, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, lead_delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, paid_at, customer_name, customer_phone, region, district, address",
     )
     .eq("public_token", token)
     .maybeSingle();
@@ -193,6 +194,7 @@ export async function getOrderByToken(
     totalTiyin: parseDbTiyin(order.total_tiyin),
     prepayTiyin: parseDbTiyin(order.prepay_tiyin),
     paidTiyin: parseDbTiyin(order.paid_tiyin),
+    paidAt: order.paid_at ? String(order.paid_at) : null,
     frozen: {
       subtotalTiyin: frozenSubtotalTiyin,
       quantity: frozenQuantity,

@@ -6,6 +6,7 @@ import { OrderResultClient } from "@/components/shop/OrderResultClient";
 import { PixelScript } from "@/components/shop/PixelScript";
 import { AppError } from "@/lib/errors";
 import { t } from "@/lib/i18n";
+import { shouldTrackBrowserPurchase } from "@/lib/integrations/browser-purchase";
 import { getOrderByToken } from "@/lib/orders/by-token";
 
 export const metadata: Metadata = {
@@ -55,6 +56,7 @@ async function ResultServerContent({ params, searchParams }: ResultPageProps) {
         offerTitle={order.offer.title}
         initialStage={order.stage}
         initialPaymentStatus={order.paymentStatus}
+        trackPurchase={shouldTrackBrowserPurchase(order)}
         initialPaidTiyin={order.paidTiyin.toString()}
         initialTotalTiyin={order.totalTiyin.toString()}
         orderNumber={order.number}

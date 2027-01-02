@@ -318,7 +318,7 @@ Holat emojilari: 🟡 lid · 🧾 to'lov sahifasida · 🔴 tashlab ketilgan · 
 | Prepaid (custom) | predoplata to'landi | — | ✅ | predoplata |
 | Purchase | to'liq onlayn to'lov yoki COD `delivered` | ✅ (onlayn result sahifasi) | ✅ | jami |
 
-COD buyurtma uchun Purchase — operator Telegram'da `delivered` belgilaganda yoki Oson Pochta `pochta.sync` `delivered` signalida (`auto_deliver = true`, to'liq topshirish va `cod_amount` mos kelganda `apply_fulfillment_action` orqali) yuboriladi (`event_time = delivered_at`, `custom_data.payment_method = 'cod'`). `event_id = "<order_id>:Purchase"` bo'lgani uchun onlayn Purchase bilan dublikat ketmaydi.
+COD buyurtma uchun Purchase — operator Telegram'da `delivered` belgilaganda yoki Oson Pochta `pochta.sync` `delivered` signalida (`auto_deliver = true`, to'liq topshirish va `cod_amount` mos kelganda `apply_fulfillment_action` orqali) yuboriladi (`event_time = delivered_at`, `custom_data.payment_method = 'cod'`). Brauzer bu Purchase'ni takrorlamaydi: natija sahifasi uni faqat `atmos_full` da yuboradi. `event_id = "<order_id>:Purchase"` bo'lgani uchun onlayn Purchase bilan dublikat ketmaydi.
 
 `user_data`: `ph` = sha256('998901234567'), `fn` = sha256(ism, kichik harf), `external_id` = sha256(customer_id), `country` = sha256('uz'), `client_ip_address`, `client_user_agent`, `fbc`, `fbp`. `fbc` bo'lmasa va `fbclid` bo'lsa: `fb.1.<ms>.<fbclid>`. `event_time` — hodisa haqiqiy vaqti; 7 kundan eski bo'lsa yuborilmaydi (`skipped`). `test_event_code` env orqali.
 
@@ -505,7 +505,7 @@ Vazifa M7: handlers/capi.ts — capi_events (unique order_id+event_name), 7 kunl
 ```
 **Qabul mezonlari:**
 - [ ] Events Manager → Test events: Lead va Purchase brauzer + server, "Deduplicated".
-- [ ] COD buyurtma uchun Purchase yuborilmaydi.
+- [ ] COD buyurtma uchun Purchase buyurtma berilganda emas, yetkazilganda bir marta yuboriladi (M16).
 - [ ] Event Match Quality ≥ 6.0.
 
 ### M8 — 5crm (10-kun, 1-yarmi)

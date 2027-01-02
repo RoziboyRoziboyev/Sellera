@@ -187,7 +187,7 @@ Atmos shartnomasi va Meta Business kabineti tayyor bo'lganda:
         - [ ] `PageView` va `ViewContent` — landing sahifasida **USD** da ko'rinadi;
         - [ ] `Lead` — **Browser** va **Server** dan bir xil `event_id` / USD summa bilan kelib **"Deduplicated"** bo'ladi;
         - [ ] `InitiateCheckout` — checkout sahifasida USD da keladi;
-        - [ ] `Purchase` — **COD buyurtmada kelmaydi** (faqat onlayn to'liq to'lov `paid` holatida keladi).
+        - [ ] `Purchase` — COD buyurtma berilganda **kelmaydi**, operator "Yetkazildi"ni bosgach bir marta **Server** dan keladi.
      4. Sinov tugagach Vercel'dan `META_TEST_EVENT_CODE` ni **o'chiring** va **Redeploy** qiling.
 
 ---
