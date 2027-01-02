@@ -220,7 +220,15 @@ describe("handleTelegramOutbox", () => {
     it("24 soatdan eski xabar vaqt yetmagani uchun o'lik bo'lmaydi", async () => {
       const w = world(null);
       w.clock.ms = 25 * 3_600_000;
-      expect(await w.go(1_000)).toMatchObject({ outcome: "retry", countAttempt: true });
+      expect(await w.go(1_000)).toMatchObject({ outcome: "retry", leaveLocked: true });
+      // Oddiy qator 10 soniyadan keyin qaytadi, 429 esa eski qatorda ham haqiqiy urinish
+      w.clock.ms = 3_600_000;
+      expect(await w.go(1_000)).toEqual({ outcome: "retry", error: expect.any(String), countAttempt: false, retryAfterSec: 10 });
+      w.clock.ms = 25 * 3_600_000;
+      w.telegram.sendMessage.mockRejectedValueOnce(new TelegramApiError("rate_limit", 429, "Too Many Requests", 3));
+      const limited = await w.go();
+      expect(limited).toMatchObject({ outcome: "retry", countAttempt: true });
+      expect(limited).not.toHaveProperty("leaveLocked", true);
     });
 
     it("429 ikkinchi yangilashda kelsa navbatga qaytadi, keyin o'sha karta tahrirlanadi", async () => {
