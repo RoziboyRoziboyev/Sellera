@@ -1,6 +1,6 @@
 # M67 — Tekshiruv paketi va yakuniy hisobot
 
-Holat: 2027-01-02. ChatGPT'ning birinchi tekshiruvi o'tdi, topilmalar tuzatildi (1a-bo'lim). **Qayta tekshiruv kutilmoqda**, hech bir PR `main` ga qo'shilmagan.
+Holat: 2027-01-02. ChatGPT'ning ikki tekshiruvi o'tdi, topilmalar tuzatildi (1a va 1b-bo'lim). **Oxirgi tuzatish (#109) tekshiruvi kutilmoqda**, hech bir PR `main` ga qo'shilmagan.
 
 ## 1. Tekshiruv paketi
 
@@ -10,8 +10,8 @@ Holat: 2027-01-02. ChatGPT'ning birinchi tekshiruvi o'tdi, topilmalar tuzatildi 
 | [#106](https://github.com/RoziboyRoziboyev/Sellera/pull/106) M59 | `6b6b24f` | Mahsulot formasi xatolari maydon yonida | `editor-fields.ts`, `validation.ts` |
 | [#107](https://github.com/RoziboyRoziboyev/Sellera/pull/107) M60 | `a5d7848` | Paket almashtirgan xaridor to'silmaydi | **Migratsiya `0035`.** `return_lead_order` va 20 ta chegara |
 | [#108](https://github.com/RoziboyRoziboyev/Sellera/pull/108) M61 | `761b2e2` | COD'da brauzer Purchase yubormaydi | `browser-purchase.ts` (24 soat), `result/page.tsx` |
-| [#109](https://github.com/RoziboyRoziboyev/Sellera/pull/109) M62 | `a64a6cf` | Eskirgan sahifadagi operator boshqasining ishini buzmaydi | **Migratsiya `0036`, asosi #107.** `apply_operator_action`, `save_order_followup`, Telegram `cancel` va `cxr` |
-| [#110](https://github.com/RoziboyRoziboyev/Sellera/pull/110) M63 | `2d899f6` | Undiruv summasi hamma joyda bitta hisobdan | **Pul.** `getCashDueTiyin` va uning hamma chaqiruvi |
+| [#109](https://github.com/RoziboyRoziboyev/Sellera/pull/109) M62 | `bb4126e` | Eskirgan sahifadagi operator boshqasining ishini buzmaydi | **Migratsiya `0036`, asosi #107.** `orders.status_version` va trigger tartibi (0022 bilan), `apply_operator_action`, Telegram tugmalari |
+| [#110](https://github.com/RoziboyRoziboyev/Sellera/pull/110) M63 | `52bb0c1` | Undiruv summasi hamma joyda bitta hisobdan | **Pul.** `getCashDueTiyin` va uning hamma chaqiruvi |
 | [#111](https://github.com/RoziboyRoziboyev/Sellera/pull/111) M64 | `8eef0ae` | Dastlabki 50 lid guruhi | `analytics/cohort.ts`: qotish, kun chegarasi, "bir marta" va "hozir" tasdiqlangan |
 | [#112](https://github.com/RoziboyRoziboyev/Sellera/pull/112) M65 | `b840bcf` | Telegram/Meta navbati do'konlar orasida teng | `worker.ts`: ro'yxat yangilanishi, ikki worker, bo'sh `locked_until` |
 | [#113](https://github.com/RoziboyRoziboyev/Sellera/pull/113) M66 | `162dd2c` | Pilot varag'i | Faqat hujjat |
@@ -25,30 +25,48 @@ Muammo, qayta chiqarish qadami va qabul jadvali har PR tavsifida. Yangi commit t
 4. #106, #108, #110, #111, #112 istalgan tartibda, keyin #113 va shu PR.
 5. Har qadamdan keyin `/api/health`: `ok: true`, sxema mos.
 
-Ikkala migratsiya faqat yangi funksiya qo'shadi, jadval va mavjud funksiyalar o'zgarmaydi, shuning uchun eski kod ham ishlayveradi. `migration-gate` #107 va #109 da **qizil turishi to'g'ri**: migratsiya hali qo'llanmagan.
+`0035` faqat yangi funksiya qo'shadi. `0036` yangi funksiyalar, `orders` ga bitta ustun (`status_version`, standart 0) va trigger qo'shadi. Mavjud funksiyalar o'zgarmaydi, shuning uchun eski kod ham ishlayveradi. `migration-gate` #107 va #109 da **qizil turishi to'g'ri**: migratsiya hali qo'llanmagan.
 
 ## 1a. Birinchi tekshiruv topilmalari
 
 | # | Topilma | Natija | Dalil |
 |---|---|---|---|
 | 1 | #107: limit tekshiruvi va yozuv alohida | Tasdiqlandi, tuzatildi. Limitdan oshgan so'rov baza tranzaksiyasida faqat bor buyurtmani oladi | `mobile-checkout.spec.ts`: eski kodda 4 so'rovdan 4 tasi 201, endi 429. `smoke_m60.sql` |
-| 2 | #109: holat va izoh tekshiruvi atomik emas, Telegram himoyasiz, eski vaqt qaytib yoziladi | Tasdiqlandi, tuzatildi. Solishtirish `for update` ostida; bekor tugmasi karta holatini olib yuradi; tegilmagan maydon yangi qiymatni oladi | `operators.spec.ts`: kabinetdagi 2 ta poyga testi eski kodda yiqildi. Telegram testi yangi tugma formatini talab qiladi. `smoke_m62.sql` |
+| 2 | #109: holat va izoh tekshiruvi atomik emas, Telegram himoyasiz, eski vaqt qaytib yoziladi | Tasdiqlandi, tuzatildi. Solishtirish `for update` ostida; Telegram tugmasi himoyalandi (1b da kengaytirildi); tegilmagan maydon yangi qiymatni oladi | `operators.spec.ts`: kabinetdagi 2 ta poyga testi eski kodda yiqildi. Telegram testi yangi tugma formatini talab qiladi. `smoke_m62.sql` |
 | 3 | #108: `localStorage` boshqa qurilmada himoya qilmaydi | Tasdiqlandi, tuzatildi. Brauzer Purchase faqat to'lovdan keyingi 24 soatda, vaqt serverdan | `meta.spec.ts`: 2 daqiqa, 25 soat, 3 kun, toza brauzer |
 | 4 | #105: sinov muhiti | Tuzatildi. Faqat `127.0.0.1`; terminal va `.env*` kalitlari o'tmaydi; ilovaning tashqi so'rovi bloklanadi; begona server bo'lsa testlar boshlanmaydi | `integration-env.test.ts`, `global-setup.ts`, begona server bilan qo'lda sinaldi |
 | 5 | #106: maydon xaritasi to'liq emas | Tasdiqlandi: afzallik, sharh, savol va taymer (mazmun xatosi), chegirma bog'lanmagan edi. Tuzatildi, matnlar o'zbekcha | `m59-editor-fields.test.ts`: uchta sxemaning hamma maydoni |
 | 6 | #111: "tasdiqlangan" ikki ma'noli | Tuzatildi: "Bir marta tasdiqlangan", "Tasdiqdan keyin bekor", "Hozir tasdiqlangan" | `m64-cohort.test.ts`, `analytics.spec.ts` |
 | 7 | #112: ro'yxat eskiradi, bo'sh `locked_until` | Tasdiqlandi, tuzatildi. Ro'yxat har 5 qismda yangilanadi | `m65-outbox-rounds.test.ts`, `ops.spec.ts`: 1 200 xabar, ikki worker |
 
+## 1b. Ikkinchi tekshiruv: qayta tiklangan buyurtma (#109)
+
+**Xato tasdiqlandi.** `new → cancelled → xaridor COD → new` (0022) dan keyin holat operator ko'rganiga teng bo'ladi. Avvalgi `0036` faqat holatni solishtirardi, eski sahifadagi "Bekor" xaridor qayta bergan buyurtmani yopdi. Haqiqiy bazada takrorlandi.
+
+**Yechim: `orders.status_version`.** Fulfillment holati o'zgarganda yoki xaridor rasmiylashtirganda bazadagi trigger uni +1 qiladi, hech qachon kamaymaydi. Amal faqat operator ko'rgan versiyaga qo'llanadi, solishtirish buyurtma qulfi ostida.
+
+| Savol | Javob | Dalil |
+|---|---|---|
+| 0022 bilan birga ishlaydimi | Ha. 0022 holatni BEFORE trigger ichida o'zgartiradi, versiya trigger'i nom bo'yicha undan keyin ishlaydi. Qayta tiklash +1 beradi | `smoke_m62.sql`, 3a |
+| Kabinet | Eski sahifa rad etiladi, sahifa yangilanadi, keyin tasdiqlash ishlaydi | `operators.spec.ts`: "xaridor qayta tikladi" (eski kodda yiqildi) |
+| Telegram | Qo'ng'iroq, tasdiq, bekor, sabab, orqaga, jo'natildi, yetkazildi va qaytdi tugmalari versiyani olib yuradi | `operators.spec.ts`: haqiqiy karta tugmalari bilan, `telegram-webhook.test.ts` |
+| Yangilanishdan oldingi kartalar | Versiyasiz tugma amal bajarmaydi: "Bu karta eskirgan edi" chiqadi, karta yangi tugmalar bilan qayta chiziladi, keyingi bosish ishlaydi | o'sha testlar |
+| Tekshiruv va yozuv orasidagi poyga | Baza qulf ostida yana tekshiradi | `operators.spec.ts`, kutib turgan tranzaksiya bilan |
+
+Pochta tugmalariga ("Pochtaga berish", "Pochtadan bekor qilish") versiya qo'yilmagan: ularning o'z funksiyasi buyurtma tasdiqlangan holatda ekanini, manzil va jo'natmani qulf ostida tekshiradi.
+
+Birlashtirishda yana bitta nomuvofiqlik chiqdi: #110 testi #109 bilan birga typecheck'dan o'tmasdi. #110 da tuzatildi.
+
 ## 2. Texnik xulosa
 
 | Savol | Javob |
 |---|---|
 | Qaysi versiya sinaldi | `main` `b144183` + #105–#113 birlashgan holati (mahalliy, hech qayerga yuborilmagan) |
-| Testlar, birlashgan holatda | unit 680 / 680, haqiqiy bazali brauzer testi 36 / 36, SQL 32 / 32 (PostgreSQL 16), lint, typecheck va build toza, ziddiyat yo'q. Fixture brauzer testi: 82 tadan 81 tasi birinchi yurishda o'tdi; bittasi (`readiness.spec.ts`) mahalliy xotira yetishmagan yurishda yiqildi, alohida ikki marta o'tdi |
+| Testlar, birlashgan holatda | unit 681 / 681, fixture brauzer testi **82 / 82 bitta to'liq yurishda** (4,2 daqiqa, 1 worker, qayta urinishsiz), haqiqiy bazali brauzer testi 38 / 38, SQL 32 / 32 (PostgreSQL 16), lint, typecheck va build toza, ziddiyat yo'q. Undan oldingi yurish 62-testdan keyin mahalliy xotira yetmay dev server o'chgani uchun hisobga olinmadi; xotira qo'shib boshidan yurgizildi |
 | CI | #105–#113: PostgreSQL 15 va 17 bilan yashil. Faqat #107 va #109 da `migration-gate` qizil (kutilgan) |
 | Production bilan farq | Jonli sayt hali `b144183`. Quyidagi xatolar **hozir jonli saytda bor** |
 | Migratsiya | `0035` (#107) va `0036` (#109), production'ga **qo'llanmagan**. Sxema 34 dan 36 ga o'tadi |
-| Qaytish | Vercel'da avvalgi versiya. Yangi funksiyalar bazada qolaveradi va eski kodga xalaqit bermaydi, lekin `/api/health` sxema farqini ko'rsatadi. Ma'lumot o'chmaydi |
+| Qaytish | Vercel'da avvalgi versiya. Yangi ustun va funksiyalar bazada qolaveradi va eski kodga xalaqit bermaydi, lekin `/api/health` sxema farqini ko'rsatadi va yangi Telegram kartalaridagi tugmalar karta yangilanguncha "Noto'g'ri tugma" deydi (kabinet ishlaydi). Ma'lumot o'chmaydi |
 
 **Topilgan va tuzatilgan (haqiqiy bazada qayta chiqarilgan):**
 
@@ -62,7 +80,6 @@ Ikkala migratsiya faqat yangi funksiya qo'shadi, jadval va mavjud funksiyalar o'
 | Bitta do'kon navbati boshqasini kutdiradi | Xabar kechikadi | #112 |
 
 **Ochiq qolgan:**
-- Yangilanishdan oldin yuborilgan Telegram kartalaridagi "Bekor" tugmasida holat belgisi yo'q, ular eskicha ishlaydi. Karta birinchi o'zgarishda yangilanadi.
 - Bitta raqam 30 daqiqa ichida boshqa ism bilan yuborsa, avvalgi buyurtma qaytadi.
 - Xato bosilgan "Yetkazildi" ilovada ortga qaytmaydi, qo'lda hujjatlashtiriladi.
 - Auth va Storage zaxirasi yo'q.
