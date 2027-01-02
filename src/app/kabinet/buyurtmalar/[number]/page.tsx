@@ -199,6 +199,7 @@ async function OrderDetailContent({
             notePlaceholder: tSeller("seller.operator.notePlaceholder"),
             callbackLabel: tSeller("seller.operator.callbackLabel"),
             saveNote: tSeller("seller.operator.saveNote"),
+            savedByOther: tSeller("seller.operator.savedByOther"),
             networkError: tSeller("seller.operator.networkError"),
             pochtaButton: pochta
               ? `${tSellerDynamic(`seller.operator.pochta.${pochta.action}`)}${

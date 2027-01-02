@@ -640,6 +640,7 @@ export async function applySellerOrderAction(input: {
   orderNumber: number;
   action: OperatorAction;
   cancelReason?: CancelReasonCode | null;
+  expectedStatus?: string;
 }): Promise<SellerActionResult<{ changed: boolean }>> {
   const session = await requireSeller({ allowOperator: true });
   const result = await applyOperatorAction(adminDb(), {
@@ -647,6 +648,7 @@ export async function applySellerOrderAction(input: {
     orderId: input.orderId,
     action: input.action,
     cancelReason: input.cancelReason,
+    expectedStatus: input.expectedStatus,
     actor: `seller:${session.email}`,
   });
   // Summa xatosida ham ops xabari navbatda turadi
@@ -685,6 +687,7 @@ export async function saveSellerOrderFollowupAction(input: {
   orderNumber: number;
   note: string;
   callbackLocal: string;
+  previous?: { note: string; callbackLocal: string };
 }): Promise<SellerActionResult<{ changed: boolean }>> {
   const session = await requireSeller({ allowOperator: true });
   const result = await saveOrderFollowup(adminDb(), {
@@ -692,6 +695,7 @@ export async function saveSellerOrderFollowupAction(input: {
     orderId: input.orderId,
     note: input.note,
     callbackLocal: input.callbackLocal,
+    previous: input.previous,
     actor: `seller:${session.email}`,
   });
   if (!result.ok) return handleSellerMutationFailure("order.followup", result);

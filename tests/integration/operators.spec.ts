@@ -1,0 +1,182 @@
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { advance, createLead, createShop, exec, login, newBuyer, operatorAction, placeCod, sql, type Shop } from "./helpers";
+
+const orderRow = (id: string) =>
+  sql<{ fulfillment_status: string; cancel_reason: string | null; operator_note: string | null; callback_at: string | null }>(
+    `select fulfillment_status, cancel_reason, operator_note, callback_at from orders where id = '${id}'`,
+  )[0];
+
+async function placedOrder(browser: Parameters<typeof newBuyer>[0], shop: Shop, name = "Sinov Xaridor") {
+  const buyer = await newBuyer(browser);
+  const order = await createLead(buyer, shop, undefined, { name });
+  await placeCod(buyer, order.orderToken);
+  return order;
+}
+
+async function operatorPage(browser: Parameters<typeof newBuyer>[0], email: string, path: string): Promise<Page> {
+  const page = await (await login(browser, email)).newPage();
+  await page.goto(path);
+  return page;
+}
+
+const cancelAs = async (page: Page, reason: string) => {
+  await page.getByRole("button", { name: "Bekor qilish", exact: true }).click();
+  await page.getByRole("button", { name: reason, exact: true }).click();
+};
+const tashkentLocal = (ms: number) => new Date(ms + 5 * 3_600_000).toISOString().slice(0, 16);
+
+test("Telegram'siz do'kon: lid topiladi, izoh, qayta aloqa, kechikkan, tasdiq, bekor sababi", async ({ browser }) => {
+  const shop = createShop();
+  const late = await placedOrder(browser, shop, "Kechikkan Mijoz");
+  const future = await placedOrder(browser, shop, "Keyinroq Mijoz");
+  const closed = await placedOrder(browser, shop, "Yakunlangan Mijoz");
+
+  const page = await operatorPage(browser, shop.operators[0], "/kabinet/buyurtmalar?tab=new");
+  await expect(page.getByText("Keyinroq Mijoz")).toBeVisible();
+  await page.getByText("Keyinroq Mijoz").click();
+  await expect(page.getByRole("heading", { name: "Keyinroq Mijoz" })).toBeVisible();
+  await page.getByLabel("Izoh (mijoz ko'rmaydi)").fill("Kechqurun bo'sh");
+  await page.getByLabel("Keyinroq qo'ng'iroq qilish").fill(tashkentLocal(Date.now() + 3 * 3_600_000));
+  await page.getByRole("button", { name: "Izohni saqlash" }).click();
+  await expect.poll(() => orderRow(future.orderId).operator_note).toBe("Kechqurun bo'sh");
+  expect(Date.parse(orderRow(future.orderId).callback_at!)).toBeGreaterThan(Date.now());
+
+  // Vaqti o'tgan va yakunlangan holatlar (vaqt bazada siljitiladi)
+  exec(`update orders set callback_at = now() - interval '2 hours 17 seconds' where id in ('${late.orderId}', '${closed.orderId}')`);
+  advance(shop, closed.orderId, "confirm");
+  await page.goto("/kabinet/buyurtmalar?tab=callback");
+  await expect(page.getByText("Kechikkan Mijoz")).toBeVisible();
+  await expect(page.getByText("Keyinroq Mijoz")).toBeVisible();
+  await expect(page.getByText("Yakunlangan Mijoz")).toHaveCount(0);
+  await expect(page.getByText(/qo'ng'iroq kerak edi/)).toHaveCount(1);
+  await page.goto("/kabinet/buyurtmalar?tab=callback&overdue=1");
+  await expect(page.getByText("Kechikkan Mijoz")).toBeVisible();
+  await expect(page.getByText("Keyinroq Mijoz")).toHaveCount(0);
+
+  // Vaqti o'tgan buyurtmaga izoh qo'shish "kelajakni tanlang" deb to'silmaydi
+  await page.getByText("Kechikkan Mijoz").click();
+  await page.getByLabel("Izoh (mijoz ko'rmaydi)").fill("Ko'tarmadi");
+  await page.getByRole("button", { name: "Izohni saqlash" }).click();
+  await expect.poll(() => orderRow(late.orderId).operator_note).toBe("Ko'tarmadi");
+
+  await cancelAs(page, "Qimmat");
+  await expect.poll(() => orderRow(late.orderId)).toMatchObject({ fulfillment_status: "cancelled", cancel_reason: "expensive" });
+  await page.goto(`/kabinet/buyurtmalar/${future.orderNumber}`);
+  await operatorAction(page, "Tasdiqlash");
+  await expect.poll(() => orderRow(future.orderId).fulfillment_status).toBe("confirmed");
+});
+
+test("ikki operator qarama-qarshi amal: eskirgan sahifa boshqasining ishini buzmaydi", async ({ browser }) => {
+  const shop = createShop();
+  const first = await placedOrder(browser, shop);
+  const path = `/kabinet/buyurtmalar/${first.orderNumber}`;
+  const a = await operatorPage(browser, shop.operators[0], path);
+  const b = await operatorPage(browser, shop.operators[1], path);
+
+  // A tasdiqladi, B eski sahifada "Bekor" bosdi
+  await operatorAction(a, "Tasdiqlash");
+  await expect.poll(() => orderRow(first.orderId).fulfillment_status).toBe("confirmed");
+  await cancelAs(b, "Qimmat");
+  await expect(b.getByText("Buni boshqa odam allaqachon o'zgartirgan")).toBeVisible();
+  await expect(b.getByRole("button", { name: "Jo'natildi", exact: true })).toBeVisible();
+  expect(orderRow(first.orderId)).toMatchObject({ fulfillment_status: "confirmed", cancel_reason: null });
+  // Yangilangan sahifadan ongli bekor qilish mumkin
+  await cancelAs(b, "Qimmat");
+  await expect.poll(() => orderRow(first.orderId).fulfillment_status).toBe("cancelled");
+
+  // Teskarisi: A bekor qildi, B eski sahifada tasdiqladi
+  const second = await placedOrder(browser, shop);
+  await a.goto(`/kabinet/buyurtmalar/${second.orderNumber}`);
+  await b.goto(`/kabinet/buyurtmalar/${second.orderNumber}`);
+  await cancelAs(a, "Fikridan qaytdi");
+  await expect.poll(() => orderRow(second.orderId).fulfillment_status).toBe("cancelled");
+  await operatorAction(b, "Tasdiqlash");
+  await expect(b.getByText("Buyurtma bekor qilingan")).toBeVisible();
+  expect(orderRow(second.orderId).fulfillment_status).toBe("cancelled");
+});
+
+test("bir lahzada bosilgan yetkazildi va qaytdi: faqat bittasi o'tadi", async ({ browser }) => {
+  const shop = createShop();
+  const order = await placedOrder(browser, shop);
+  advance(shop, order.orderId, "confirm", "ship");
+  const path = `/kabinet/buyurtmalar/${order.orderNumber}`;
+  const a = await operatorPage(browser, shop.operators[0], path);
+  const b = await operatorPage(browser, shop.operators[1], path);
+  await a.getByRole("button", { name: "Yetkazildi", exact: true }).click();
+  await b.getByRole("button", { name: "Qaytdi", exact: true }).click();
+  await Promise.all([
+    a.getByRole("button", { name: "Ha", exact: true }).click(),
+    b.getByRole("button", { name: "Ha", exact: true }).click(),
+  ]);
+  await expect.poll(() => orderRow(order.orderId).fulfillment_status).toMatch(/^(delivered|returned)$/);
+  const status = orderRow(order.orderId).fulfillment_status;
+  for (const page of [a, b]) {
+    await expect(page.getByRole("button", { name: "Yetkazildi", exact: true })).toHaveCount(0);
+    await expect(page.getByText(status === "delivered" ? "Yetkazildi" : "Qaytdi").first()).toBeVisible();
+  }
+  expect(sql(`select count(*)::int n from order_events where order_id = '${order.orderId}' and to_value in ('delivered', 'returned')`)).toEqual([{ n: 1 }]);
+  expect(sql(`select count(*)::int n from payments where order_id = '${order.orderId}'`)).toEqual([{ n: status === "delivered" ? 1 : 0 }]);
+});
+
+test("izoh: ikkinchi operator birinchisining yozuvini bilmasdan o'chirmaydi", async ({ browser }) => {
+  const shop = createShop();
+  const order = await placedOrder(browser, shop);
+  const path = `/kabinet/buyurtmalar/${order.orderNumber}`;
+  const a = await operatorPage(browser, shop.operators[0], path);
+  const b = await operatorPage(browser, shop.operators[1], path);
+  await a.getByLabel("Izoh (mijoz ko'rmaydi)").fill("Manzil: 5-uy");
+  await a.getByRole("button", { name: "Izohni saqlash" }).click();
+  await expect.poll(() => orderRow(order.orderId).operator_note).toBe("Manzil: 5-uy");
+
+  await b.getByLabel("Izoh (mijoz ko'rmaydi)").fill("Ertaga olsin");
+  await b.getByRole("button", { name: "Izohni saqlash" }).click();
+  await expect(b.getByText("Boshqa xodim saqlagani: Manzil: 5-uy")).toBeVisible();
+  await expect(b.getByLabel("Izoh (mijoz ko'rmaydi)")).toHaveValue("Ertaga olsin");
+  expect(orderRow(order.orderId).operator_note).toBe("Manzil: 5-uy");
+  await b.getByLabel("Izoh (mijoz ko'rmaydi)").fill("Manzil: 5-uy. Ertaga olsin");
+  await b.getByRole("button", { name: "Izohni saqlash" }).click();
+  await expect.poll(() => orderRow(order.orderId).operator_note).toBe("Manzil: 5-uy. Ertaga olsin");
+});
+
+test("egasi hisoboti va CSV voqealar bilan mos, operator hisobot va sirni ololmaydi", async ({ browser }) => {
+  const shop = createShop();
+  const other = createShop();
+  const [x, y, foreign] = [await placedOrder(browser, shop), await placedOrder(browser, shop), await placedOrder(browser, other)];
+  advance(other, foreign.orderId, "confirm");
+  const a = await operatorPage(browser, shop.operators[0], `/kabinet/buyurtmalar/${x.orderNumber}`);
+  for (let i = 0; i < 2; i += 1) {
+    await a.getByRole("button", { name: "Qo'ng'iroq qildim" }).click();
+    await expect.poll(() => sql<{ n: number }>(`select count(*)::int n from order_events where order_id = '${x.orderId}' and type = 'telegram_action'`)[0].n).toBeGreaterThan(i === 0 ? 0 : 1);
+  }
+  await a.reload();
+  await operatorAction(a, "Tasdiqlash");
+  await expect.poll(() => orderRow(x.orderId).fulfillment_status).toBe("confirmed");
+  const b = await operatorPage(browser, shop.operators[1], `/kabinet/buyurtmalar/${y.orderNumber}`);
+  await cancelAs(b, "Qimmat");
+  await expect.poll(() => orderRow(y.orderId).fulfillment_status).toBe("cancelled");
+
+  const owner = await operatorPage(browser, shop.owner, "/kabinet");
+  const list = owner.getByTestId("activity");
+  await expect(list).toContainText(shop.operators[0]);
+  await expect(list).not.toContainText(other.operators[0]);
+  const download = owner.waitForEvent("download");
+  await owner.getByRole("button", { name: "CSV yuklash" }).or(owner.getByRole("link", { name: "CSV yuklash" })).click();
+  const csv = readFileSync(await (await download).path(), "utf8").replace("\uFEFF", "").split("\r\n");
+  const events = sql<{ actor: string; action: string; n: number }>(`select substr(actor, 8) actor, data->>'action' action, count(distinct order_id)::int n
+    from order_events where workspace_id = '${shop.id}' and actor like 'seller:%' and type in ('fulfillment', 'telegram_action') group by 1, 2`);
+  const columns = ["call", "confirm", "cancel", "ship", "deliver", "return"];
+  for (const operator of shop.operators) {
+    const row = csv.find((line) => line.includes(operator))!.split(",").map((v) => v.replaceAll('"', ""));
+    columns.forEach((action, i) => {
+      expect(Number(row[i + 2]), `${operator} ${action}`).toBe(events.find((e) => e.actor === operator && e.action === action)?.n ?? 0);
+    });
+  }
+  expect(csv.find((line) => line.includes(shop.operators[0]))).toContain(",1,1,1,0,0,0,0");
+
+  await a.goto("/kabinet");
+  await expect(a).toHaveURL(/\/kabinet\/buyurtmalar$/);
+  await expect(a.getByTestId("activity")).toHaveCount(0);
+  await a.goto(`/kabinet/buyurtmalar/${foreign.orderNumber}`);
+  await expect(a.getByText("Sinov Xaridor")).toHaveCount(0);
+});

@@ -807,6 +807,7 @@
       "notePlaceholder": "Masalan: kechqurun bo'sh bo'ladi",
       "callbackLabel": "Keyinroq qo'ng'iroq qilish",
       "saveNote": "Izohni saqlash",
+      "savedByOther": "Boshqa xodim saqlagani",
       "networkError": "Internet uzildi, qayta bosing",
       "pochta": {
         "send": "Pochtaga berish",

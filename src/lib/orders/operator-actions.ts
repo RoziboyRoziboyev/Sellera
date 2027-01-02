@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
 import { sanitizeAdminError } from "@/lib/admin/sanitize";
+import { toTashkentLocal } from "@/lib/admin/stats";
 import type { MutationFailure } from "@/lib/integrations/mutation-types";
 import { CANCEL_REASON_CODES, type CancelReasonCode } from "./cancel-reasons";
 
@@ -24,6 +25,7 @@ const actionInputSchema = z
     cancelReason: z
       .enum(CANCEL_REASON_CODES as [CancelReasonCode, ...CancelReasonCode[]])
       .nullish(),
+    expectedStatus: z.string().max(20).optional(),
   })
   .refine((v) => v.action !== "cancel" || Boolean(v.cancelReason));
 
@@ -59,6 +61,8 @@ export async function applyOperatorAction(
     orderId: string;
     action: OperatorAction;
     cancelReason?: CancelReasonCode | null;
+    /** Tugma bosilgan sahifadagi holat. Boshqa xodim uni o'zgartirgan bo'lsa amal bajarilmaydi. */
+    expectedStatus?: string;
     actor: string;
   },
 ): Promise<{ ok: true; changed: boolean } | MutationFailure> {
@@ -66,7 +70,19 @@ export async function applyOperatorAction(
   if (!parsed.success) {
     return { ok: false, code: "VALIDATION", error: "Amal parametrlari noto'g'ri" };
   }
-  const { orderId, action, cancelReason } = parsed.data;
+  const { orderId, action, cancelReason, expectedStatus } = parsed.data;
+  // Aks holda eskirgan sahifadagi "Bekor" boshqa xodim hozirgina tasdiqlagan buyurtmani yopadi
+  if (expectedStatus && action !== "call") {
+    const { data: current, error: readErr } = await db
+      .from("orders")
+      .select("fulfillment_status")
+      .eq("id", orderId)
+      .eq("workspace_id", input.workspaceId)
+      .maybeSingle();
+    if (readErr) return mapRpcError(readErr.message);
+    if (!current) return mapRpcError("ORDER_NOT_FOUND");
+    if (current.fulfillment_status !== expectedStatus) return { ok: true, changed: false };
+  }
   const isFulfillment = action === "ship" || action === "deliver" || action === "return";
 
   const { data, error } = isFulfillment
@@ -139,6 +155,8 @@ export async function saveOrderFollowup(
     orderId: string;
     note: string;
     callbackLocal: string;
+    /** Sahifa ochilgandagi qiymatlar: boshqa xodimning yangi yozuvi ustidan yozilmasin. */
+    previous?: { note: string; callbackLocal: string };
     actor: string;
   },
 ): Promise<{ ok: true; changed: boolean } | MutationFailure> {
@@ -147,13 +165,39 @@ export async function saveOrderFollowup(
       orderId: z.uuid(),
       note: z.string().max(2000),
       callbackLocal: z.string().max(40),
+      previous: z
+        .object({ note: z.string().max(2000), callbackLocal: z.string().max(40) })
+        .optional(),
     })
     .safeParse(input);
-  const callbackAt = parsed.success
+  let callbackAt = parsed.success
     ? parseTashkentLocal(parsed.data.callbackLocal)
     : undefined;
   if (!parsed.success || callbackAt === undefined) {
     return { ok: false, code: "VALIDATION", error: "Izoh yoki vaqt noto'g'ri" };
+  }
+  const { previous } = parsed.data;
+  if (previous) {
+    const { data: current, error: readErr } = await db
+      .from("orders")
+      .select("operator_note, callback_at")
+      .eq("id", parsed.data.orderId)
+      .eq("workspace_id", input.workspaceId)
+      .maybeSingle();
+    if (readErr) return mapRpcError(readErr.message);
+    if (!current) return mapRpcError("ORDER_NOT_FOUND");
+    const savedLocal = current.callback_at ? toTashkentLocal(String(current.callback_at)) : "";
+    if ((current.operator_note ?? "") !== previous.note || savedLocal !== previous.callbackLocal) {
+      return {
+        ok: false,
+        code: "CONFLICT",
+        error: "Boshqa xodim izoh yoki vaqtni o'zgartirgan. Yangisini ko'rib, qayta saqlang.",
+      };
+    }
+    // Vaqtga tegilmagan: o'tib ketgan yoki soniyali vaqt "kelajakni tanlang" xatosini bermasin
+    if (callbackAt && parsed.data.callbackLocal.trim() === savedLocal) {
+      callbackAt = String(current.callback_at);
+    }
   }
   const { data, error } = await db.rpc("set_order_followup", {
     p_workspace_id: input.workspaceId,
