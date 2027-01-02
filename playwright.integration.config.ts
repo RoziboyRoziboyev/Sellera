@@ -1,10 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
-import { APP_PORT, APP_URL, appEnv, STACK_URL } from "./tests/integration/env";
+import { APP_URL, STACK_URL } from "./tests/integration/env";
+
+// Odatda portda turgan begona serverga ulanilmaydi: Playwright "port band" deb to'xtaydi.
+// Test yozayotganda INTEGRATION_REUSE=1 bilan ishlab turgan serverni qayta ishlatish mumkin,
+// u ham `global-setup.ts` da sinov bazasiga ulanganini isbotlaydi.
+const reuseExistingServer = process.env.INTEGRATION_REUSE === "1";
 
 /** Haqiqiy Postgres + production build. Oddiy e2e (`playwright.config.ts`) bazasiz, fixture bilan ishlaydi. */
 export default defineConfig({
   testDir: "tests/integration",
   testMatch: "**/*.spec.ts",
+  globalSetup: "./tests/integration/global-setup.ts",
   timeout: 45_000,
   workers: 1,
   retries: 0,
@@ -19,13 +25,12 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } } },
   ],
   webServer: [
-    { command: "npx tsx tests/integration/stack.ts", url: `${STACK_URL}/ready`, timeout: 60_000, reuseExistingServer: !process.env.CI },
+    { command: "npx tsx tests/integration/stack.ts", url: `${STACK_URL}/ready`, timeout: 60_000, reuseExistingServer },
     {
-      command: `npx next build && npx next start --port ${APP_PORT}`,
+      command: "npx tsx tests/integration/app.ts",
       url: `${APP_URL}/api/health`,
       timeout: 300_000,
-      reuseExistingServer: !process.env.CI,
-      env: { ...appEnv, NODE_OPTIONS: "--require ./tests/integration/redirect-external.cjs" },
+      reuseExistingServer,
     },
   ],
 });
