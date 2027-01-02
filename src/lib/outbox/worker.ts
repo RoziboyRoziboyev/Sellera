@@ -679,6 +679,11 @@ function hasTimeFor(row: OutboxRow, leftMs: number): boolean {
 }
 
 
+/** So'rov javobsiz shuncha kutgan bo'lsa xizmat osilgan. Tez qaytgan 429 yoki 500 bunga kirmaydi. */
+const HUNG_ROW_MS = 10_000;
+/** Ketma-ket shuncha marta osilsa, shu xizmatning qolgan xabarlari keyingi ishchiga qoladi. */
+const HUNG_ROWS_LIMIT = 2;
+
 const POCHTA_MAX_SLICE_MS = 12_000;
 const POCHTA_MIN_CLAIM_BUDGET_MS = 7_000;
 const POCHTA_MIN_REQUEST_BUDGET_MS = 6_500;
@@ -829,6 +834,8 @@ export async function runOutboxWorker(options?: {
   // Oxirgi ro'yxatdan hech narsa olinmagan bo'lsa qayta o'qilmaydi: aks holda boshqa worker qulfidagi
   // xabarlar atrofida vaqt tugaguncha aylanib qolardik
   let listUseful = true;
+  // Telegram yoki Meta osilib qolsa butun vaqtni yeb, ikkinchisini va pochta, GAPI, CRM navbatini to'sib qo'yardi
+  const hungInARow = new Map<string, number>();
 
   // Birortasini boshlashga vaqt yetmasa yangi qatorlar qulflanmaydi
   while (now() - startedAt < maxDurationMs && deadlineMs - now() >= MIN_ROW_BUDGET_MS) {
@@ -864,9 +871,17 @@ export async function runOutboxWorker(options?: {
         retried += 1;
         continue;
       }
+      const service = row.topic.split(".")[0];
+      if ((hungInARow.get(service) ?? 0) >= HUNG_ROWS_LIMIT) {
+        retried += 1;
+        continue;
+      }
+      const rowStartedAt = now();
       const outcome = await processRowSafely(row, store, () =>
         processSingleRow(row, store, options?.telegram, now, options?.capiStore, undefined, undefined, undefined, deadlineMs),
       );
+      const hung = outcome !== "done" && now() - rowStartedAt >= HUNG_ROW_MS;
+      hungInARow.set(service, hung ? (hungInARow.get(service) ?? 0) + 1 : 0);
       if (outcome === "done") done += 1;
       else if (outcome === "dead") dead += 1;
       else retried += 1;

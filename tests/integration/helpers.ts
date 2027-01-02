@@ -211,8 +211,8 @@ export async function breakExternal(request: APIRequestContext, failures: Partia
  * Sekin tarmoq: matnida `match` bor Telegram so'rovi `release` gacha yetib bormaydi, qolganlari o'tadi.
  * Kechikish tartibi shu bilan har safar bir xil.
  */
-export async function holdTelegram(request: APIRequestContext, match: string) {
-  await request.post(`${STACK_URL}/control/hold`, { data: { match } });
+export async function holdTelegram(request: APIRequestContext, match: string, ms?: number) {
+  await request.post(`${STACK_URL}/control/hold`, { data: { match, ms } });
   const count = async () => (await (await request.get(`${STACK_URL}/control/held`)).json()) as number;
   return {
     waiting: () => expect.poll(count, { timeout: 10_000 }).toBeGreaterThan(0),

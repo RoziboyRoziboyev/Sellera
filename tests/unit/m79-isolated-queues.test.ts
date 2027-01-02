@@ -141,7 +141,10 @@ function world(seed: { topic: string; shop?: string; ageMs?: number; attempts?: 
   }) as never;
   const capiStore = {
     getExistingCapiEvent: () => op(null),
-    getCapiOrderBundle: () => op(null),
+    getCapiOrderBundle: async () => {
+      if (!external("meta", "", 10_000)) throw new Error("timeout");
+      return op(null);
+    },
   } as unknown as CapiHandlerStore;
   const telegram = {
     editMessageText: async ({ timeoutMs = 15_000 }: { timeoutMs?: number }) => {
@@ -285,6 +288,36 @@ describe("M80: aralash navbat, ikki do'kon", () => {
       });
     }
   }
+
+  it("Telegram ikki soat osilib tursa ham pochta, GAPI va CRM navbati birinchi daqiqada ketadi", async () => {
+    const w = world([...Array.from({ length: 20 }, () => ({ topic: "telegram.edit" })), ...SERVICES.map((s) => ({ topic: TOPIC[s] }))], {
+      dbMs: 400, reply: (service) => (service === "telegram" ? "hang" : "ok"),
+    });
+    const { elapsed } = await w.cron();
+    expect(elapsed).toBeLessThanOrEqual(55_000);
+    expect(w.sent).toEqual(["pochta:a-21", "agent:a-22", "crm:a-23"]);
+    // Telegram'ga faqat ikki marta urinildi, qolgan kartalarning urinishi oshmadi
+    expect(w.requests.filter((r) => r.service === "telegram")).toHaveLength(2);
+    expect(w.db.filter((r) => r.attempts > 0)).toHaveLength(2);
+  });
+
+  it("Meta osilsa keyingi Telegram kartalari va boshqa navbatlar kutib qolmaydi", async () => {
+    const w = world([...Array.from({ length: 8 }, () => ({ topic: "capi.send" })), ...Array.from({ length: 6 }, () => ({ topic: "telegram.edit" })), { topic: "crm.upsert" }], {
+      reply: (service) => (service === "meta" ? "hang" : "ok"),
+    });
+    await w.cron();
+    expect(w.requests.filter((r) => r.service === "meta")).toHaveLength(2);
+    expect(w.db.filter((r) => r.topic === "telegram.edit").every((r) => r.status === "done")).toBe(true);
+    expect(w.sent).toEqual(["crm:a-15"]);
+  });
+
+  it("bitta sekin javobdan keyin muvaffaqiyat kelsa navbat to'xtamaydi, tez xato ham to'xtatmaydi", async () => {
+    let call = 0;
+    const slowOnce = world(Array.from({ length: 5 }, () => ({ topic: "telegram.edit" })), { reply: () => ((call += 1) === 1 || call === 3 ? "hang" : "ok") });
+    await slowOnce.cron();
+    expect(slowOnce.db.filter((r) => r.status === "done")).toHaveLength(3);
+    expect(slowOnce.requests).toHaveLength(5);
+  });
 
   it("xizmatlar tiklangach hamma yangi qator bir martadan ketadi", async () => {
     let down = true;

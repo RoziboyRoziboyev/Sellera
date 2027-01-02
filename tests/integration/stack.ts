@@ -50,6 +50,8 @@ let calls: ExternalCall[] = [];
 let failures: Partial<Record<ExternalCall["service"], number>> = {};
 /** Matni shu parchani o'z ichiga olgan Telegram so'rovi "yo'lda qoladi": `release` gacha qabul qilinmaydi. */
 let holdMatch: string | null = null;
+/** Berilsa har so'rov shuncha ms kechikib, lekin muvaffaqiyatli javob oladi. */
+let holdMs = 0;
 let held: (() => void)[] = [];
 const releaseHeld = () => {
   holdMatch = null;
@@ -163,7 +165,9 @@ createServer(async (req, res) => {
       delete body.access_token;
       if (gone.has(Number(body.message_id))) return json(400, { ok: false, error_code: 400, description: "Bad Request: message to edit not found" });
       const key = `${service} ${req.headers["idempotency-key"] ?? req.headers["x-sellera-event-id"] ?? ""} ${req.headers["x-api-key"] ?? req.headers.authorization ?? ""}`;
-      if (holdMatch && `${JSON.stringify(body)} ${service === "telegram" ? "" : key + external[2]}`.includes(holdMatch)) await new Promise<void>((resume) => held.push(resume));
+      if (holdMatch && `${JSON.stringify(body)} ${service === "telegram" ? "" : key + external[2]}`.includes(holdMatch)) {
+        await new Promise<void>((resume) => (holdMs ? setTimeout(resume, holdMs) : held.push(resume)));
+      }
       const failure = failures[service];
       if (failure) return json(failure, { ok: false, error_code: failure, description: "integration failure" });
       if (service === "pochta" && req.method === "GET") {
@@ -194,7 +198,9 @@ createServer(async (req, res) => {
       return json(200, {});
     }
     if (url.pathname === "/control/hold") {
-      holdMatch = (JSON.parse(await readBody(req)) as { match: string }).match;
+      const hold = JSON.parse(await readBody(req)) as { match: string; ms?: number };
+      holdMatch = hold.match;
+      holdMs = hold.ms ?? 0;
       return json(200, {});
     }
     if (url.pathname === "/control/gone") {
