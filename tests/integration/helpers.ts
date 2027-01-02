@@ -116,10 +116,15 @@ export async function newBuyer(browser: Browser, options: Parameters<Browser["ne
 }
 
 /** Kabinet yoki admin sessiyasi: haqiqiy kirish yo'li orqali. */
-export async function login(browser: Browser, email: string, area: "kabinet" | "admin" = "kabinet"): Promise<BrowserContext> {
+export async function login(
+  browser: Browser,
+  email: string,
+  area: "kabinet" | "admin" = "kabinet",
+  password = PASSWORD,
+): Promise<BrowserContext> {
   const context = await newBuyer(browser);
   const res = await context.request.post(`/api/${area}/login`, {
-    data: { email, password: PASSWORD },
+    data: { email, password },
     headers: { origin: APP_URL },
   });
   expect(res.status(), await res.text()).toBe(200);
