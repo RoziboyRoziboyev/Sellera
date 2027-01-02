@@ -1040,6 +1040,9 @@ async function handlePochtaCreate(
 
   const receiverPhone = formatReceiverPhoneForPochta(ship.orderCustomerPhone);
 
+  if (deadlineMs - nowFn() < POCHTA_MIN_POST_BUDGET_MS) return notStarted();
+
+  const searchStartedMs = nowFn();
   // 1-qadam: avval GET ?external_ref bilan qidirish
   const searchRes = await searchShipmentByExternalRef({
     fetchImpl,
@@ -1076,15 +1079,17 @@ async function handlePochtaCreate(
     return { outcome: "done", note: "adopted_existing" };
   }
 
-  // Fix #8: qidiruvdan keyin 3 s dan kam qolsa POST boshlanmaydi, retry
-  const remainingBeforePost = deadlineMs - nowFn();
-  if (remainingBeforePost < POCHTA_MIN_POST_BUDGET_MS) {
-    return {
-      outcome: "retry",
-      error: POCHTA_UNAVAILABLE_MSG,
-      countAttempt: true,
-    };
-  }
+  // Fix #8: qidiruvdan keyin 3 s dan kam qolsa POST boshlanmaydi. Vaqtni pochtaning o'zi yegan bo'lsa bu urinish
+  // (har doim sekin xizmat cheksiz aylanmasin), sekin bazamiz yegan bo'lsa urinish emas.
+  const searchTookMs = nowFn() - searchStartedMs;
+  const noTimeForPost = (): OutboxHandlerResult | null => {
+    if (deadlineMs - nowFn() >= POCHTA_MIN_POST_BUDGET_MS) return null;
+    return searchTookMs > POCHTA_ROW_BUDGET_MS - POCHTA_MIN_POST_BUDGET_MS
+      ? { outcome: "retry", error: POCHTA_UNAVAILABLE_MSG, countAttempt: true }
+      : notStarted();
+  };
+  const lateAfterSearch = noTimeForPost();
+  if (lateAfterSearch) return lateAfterSearch;
 
   // Fix #7 + Item 1: POST dan oldin holatni yana bir bor tekshirish
   const freshShip = await store.getShipmentForHandler(
@@ -1105,6 +1110,10 @@ async function handlePochtaCreate(
     );
     return { outcome: "done", note: "order_not_confirmed" };
   }
+
+  // Qayta o'qish ham vaqt oladi: yarim soniyalik POST javobsiz qolib, jo'natma ochilgan-ochilmagani noma'lum bo'lardi
+  const lateAfterReread = noTimeForPost();
+  if (lateAfterReread) return lateAfterReread;
 
   const description = ship.offerTitle
     ? `${ship.productName} · ${ship.offerTitle}`
@@ -1312,6 +1321,8 @@ async function handlePochtaCancel(
     return { outcome: "done", note: "not_connected" };
   }
 
+  if (deadlineMs - nowFn() < POCHTA_MIN_POST_BUDGET_MS) return notStarted();
+
   let res: { status: number; headers: Headers; bodyText: string };
   try {
     res = await fetchAndReadPochta(
@@ -1417,6 +1428,8 @@ async function handlePochtaSync(
     return { outcome: "done", note: "not_connected" };
   }
 
+  if (deadlineMs - nowFn() < POCHTA_MIN_POST_BUDGET_MS) return notStarted();
+
   let res: { status: number; headers: Headers; bodyText: string };
   try {
     res = await fetchAndReadPochta(
@@ -1519,6 +1532,17 @@ async function handlePochtaSync(
     }
     throw err;
   }
+}
+
+/** Baza sekinligi qatorning 6 soniyasini yeb qo'ydi: so'rov boshlanmaydi, bu urinish emas. */
+function notStarted(): OutboxHandlerResult {
+  return {
+    outcome: "retry",
+    error: "Vaqt yetmadi, so'rov yuborilmadi",
+    retryAfterSec: 60,
+    countAttempt: false,
+    leaveLocked: true,
+  };
 }
 
 export async function handlePochtaOutbox(

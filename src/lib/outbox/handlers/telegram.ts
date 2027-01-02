@@ -567,13 +567,20 @@ export async function handleTelegramOutbox(
   const deadlineMs = Math.min(deps.deadlineMs ?? Infinity, now() + ROW_BUDGET_MS);
   const telegram = withDeadline(deps.telegram ?? createTelegramClient(), deadlineMs, now);
   const res = await handleTelegramRow(row, { ...deps, telegram });
-  if (res.outcome !== "retry" || res.forceDead) return res;
-  // `outbox_fail` 24 soatdan eski qatorni sanalmagan urinishda ham "dead" qiladi (0005). Baza soati biroz oldinda
-  // bo'lishi mumkin, shuning uchun bir daqiqa zaxira bilan.
-  if (!isOverDeferLimit(row, now() + 60_000)) return { ...res, leaveLocked: undefined };
-  // Vaqt yetmadi yoki boshqa ishchi band: urinish bo'lmagan, qator qulf tugagach o'zi qaytadi.
+  return keepOldRowAlive(row, res, now());
+}
+
+/**
+ * `outbox_fail` 24 soatdan eski qatorni sanalmagan urinishda "dead" qiladi (0005): cheksiz kutishning oldini oladi.
+ * Lekin navbat yetmagani yoki bitta 429 xabarni o'ldirmasligi kerak. Hamma navbat (Telegram, Meta, pochta, GAPI) shu
+ * qoidadan o'tadi. Baza soati biroz oldinda bo'lishi mumkin, shuning uchun bir daqiqa zaxira bilan.
+ */
+export function keepOldRowAlive(row: OutboxRow, res: OutboxHandlerResult, nowMs: number): OutboxHandlerResult {
+  if (res.outcome !== "retry" || res.forceDead || res.countAttempt !== false) return res;
+  if (!isOverDeferLimit(row, nowMs + 60_000)) return { ...res, leaveLocked: undefined };
+  // So'rov ketmagan (vaqt yetmadi, boshqa ishchi band): qator qulf tugagach o'sha urinish soni bilan qaytadi.
   if (res.leaveLocked) return res;
-  // 429: Telegram haqiqatan rad etdi, bu urinish
+  // 429: xizmat haqiqatan rad etdi, bu urinish. Chegarasiga yetsa baribir to'xtaydi.
   return { ...res, countAttempt: true };
 }
 

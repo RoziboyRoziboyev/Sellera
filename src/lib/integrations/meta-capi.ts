@@ -211,6 +211,8 @@ export interface SendMetaCapiParams {
   graphVersion?: string;
   testEventCode?: string;
   fetchImpl?: typeof fetch;
+  /** Ishchining vaqti siqilganda qisqaroq. Meta takrorni `event_id` bo'yicha o'zi ajratadi. */
+  timeoutMs?: number;
 }
 
 export interface SendMetaCapiResult {
@@ -234,13 +236,14 @@ export async function sendMetaCapiEvent(
     body.test_event_code = testCode;
   }
 
+  const timeoutMs = params.timeoutMs ?? META_CAPI_TIMEOUT_MS;
   let response: Response;
   try {
     response = await fetchImpl(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(META_CAPI_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
     const isTimeout =
@@ -249,7 +252,7 @@ export async function sendMetaCapiEvent(
     throw new MetaCapiApiError(
       "transient",
       isTimeout ? 504 : 502,
-      isTimeout ? "Meta CAPI timeout (10 s)" : "Meta CAPI tarmoq xatosi",
+      isTimeout ? `Meta CAPI timeout (${timeoutMs / 1000} s)` : "Meta CAPI tarmoq xatosi",
     );
   }
 

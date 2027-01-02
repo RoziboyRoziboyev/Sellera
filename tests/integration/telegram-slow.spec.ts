@@ -104,13 +104,13 @@ test("Telegram osilgan, baza sekin, 20 ta karta: cron 55 soniyada tugaydi, hech 
     exec("drop trigger it_slow_outbox on outbox; drop function it_slow_outbox()");
   }
   console.log(`cron: ${seconds.toFixed(1)} s`);
-  expect(seconds).toBeGreaterThan(40); // haqiqatan osilgan edi
+  expect(seconds).toBeGreaterThan(25); // haqiqatan osilgan edi: ikki karta 15 soniyadan kutdi
   expect(seconds).toBeLessThan(55);
   expect(rows(shop.id, "status in ('pending', 'processing')")).toBe(20);
   // Urinish faqat Telegram'ga haqiqatan ketib, to'liq kutilgan so'rovlarga sanalgan
   const attempted = rows(shop.id, "attempts > 0");
   expect(attempted).toBeGreaterThan(0);
-  expect(attempted).toBeLessThanOrEqual(4);
+  expect(attempted).toBeLessThanOrEqual(2);
   expect(rows(shop.id, "attempts > 1")).toBe(0);
 
   await slow.release();
@@ -137,8 +137,10 @@ test("25 soatlik xabar, attempts=7, 15 soniyadan kam vaqt qolgan: o'lmaydi, urin
   }
   const old = orders.pop()!;
   parkOthers(shop.id);
-  const slow = await holdTelegram(request, "-6904");
+  const slow = await holdTelegram(request, "-6904", 13_500);
   for (const id of orders) advance(shop, id, "confirm");
+  // CRM navbati bo'sh bo'lsin: aks holda Telegram 35-soniyada unga yo'l beradi va eski xabargacha yetilmaydi
+  exec(`delete from outbox where workspace_id = '${shop.id}' and topic like 'crm.%'`);
   // Eski xabar navbatda oxirgi: guruhga hali chiqmagan, 7 marta urinilgan
   exec(`update orders set telegram_message_id = null where id = '${old}';
     delete from outbox where order_id = '${old}' and topic like 'telegram.%';
@@ -147,11 +149,11 @@ test("25 soatlik xabar, attempts=7, 15 soniyadan kam vaqt qolgan: o'lmaydi, urin
   const sentBefore = (await cards(request, old)).sent.length;
   const state = () => sql(`select status, attempts from outbox where order_id = '${old}' and topic = 'telegram.send'`);
 
-  // Ikki tahrir 15 soniyadan kutadi, uchinchisi 41-soniyada javob oladi: eski xabarga ~9 soniya qoladi
-  const cron = runCron(request, "outbox");
-  await new Promise((resolve) => setTimeout(resolve, 41_000));
+  // Uch tahrir 13,5 soniyadan kechikib javob oladi: eski xabarga ~9 soniya qoladi
+  const startedAt = Date.now();
+  await runCron(request, "outbox");
+  expect(Date.now() - startedAt).toBeGreaterThan(40_000);
   await slow.release();
-  await cron;
   expect((await cards(request, old)).sent).toHaveLength(sentBefore);
   expect(state()).toEqual([{ status: "processing", attempts: 7 }]);
 
@@ -159,4 +161,55 @@ test("25 soatlik xabar, attempts=7, 15 soniyadan kam vaqt qolgan: o'lmaydi, urin
   await runCron(request, "outbox");
   expect((await cards(request, old)).sent).toHaveLength(sentBefore + 1);
   expect(state()).toEqual([{ status: "done", attempts: 7 }]);
+});
+
+test("Telegram osilgan: o'sha cron'da CRM hodisasi baribir ketadi", async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  await resetExternal(request);
+  const shop = createShop({ chatId: -6905 });
+  const orders: string[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    const { orderId } = await createLead(await newBuyer(browser), shop);
+    await expect.poll(() => cardId(orderId)).not.toBeNull();
+    orders.push(orderId);
+  }
+  parkOthers(shop.id);
+  exec(`insert into integrations(workspace_id, provider, status, config, secret_id) values ('${shop.id}', 'crm_webhook', 'connected',
+    '{"url":"https://crm.integration.example.com/hook"}', app_create_secret('{"webhook_secret":"s"}', 'crm-${shop.slug}'))`);
+  // Lid paytidagi CRM qatorlari hisobga kirmasin: faqat 6 ta tasdiq hodisasi
+  exec(`delete from outbox where workspace_id = '${shop.id}' and topic like 'crm.%'`);
+  const slow = await holdTelegram(request, "-6905");
+  for (const id of orders) advance(shop, id, "confirm");
+  await runCron(request, "outbox");
+  expect((await externalCalls(request, "crm")).length).toBe(6);
+  await slow.release();
+  expireLocks(shop.id);
+  await runCron(request, "outbox");
+  expect(rows(shop.id, "status <> 'done'")).toBe(0);
+  for (const id of orders) expect((await cards(request, id)).sent).toHaveLength(1);
+});
+
+test("1 200 ta karta navbatda, Telegram osilgan: qolgani qulflanmaydi, pochta, GAPI va CRM o'sha cron'da ishlaydi", async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  await resetExternal(request);
+  const shop = createShop({ chatId: -6906 });
+  const { orderId } = await createLead(await newBuyer(browser), shop);
+  await expect.poll(() => cardId(orderId)).not.toBeNull();
+  parkOthers(shop.id);
+  // Xizmatlar ulanmagan: ularning qatori so'rovsiz "done" bo'ladi, bu yerda navbat yetganini bilish kifoya
+  exec(`delete from outbox where workspace_id = '${shop.id}';
+    insert into outbox(workspace_id, topic, order_id, payload, dedupe_key)
+      select '${shop.id}', 'telegram.edit', '${orderId}', '{"order_id":"${orderId}"}', 'it-many:${orderId}:' || n from generate_series(1, 1200) n;
+    insert into outbox(workspace_id, topic, order_id, payload, dedupe_key)
+      select '${shop.id}', t, '${orderId}', '{"order_id":"${orderId}"}', 'it-svc:${orderId}:' || t from unnest(array['pochta.sync', 'agent.transcript', 'crm.update']) t`);
+  const slow = await holdTelegram(request, "-6906");
+  try {
+    await runCron(request, "outbox");
+    expect(rows(shop.id, "status = 'processing'")).toBeLessThanOrEqual(20);
+    expect(rows(shop.id, "attempts > 0")).toBe(2);
+    expect(sql(`select topic from outbox where workspace_id = '${shop.id}' and topic not like 'telegram.%' and status <> 'done'`)).toEqual([]);
+  } finally {
+    await slow.release();
+    exec(`delete from outbox where workspace_id = '${shop.id}'`);
+  }
 });

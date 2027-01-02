@@ -84,6 +84,7 @@ export interface CapiHandlerDeps {
   fetchImpl?: typeof fetch;
   now?: () => number;
   testEventCode?: string;
+  timeoutMs?: number;
 }
 
 export function createSupabaseCapiStore(): CapiHandlerStore {
@@ -404,6 +405,7 @@ export async function handleCapiOutbox(
       accessToken,
       testEventCode,
       fetchImpl: deps.fetchImpl,
+      timeoutMs: deps.timeoutMs,
       event: {
         event_name: eventName,
         event_time: eventTimeSec,

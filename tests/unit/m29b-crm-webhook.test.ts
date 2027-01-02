@@ -466,10 +466,7 @@ describe("M29 PR-B: CRM webhook SSRF, signature, service & worker", () => {
     });
 
     expect(completed).toEqual([1]);
-    expect(failed[0]?.id).toBe(2);
-    expect(failed[1]).toEqual({
-      id: 3,
-      opts: { countAttempt: false, retryAfterSec: 60 },
-    });
+    // 3-qatorga navbat kelmadi: bazaga yozilmaydi, yakunlanmaydi, 60 soniyalik qulfi bilan qoladi (M79)
+    expect(failed.map((f) => f.id)).toEqual([2]);
   });
 });

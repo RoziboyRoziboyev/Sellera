@@ -194,9 +194,9 @@ describe("runOutboxWorker & /api/cron/[job]", () => {
     it("pochta navbatini keyinga surish ham sekin bazada chegaradan chiqmaydi", async () => {
       const w = slowWorld(Array.from({ length: 10 }, () => ({ topic: "pochta.create" })), 1_000);
       const claim = w.store.claim;
-      // Telegram qismi 47-soniyada tugadi, pochta qatorlari 49-soniyada olindi: so'rov boshlashga vaqt yo'q
+      // Telegram qismi 42-soniyada tugadi, pochta qatorlari 44-soniyada olindi: so'rov boshlashga vaqt yo'q
       w.store.claim = async (topics, ...rest) => {
-        if (topics.includes("telegram.send")) return w.wait(47_000), [];
+        if (topics.includes("telegram.send")) return w.wait(42_000), [];
         w.wait(1_000);
         return claim(topics, ...rest);
       };
