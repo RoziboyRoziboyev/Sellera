@@ -3,6 +3,7 @@ import { tAdmin } from "@/lib/admin/i18n";
 import {
   createTelegramClient,
   isMessageGone,
+  TELEGRAM_TIMEOUT_MS,
   TelegramApiError,
   type TelegramClient,
 } from "@/lib/integrations/telegram";
@@ -117,12 +118,16 @@ export interface TelegramHandlerStore {
     orderId: string,
     messageId: number,
   ): Promise<void>;
+  /** Yangi karta yuborish huquqi: bir vaqtda bitta ishchiga. `null` — boshqasi yuboryapti. */
+  lockCardSend(orderId: string): Promise<(() => Promise<void>) | null>;
 }
 
 export interface TelegramHandlerDeps {
   store: TelegramHandlerStore;
   telegram?: TelegramClient;
   now?: () => number;
+  /** Ishchi shu paytgacha tugashi kerak (ms). Undan keyin javob kutadigan so'rov boshlanmaydi. */
+  deadlineMs?: number;
 }
 
 export type OutboxHandlerResult =
@@ -133,10 +138,57 @@ export type OutboxHandlerResult =
       retryAfterSec?: number;
       countAttempt?: boolean;
       forceDead?: boolean;
+      /** Bazaga yozilmaydi: qator qulfi o'zi tugaydi va keyingi ishchi uni o'sha urinish soni bilan oladi. */
+      leaveLocked?: boolean;
     };
 
 const MAX_DEFER_MS = 24 * 60 * 60 * 1000;
 const DEFER_RETRY_AFTER_SEC = 5;
+/** Karta yuborilayotganda buyurtma yana o'zgarsa shuncha marta qayta tahrirlanadi, qolgani navbatga. */
+const CARD_SYNC_ROUNDS = 3;
+/** Bitta xabar ishchini shundan ko'p band qilmaydi: navbatda boshqa do'konlar ham bor. */
+const ROW_BUDGET_MS = 30_000;
+const EDIT_MIN_BUDGET_MS = 5_000;
+const BUDGET_RETRY_AFTER_SEC = 10;
+const SAVE_ID_TRIES = 3;
+
+/** Xato emas: ish keyinga qoldi, urinish sanalmaydi. */
+class PutBackError extends Error {
+  constructor(
+    message: string,
+    readonly retryAfterSec: number,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * So'rovni faqat javobini kutishga vaqt yetsa boshlaydi. Yangi xabar yarmida uzilsa, yetib borgan-bormaganini
+ * bilib bo'lmaydi va qayta yuborish takror karta ochadi, shuning uchun unga to'liq kutish vaqti kerak.
+ * Tahrirni takrorlash xavfsiz: uni qolgan vaqt bilan cheklasa bo'ladi.
+ */
+function withDeadline(client: TelegramClient, deadlineMs: number, now: () => number): TelegramClient {
+  const outOfTime = () => new PutBackError("Ishchining vaqti tugadi, xabar keyingi navbatga qoldi", BUDGET_RETRY_AFTER_SEC);
+  return {
+    answerCallbackQuery: (params) => client.answerCallbackQuery(params),
+    async sendMessage(params) {
+      if (deadlineMs - now() < TELEGRAM_TIMEOUT_MS) throw outOfTime();
+      return client.sendMessage(params);
+    },
+    async editMessageText(params) {
+      const left = deadlineMs - now();
+      if (left < EDIT_MIN_BUDGET_MS) throw outOfTime();
+      if (left >= TELEGRAM_TIMEOUT_MS) return client.editMessageText(params);
+      try {
+        return await client.editMessageText({ ...params, timeoutMs: left });
+      } catch (err) {
+        // Qisqartirilgan kutish tugadi: Telegram aybdor emas, urinish sanalmaydi
+        if (err instanceof TelegramApiError && err.kind === "transient" && now() >= deadlineMs - 100) throw outOfTime();
+        throw err;
+      }
+    },
+  };
+}
 
 function toRenderInput(bundle: TelegramOrderBundle, nowMs: number) {
   return {
@@ -175,6 +227,9 @@ function toRenderInput(bundle: TelegramOrderBundle, nowMs: number) {
 }
 
 function mapTelegramError(err: unknown): OutboxHandlerResult {
+  if (err instanceof PutBackError) {
+    return { outcome: "retry", error: err.message, retryAfterSec: err.retryAfterSec, countAttempt: false, leaveLocked: true };
+  }
   if (err instanceof TelegramApiError) {
     if (err.kind === "not_modified") {
       return { outcome: "done", note: "not_modified" };
@@ -208,9 +263,13 @@ function mapTelegramError(err: unknown): OutboxHandlerResult {
   };
 }
 
-function deferOrExpire(row: OutboxRow, nowMs: number): OutboxHandlerResult {
+function isOverDeferLimit(row: Pick<OutboxRow, "created_at">, nowMs: number): boolean {
   const createdMs = Date.parse(row.created_at);
-  if (Number.isFinite(createdMs) && nowMs - createdMs >= MAX_DEFER_MS) {
+  return Number.isFinite(createdMs) && nowMs - createdMs >= MAX_DEFER_MS;
+}
+
+function deferOrExpire(row: OutboxRow, nowMs: number): OutboxHandlerResult {
+  if (isOverDeferLimit(row, nowMs)) {
     return {
       outcome: "retry",
       error: "message_id kutish muddati tugadi",
@@ -427,7 +486,98 @@ async function handleAccessReminder(
 /** 0027 dagi outbox_complete va qayta navbatga qo'yish triggeri shu belgiga qaraydi. */
 export const TELEGRAM_NO_CHAT_NOTE = "no_chat";
 
+/**
+ * Kartani yuboradi yoki tahrirlaydi, keyin buyurtmani qayta o'qiydi. Bitta karta uchun ikki worker parallel
+ * ishlashi mumkin va sekin tarmoqdagi eski tahrir yangisidan keyin yetib kelib, uni bosib qo'yadi. Har kim o'z
+ * yozuvidan keyin solishtirsa, eng oxirgi yetib kelgan ham kartani joriy holatga keltiradi.
+ * Karta o'chirilgan bo'lsa ikkalasi ham yangisini ochmoqchi bo'ladi: uni faqat qulfni olgani yuboradi.
+ */
+async function syncOrderCard(
+  first: TelegramOrderBundle,
+  chatId: number,
+  telegram: TelegramClient,
+  store: TelegramHandlerStore,
+  nowMs: number,
+): Promise<OutboxHandlerResult> {
+  const render = (bundle: TelegramOrderBundle) => renderOrderMessage(toRenderInput(bundle, nowMs));
+  let card = render(first);
+  let messageId = first.order.telegramMessageId;
+
+  for (let round = 0; round < CARD_SYNC_ROUNDS; round += 1) {
+    let edited = false;
+    if (messageId != null) {
+      // Idempotentlik: karta allaqachon yuborilgan bo'lsa, qayta yubormay tahrirlaymiz.
+      try {
+        await telegram.editMessageText({ chatId, messageId, ...card });
+        edited = true;
+      } catch (err) {
+        if (!isMessageGone(err)) throw err;
+      }
+    }
+    if (!edited) {
+      const unlock = await store.lockCardSend(first.order.id);
+      if (!unlock) throw new PutBackError("Kartani boshqa ishchi yuboryapti", DEFER_RETRY_AFTER_SEC);
+      try {
+        // Qulfni kutguncha boshqa ishchi yangi karta ochgan bo'lishi mumkin: endi o'shani tahrirlaymiz
+        const current = await store.getOrderBundle(first.workspace.id, first.order.id);
+        if (!current || current.workspace.telegramChatId !== chatId) return { outcome: "done" };
+        const currentId = current.order.telegramMessageId;
+        if (currentId != null && currentId !== messageId) {
+          messageId = currentId;
+          card = render(current);
+          continue;
+        }
+        card = render(current);
+        messageId = (await telegram.sendMessage({ chatId, ...card })).messageId;
+        await saveMessageId(store, first, messageId);
+      } finally {
+        // Ochilmay qolsa 60 soniyada o'zi bo'shaydi
+        await unlock().catch(() => undefined);
+      }
+    }
+
+    const fresh = await store.getOrderBundle(first.workspace.id, first.order.id);
+    // Guruh almashgan yoki uzilgan: bu kartani yangilashning hojati yo'q
+    if (!fresh || fresh.workspace.telegramChatId !== chatId) return { outcome: "done" };
+    const next = render(fresh);
+    if (JSON.stringify(next) === JSON.stringify(card)) return { outcome: "done" };
+    card = next;
+    messageId = fresh.order.telegramMessageId ?? messageId;
+  }
+  throw new PutBackError("Karta yuborilayotganda buyurtma yana o'zgardi", DEFER_RETRY_AFTER_SEC);
+}
+
+/** Xabar ketdi, raqami saqlanmasa keyingi urinish takror karta ochardi: bazadagi bir lahzalik uzilishni kutamiz. */
+async function saveMessageId(store: TelegramHandlerStore, bundle: TelegramOrderBundle, messageId: number): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await store.setTelegramMessageId(bundle.workspace.id, bundle.order.id, messageId);
+    } catch (err) {
+      if (attempt >= SAVE_ID_TRIES) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+    }
+  }
+}
+
 export async function handleTelegramOutbox(
+  row: OutboxRow,
+  deps: TelegramHandlerDeps,
+): Promise<OutboxHandlerResult> {
+  const now = deps.now ?? Date.now;
+  const deadlineMs = Math.min(deps.deadlineMs ?? Infinity, now() + ROW_BUDGET_MS);
+  const telegram = withDeadline(deps.telegram ?? createTelegramClient(), deadlineMs, now);
+  const res = await handleTelegramRow(row, { ...deps, telegram });
+  if (res.outcome !== "retry" || res.forceDead) return res;
+  // `outbox_fail` 24 soatdan eski qatorni sanalmagan urinishda ham "dead" qiladi (0005). Baza soati biroz oldinda
+  // bo'lishi mumkin, shuning uchun bir daqiqa zaxira bilan.
+  if (!isOverDeferLimit(row, now() + 60_000)) return { ...res, leaveLocked: undefined };
+  // Vaqt yetmadi yoki boshqa ishchi band: urinish bo'lmagan, qator qulf tugagach o'zi qaytadi.
+  if (res.leaveLocked) return res;
+  // 429: Telegram haqiqatan rad etdi, bu urinish
+  return { ...res, countAttempt: true };
+}
+
+async function handleTelegramRow(
   row: OutboxRow,
   deps: TelegramHandlerDeps,
 ): Promise<OutboxHandlerResult> {
@@ -559,30 +709,14 @@ export async function handleTelegramOutbox(
 
   try {
     if (row.topic === "telegram.send" || row.topic === "telegram.edit") {
-      const { text, parseMode, replyMarkup } = renderOrderMessage(toRenderInput(bundle, nowMs));
-      const messageId = bundle.order.telegramMessageId;
-      if (messageId != null) {
-        // Idempotentlik: karta allaqachon yuborilgan bo'lsa, qayta yubormay tahrirlaymiz.
-        try {
-          await telegram.editMessageText({ chatId, messageId, text, parseMode, replyMarkup });
-          return { outcome: "done" };
-        } catch (err) {
-          if (!isMessageGone(err)) throw err;
-        }
-      } else if (
+      if (
         row.topic === "telegram.edit" &&
+        bundle.order.telegramMessageId == null &&
         !isSendTerminalOrMissing(bundle.sendOutboxStatus)
       ) {
         return deferOrExpire(row, nowMs);
       }
-
-      const sent = await telegram.sendMessage({ chatId, text, parseMode, replyMarkup });
-      await deps.store.setTelegramMessageId(
-        bundle.workspace.id,
-        bundle.order.id,
-        sent.messageId,
-      );
-      return { outcome: "done" };
+      return await syncOrderCard(bundle, chatId, telegram, deps.store, nowMs);
     }
 
     if (row.topic === "telegram.reply") {

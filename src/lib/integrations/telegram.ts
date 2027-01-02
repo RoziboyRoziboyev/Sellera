@@ -1,5 +1,8 @@
 import type { TelegramInlineKeyboardMarkup } from "@/lib/telegram/render";
 
+/** Bitta so'rov shuncha kutadi. Yangi xabar bundan kam vaqt qolganda boshlanmaydi. */
+export const TELEGRAM_TIMEOUT_MS = 15_000;
+
 export type TelegramErrorKind =
   | "rate_limit"
   | "not_modified"
@@ -52,6 +55,8 @@ export interface EditMessageTextParams {
   parseMode?: "HTML";
   replyMarkup?: TelegramInlineKeyboardMarkup;
   disableWebPagePreview?: boolean;
+  /** Ishchining vaqti oz qolgan bo'lsa qisqaroq. Faqat tahrirda: uni takrorlash xavfsiz. */
+  timeoutMs?: number;
 }
 
 export interface AnswerCallbackQueryParams {
@@ -112,9 +117,9 @@ export function createTelegramClient(options?: {
 }): TelegramClient {
   const token = options?.token ?? process.env.TELEGRAM_BOT_TOKEN;
   const fetchImpl = options?.fetchImpl ?? fetch;
-  const timeoutMs = options?.timeoutMs ?? 15_000;
+  const timeoutMs = options?.timeoutMs ?? TELEGRAM_TIMEOUT_MS;
 
-  async function callApi<T>(method: string, body: Record<string, unknown>): Promise<T> {
+  async function callApi<T>(method: string, body: Record<string, unknown>, limitMs = timeoutMs): Promise<T> {
     if (!token) {
       throw new TelegramApiError(
         "permanent",
@@ -129,7 +134,7 @@ export function createTelegramClient(options?: {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(Math.min(timeoutMs, limitMs)),
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Telegram ulanish xatosi";
@@ -191,7 +196,7 @@ export function createTelegramClient(options?: {
           link_preview_options: {
             is_disabled: params.disableWebPagePreview ?? true,
           },
-        });
+        }, params.timeoutMs);
         return { edited: true, notModified: false };
       } catch (err) {
         if (err instanceof TelegramApiError && err.kind === "not_modified") {

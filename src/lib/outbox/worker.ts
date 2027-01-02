@@ -2,6 +2,7 @@ import { workspaceRounds } from "@/lib/outbox/workspace-rounds";
 import { loadAgentCallView } from "@/lib/agent/call-view";
 import { after } from "next/server";
 import { adminDb } from "@/lib/db/admin";
+import { META_CAPI_TIMEOUT_MS } from "@/lib/integrations/meta-capi";
 import { captureServerException } from "@/lib/sentry/capture";
 import {
   isE2EFixturesEnabled,
@@ -82,6 +83,9 @@ export interface OutboxRunStats {
   elapsedMs: number;
 }
 
+/** Bitta ishchining umridan uzun: yuboruvchi o'chib qolsa ham qulf abadiy turmaydi. */
+const CARD_LOCK_MS = 60_000;
+const CARD_LOCK_SLOT = "1970-01-01T00:00:00.000Z";
 const DUE_WINDOW_SIZE = 1000;
 const DUE_WINDOWS = 5;
 /** Shuncha qismdan keyin ro'yxat yangilanadi: ish paytida tushgan boshqa do'kon xabari oxirini kutmaydi. */
@@ -480,6 +484,29 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
         throw new Error(`set_telegram_message_id xatosi: ${error.message}`);
       }
     },
+
+    async lockCardSend(orderId) {
+      const key = `lock:tg-card:${orderId}`;
+      const lease = { expires_at: new Date(Date.now() + CARD_LOCK_MS).toISOString() };
+      // Muddati o'tgan qulfni faqat bittasi yangilay oladi, yo'q qulfni faqat bittasi yarata oladi (asosiy kalit)
+      const taken = await db
+        .from("rate_limits")
+        .update(lease)
+        .eq("key", key)
+        .eq("window_start", CARD_LOCK_SLOT)
+        .lt("expires_at", new Date().toISOString())
+        .select("key");
+      if (taken.error) throw new Error(`lockCardSend xatosi: ${taken.error.message}`);
+      if (taken.data.length === 0) {
+        const { error } = await db.from("rate_limits").insert({ key, window_start: CARD_LOCK_SLOT, count: 1, ...lease });
+        if (error?.code === "23505") return null;
+        if (error) throw new Error(`lockCardSend xatosi: ${error.message}`);
+      }
+      return async () => {
+        // Faqat o'zimiz olgan qulf: muddati o'tib boshqaga o'tgan bo'lsa tegilmaydi
+        await db.from("rate_limits").delete().eq("key", key).eq("expires_at", lease.expires_at);
+      };
+    },
   };
 }
 
@@ -492,6 +519,7 @@ async function processSingleRow(
   crmDeps?: CrmHandlerDeps,
   pochtaDeps?: PochtaHandlerDeps,
   agentDeps?: AgentHandlerDeps,
+  deadlineMs?: number,
 ): Promise<"done" | "retried" | "dead"> {
   let res: OutboxHandlerResult;
   if (
@@ -499,7 +527,7 @@ async function processSingleRow(
     row.topic === "telegram.edit" ||
     row.topic === "telegram.reply"
   ) {
-    res = await handleTelegramOutbox(row, { store, telegram, now });
+    res = await handleTelegramOutbox(row, { store, telegram, now, deadlineMs });
   } else if (row.topic === "capi.send") {
     res = await handleCapiOutbox(row, {
       store: capiStore ?? createSupabaseCapiStore(),
@@ -549,6 +577,8 @@ async function processSingleRow(
     await store.complete(row.id, res.note ?? null);
     return "done";
   }
+
+  if (res.leaveLocked) return "retried";
 
   // Item 8: pochta.create va pochta.cancel max 5 urinish (~15 daq), 5-sida forceDead
   const isShortPochtaTopic =
@@ -629,6 +659,23 @@ async function processRowSafely(
 }
 
 const CRON_HARD_BUDGET_MS = 55_000;
+/** Qator qulfi 60 s: undan oldin tugatamiz, aks holda boshqa ishchi shu xabarni parallel oladi. */
+const FAST_PATH_HARD_BUDGET_MS = 45_000;
+/** Oxirgi so'rovdan keyin natijani bazaga yozishga qoldiriladi: so'rovlar chegaradan shuncha oldin tugaydi. */
+const DB_RESERVE_MS = 5_000;
+/** Javobini kutishga shuncha vaqt yetmasa xabar boshlanmaydi. Telegram'da yangi xabarga yetishini handler tekshiradi. */
+const MIN_ROW_BUDGET_MS = 5_000;
+const CAPI_MIN_ROW_BUDGET_MS = META_CAPI_TIMEOUT_MS + 500;
+
+/**
+ * Vaqt yetmagan qator boshlanmaydi va bazaga ham yozilmaydi: 20 ta yozuv sekin bazada chegaradan chiqarardi.
+ * Uni qulfning tugashi qaytaradi (`outbox_claim`): urinish sanalmaydi, 24 soatdan eskisi ham "dead" bo'lmaydi.
+ */
+function hasTimeFor(row: OutboxRow, leftMs: number): boolean {
+  return leftMs >= (row.topic === "capi.send" ? CAPI_MIN_ROW_BUDGET_MS : MIN_ROW_BUDGET_MS);
+}
+
+
 const POCHTA_MAX_SLICE_MS = 12_000;
 const POCHTA_MIN_CLAIM_BUDGET_MS = 7_000;
 const POCHTA_MIN_REQUEST_BUDGET_MS = 6_500;
@@ -679,6 +726,11 @@ async function runIsolatedOutboxSlice(params: {
   const failedWorkspaces = new Set<string>();
 
   for (const row of rows) {
+    if (params.now() - params.startedAt >= CRON_HARD_BUDGET_MS) {
+      // Keyinga surishni yozishga ham vaqt yo'q: qulf tugagach o'zi qaytadi
+      retried += 1;
+      continue;
+    }
     const remainingForReq = Math.min(
       deadlineMs - params.now(),
       CRON_HARD_BUDGET_MS - (params.now() - params.startedAt),
@@ -758,6 +810,7 @@ export async function runOutboxWorker(options?: {
   const store = options?.store ?? createSupabaseOutboxStore();
 
   const startedAt = now();
+  const deadlineMs = startedAt + CRON_HARD_BUDGET_MS - DB_RESERVE_MS;
   let claimed = 0;
   let done = 0;
   let retried = 0;
@@ -801,7 +854,8 @@ export async function runOutboxWorker(options?: {
   // xabarlar atrofida vaqt tugaguncha aylanib qolardik
   let listUseful = true;
 
-  while (now() - startedAt < maxDurationMs) {
+  // Birortasini boshlashga vaqt yetmasa yangi qatorlar qulflanmaydi
+  while (now() - startedAt < maxDurationMs && deadlineMs - now() >= MIN_ROW_BUDGET_MS) {
     if (listUseful && (rounds.length === 0 || batches >= DUE_REFRESH_BATCHES)) {
       rounds = await listDue();
       batches = 0;
@@ -830,11 +884,12 @@ export async function runOutboxWorker(options?: {
     listUseful = true;
 
     for (const row of rows) {
-      if (now() - startedAt >= maxDurationMs) {
-        break;
+      if (now() - startedAt >= maxDurationMs || !hasTimeFor(row, deadlineMs - now())) {
+        retried += 1;
+        continue;
       }
       const outcome = await processRowSafely(row, store, () =>
-        processSingleRow(row, store, options?.telegram, now, options?.capiStore),
+        processSingleRow(row, store, options?.telegram, now, options?.capiStore, undefined, undefined, undefined, deadlineMs),
       );
       if (outcome === "done") done += 1;
       else if (outcome === "dead") dead += 1;
@@ -999,9 +1054,14 @@ export async function runOrderOutboxFastPath(
   let retried = 0;
   let dead = 0;
 
+  const deadlineMs = startedAt + FAST_PATH_HARD_BUDGET_MS - DB_RESERVE_MS;
   for (const row of rows) {
+    if (!hasTimeFor(row, deadlineMs - now())) {
+      retried += 1;
+      continue;
+    }
     const outcome = await processRowSafely(row, store, () =>
-      processSingleRow(row, store, options?.telegram, now),
+      processSingleRow(row, store, options?.telegram, now, undefined, undefined, undefined, undefined, deadlineMs),
     );
     if (outcome === "done") done += 1;
     else if (outcome === "dead") dead += 1;
