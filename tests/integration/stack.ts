@@ -1,6 +1,6 @@
 /**
  * Mahalliy "Supabase": toza baza + hamma migratsiya, PostgREST, oddiy kirish (auth) va
- * Telegram/Meta o'rniga yozib boruvchi soxta server. Haqiqiy xizmatga so'rov ketmaydi.
+ * Telegram, Meta, Oson Pochta, GAPI va CRM o'rniga yozib boruvchi soxta server. Haqiqiy xizmatga so'rov ketmaydi.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
@@ -41,7 +41,7 @@ process.on("SIGINT", stop);
 rest.on("exit", (code) => process.exit(code ?? 1));
 
 interface ExternalCall {
-  service: "telegram" | "meta";
+  service: "telegram" | "meta" | "pochta" | "gapi" | "crm";
   path: string;
   body: Record<string, unknown>;
 }
@@ -57,6 +57,8 @@ const releaseHeld = () => {
   held = [];
 };
 let messageId = 100;
+/** Haqiqiy xizmatdagidek: bitta Idempotency-Key bilan qayta kelgan so'rov ikkinchi jo'natma yoki qo'ng'iroq ochmaydi. */
+const created = new Map<string, unknown>();
 /** Sinov davomida yaratilgan yoki almashtirilgan parollar. Qolgan hamma akkaunt umumiy `PASSWORD` bilan kiradi. */
 const passwords = new Map<string, string>();
 /** Guruhdan o'chirilgan kartalar: ularni tahrirlab bo'lmaydi. */
@@ -154,16 +156,31 @@ createServer(async (req, res) => {
       return json(200, { Key: path, Id: path });
     }
     if (url.pathname === "/auth/v1/logout") return json(204, {});
-    const external = /^\/external\/(telegram|meta)(\/.*)$/.exec(url.pathname);
+    const external = /^\/external\/(telegram|meta|pochta|gapi|crm)(\/.*)$/.exec(url.pathname);
     if (external) {
       const service = external[1] as ExternalCall["service"];
       const body = JSON.parse((await readBody(req)) || "{}") as Record<string, unknown>;
       delete body.access_token;
       if (gone.has(Number(body.message_id))) return json(400, { ok: false, error_code: 400, description: "Bad Request: message to edit not found" });
-      if (holdMatch && JSON.stringify(body).includes(holdMatch)) await new Promise<void>((resume) => held.push(resume));
+      const key = `${service} ${req.headers["idempotency-key"] ?? req.headers["x-sellera-event-id"] ?? ""} ${req.headers["x-api-key"] ?? req.headers.authorization ?? ""}`;
+      if (holdMatch && `${JSON.stringify(body)} ${service === "telegram" ? "" : key + external[2]}`.includes(holdMatch)) await new Promise<void>((resume) => held.push(resume));
       const failure = failures[service];
       if (failure) return json(failure, { ok: false, error_code: failure, description: "integration failure" });
+      if (service === "pochta" && req.method === "GET") {
+        const ref = url.searchParams.get("external_ref");
+        return json(200, { shipments: [...created.values()].filter((s) => (s as { external_ref?: string }).external_ref === ref) });
+      }
       calls.push({ service, path: external[2].replace(/^\/bot[^/]+/, ""), body });
+      if (service === "crm") return json(200, {});
+      if (service === "pochta" || service === "gapi") {
+        if (!created.has(key)) {
+          const id = `${service}-${created.size + 1}`;
+          created.set(key, service === "gapi"
+            ? { id, status: "created", room: null }
+            : { tracking: id, external_ref: body.external_ref, status: "created", is_test: Boolean(body.test), cod_amount: body.cod_amount });
+        }
+        return json(201, service === "gapi" ? { call: created.get(key) } : { shipment: created.get(key) });
+      }
       return json(200, service === "telegram"
         ? { ok: true, result: { message_id: (messageId += 1) } }
         : { events_received: 1, fbtrace_id: "integration" });

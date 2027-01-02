@@ -683,6 +683,7 @@ async function handleAgentCall(
       error: "outside_business_hours",
       retryAfterSec: Math.max(60, begin.retryAfterSec),
       countAttempt: false,
+      leaveLocked: true,
     };
   }
 

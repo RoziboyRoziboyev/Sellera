@@ -1457,13 +1457,9 @@ describe("M30 (PR-A): Oson Pochta connect, webhook & districts", () => {
       "claim:pochta",
       "fail:2",
       "fail:3",
-      "fail:4",
       "claim:crm",
     ]);
-    // 3rd pochta row deferred with countAttempt: false
-    expect(fails.find((f) => f.id === 4)?.opts).toEqual({
-      countAttempt: false,
-      retryAfterSec: 60,
-    });
+    // 4-qatorga navbat kelmadi: so'rov ham, bazaga yozuv ham, "done" ham yo'q, 60 soniyalik qulfi bilan qoladi (M79)
+    expect(fails.map((f) => f.id)).toEqual([2, 3]);
   });
 });
