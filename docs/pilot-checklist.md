@@ -43,23 +43,38 @@ Yo'q narsa o'ylab topilmaydi. JSHSHIR va pasport raqami yozilmaydi.
 
 Har lid kabinetda va manbasi bilan solishtiriladi.
 
-| # | Kelgan vaqt | Kabinetda bor | Manba / kampaniya | Telefon to'g'ri | Takror emas | Operator ko'rdi | Birinchi aloqa vaqti | Kechikish, daqiqa | Ochiq vazifa |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 | | ☐ | | ☐ | ☐ | ☐ | | | |
-| 2 | | ☐ | | ☐ | ☐ | ☐ | | | |
-| 3 | | ☐ | | ☐ | ☐ | ☐ | | | |
-| 4 | | ☐ | | ☐ | ☐ | ☐ | | | |
-| 5 | | ☐ | | ☐ | ☐ | ☐ | | | |
-| 6 | | ☐ | | ☐ | ☐ | ☐ | | | |
-| 7 | | ☐ | | ☐ | ☐ | ☐ | | | |
-| 8 | | ☐ | | ☐ | ☐ | ☐ | | | |
-| 9 | | ☐ | | ☐ | ☐ | ☐ | | | |
-| 10 | | ☐ | | ☐ | ☐ | ☐ | | | |
+| # | Kelgan vaqt | Kabinetda bor | Manba / kampaniya | Telefon to'g'ri | Takror emas | Operator ko'rdi | 1-amal | 1-qo'ng'iroq urinishi | Haqiqiy aloqa | Ochiq vazifa |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | | ☐ | | ☐ | ☐ | | | | | |
+| 2 | | ☐ | | ☐ | ☐ | | | | | |
+| 3 | | ☐ | | ☐ | ☐ | | | | | |
+| 4 | | ☐ | | ☐ | ☐ | | | | | |
+| 5 | | ☐ | | ☐ | ☐ | | | | | |
+| 6 | | ☐ | | ☐ | ☐ | | | | | |
+| 7 | | ☐ | | ☐ | ☐ | | | | | |
+| 8 | | ☐ | | ☐ | ☐ | | | | | |
+| 9 | | ☐ | | ☐ | ☐ | | | | | |
+| 10 | | ☐ | | ☐ | ☐ | | | | | |
 
-Vaqtlar qayerdan olinadi:
-- **Kelgan vaqt, birinchi aloqa:** kabinet → buyurtma → "Buyurtma tarixi". Birinchi aloqa = birinchi "Qo'ng'iroq qildim", "Tasdiqlash" yoki "Bekor" yozuvi.
-- **Operator ko'rdi:** tizim buni **yozmaydi**. Operator aytgan vaqt yoziladi, aytilmasa "o'lchanmagan". 0 yozilmaydi.
-- **Median:** faqat o'lchangan qatorlar bo'yicha, yonida nechta qator o'lchangani.
+**Uch xil vaqt, biri boshqasining o'rniga yozilmaydi:**
+
+| Ko'rsatkich | Ma'nosi | Qayerdan |
+|---|---|---|
+| **1-amal** | Operator buyurtmaga birinchi marta tegdi: "Qo'ng'iroq qildim", "Tasdiqlash" yoki "Bekor" | Kabinet → buyurtma → "Buyurtma tarixi", eng birinchi operator yozuvi |
+| **1-qo'ng'iroq urinishi** | Operator qo'ng'iroq qildi. Mijoz javob bergani noma'lum | O'sha tarixdagi birinchi "Qo'ng'iroq qildim". Bosilmagan bo'lsa "o'lchanmagan" |
+| **Haqiqiy aloqa** | Mijoz bilan gaplashildi yoki u yozma javob berdi | Tizim **yozmaydi**. Operator gaplashgan zahoti shu varaqqa yozadi, telefon tarixi bilan solishtirsa bo'ladi |
+
+- "Tasdiqlash" yoki "Bekor" bosilgani mijoz bilan gaplashilganini **isbotlamaydi**: operator qo'ng'iroqsiz ham bosa oladi. Bunday lidda haqiqiy aloqa alohida dalilsiz "o'lchanmagan" bo'lib qoladi.
+- "Operator ko'rdi" vaqtini ham tizim yozmaydi: operator aytgani yoziladi.
+- Katak uch xil bo'ladi: **vaqt**, **"bo'lmagan"** (masalan mijoz hech javob bermadi, buni operator tasdiqlagan) yoki **"o'lchanmagan"** (bilmaymiz). 0 yozilmaydi.
+
+| Kelgandan keyin o'tgan vaqt | Median, daqiqa | O'lchangan | Bo'lmagan | O'lchanmagan |
+|---|---|---|---|---|
+| 1-amal | | __ / 10 | | |
+| 1-qo'ng'iroq urinishi | | __ / 10 | | |
+| Haqiqiy aloqa | | __ / 10 | | |
+
+Median faqat o'lchangan qatorlardan olinadi. Bitta ham o'lchanmagan bo'lsa median o'rniga "o'lchanmagan" yoziladi. Aloqa ulushi = haqiqiy aloqa ÷ (aloqa + bo'lmagan), yonida o'lchanmaganlar soni.
 
 "Takror emas": bitta telefonning ikki alohida buyurtmasi ikkita lid. Takror deb faqat bir urinishning qayta yuborilishi sanaladi.
 
@@ -82,6 +97,7 @@ Hisob olingan vaqt: ____
 - "Bekor" ustunida tasdiqdan keyin bekor bo'lganlar ham bor. Yo'lda va kutayotganlar = Tasdiq − Yetkazilgan − Qaytgan.
 - **Yo'ldagi jo'natma qaytgan hisoblanmaydi.**
 - Yorlig'i yo'q lid taxmin bilan kampaniyaga yozilmaydi.
+- Uch vaqt ko'rsatkichi (2-bo'lim) 25 va 50 lidda ham alohida yuritiladi. Bo'sh yoki o'lchanmagan katak 0 deb qo'shilmaydi.
 - "Tasdiq" hozirgi holat: ichida jo'natilgan, yetkazilgan va qaytganlar ham bor, tasdiqlanib keyin bekor bo'lgani yo'q. Ustunlar qo'shilmaydi.
 
 Xulosa va bitta o'zgarish: ____
