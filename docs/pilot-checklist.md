@@ -74,7 +74,7 @@ Hisob olingan vaqt: ____
 
 - **Yo'ldagi jo'natma qaytgan hisoblanmaydi.**
 - Yorlig'i yo'q lid taxmin bilan kampaniyaga yozilmaydi.
-- "Tasdiq" ichida jo'natilgan, yetkazilgan va qaytganlar ham bor. Ustunlar qo'shilmaydi.
+- "Tasdiq" hozirgi holat: ichida jo'natilgan, yetkazilgan va qaytganlar ham bor, tasdiqlanib keyin bekor bo'lgani yo'q. Ustunlar qo'shilmaydi.
 
 Xulosa va bitta o'zgarish: ____
 
@@ -88,7 +88,8 @@ Xulosa va bitta o'zgarish: ____
 | Lid (sayt / forma) | | |
 | Yakunlanmagan | | |
 | Sayt konversiyasi | | |
-| Tasdiq ulushi | | |
+| Bir marta tasdiqlangan / tasdiqdan keyin bekor | | |
+| Hozirgi tasdiq ulushi | | |
 | Yetkazish ulushi | | |
 | Yakunlangan jo'natmalar natijasi | | |
 | Sarf | | |
