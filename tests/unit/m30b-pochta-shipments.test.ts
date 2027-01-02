@@ -1116,6 +1116,7 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
         findPendingIdsForOrder: async () => [],
         getWorkspaceChatId: async () => -1001,
         getOrderBundle: async () => null,
+        lockCardSend: async () => async () => undefined,
         setTelegramMessageId: async () => {},
       },
       telegram: {
@@ -1435,6 +1436,7 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
           },
           findPendingIdsForOrder: async () => [],
           getOrderBundle: async () => null,
+          lockCardSend: async () => async () => undefined,
           setTelegramMessageId: async () => {},
         },
         pochtaDeps: {

@@ -1418,6 +1418,7 @@ describe("M30 (PR-A): Oson Pochta connect, webhook & districts", () => {
       getWorkspaceChatId: async () => -1001,
       getOpsChatId: async () => null,
       getOrderBundle: async () => null,
+      lockCardSend: async () => async () => undefined,
       setTelegramMessageId: async () => {},
     } as unknown as OutboxWorkerStore;
 

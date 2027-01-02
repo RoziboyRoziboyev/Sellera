@@ -434,6 +434,7 @@ describe("M29 PR-B: CRM webhook SSRF, signature, service & worker", () => {
       getWorkspaceChatId: async () => -1001,
       getOpsChatId: async () => null,
       getOrderBundle: async () => null,
+      lockCardSend: async () => async () => undefined,
       setTelegramMessageId: async () => {},
     };
 
