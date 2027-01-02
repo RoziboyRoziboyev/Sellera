@@ -95,7 +95,7 @@ export async function resetExternal(request: APIRequestContext): Promise<void> {
   await request.post(`${STACK_URL}/control/reset`);
 }
 
-export async function externalCalls(request: APIRequestContext, service: "telegram" | "meta") {
+export async function externalCalls(request: APIRequestContext, service: "telegram" | "meta" | "pochta" | "gapi" | "crm") {
   const all = (await (await request.get(`${STACK_URL}/control/calls`)).json()) as {
     service: string;
     path: string;

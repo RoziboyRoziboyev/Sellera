@@ -899,7 +899,10 @@ describe("M36 — GAPI ovozli agenti", () => {
     });
 
     expect(crmCalls).toBe(1);
-    expect(failed).toEqual(expect.arrayContaining([9, 10, 11]));
+    // 9 osilib vaqtni yedi; 10 va 11 boshlanmadi: bazaga yozilmaydi, yakunlanmaydi, qulfi bilan qoladi (M79)
+    expect(failed).toEqual([9]);
+    expect(workerStore.complete).not.toHaveBeenCalledWith(10, expect.anything());
+    expect(workerStore.complete).not.toHaveBeenCalledWith(11, expect.anything());
     expect(clock).toBeGreaterThanOrEqual(6_000);
     expect(clock).toBeLessThanOrEqual(55_000);
   });

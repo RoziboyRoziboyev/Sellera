@@ -44,6 +44,7 @@ import {
 } from "@/lib/outbox/handlers/pochta";
 import {
   handleTelegramOutbox,
+  keepOldRowAlive,
   SUPPORTED_OUTBOX_TOPICS,
   type OutboxHandlerResult,
   type OutboxRow,
@@ -573,6 +574,8 @@ async function processSingleRow(
     };
   }
 
+  res = keepOldRowAlive(row, res, (now ?? Date.now)());
+
   if (res.outcome === "done") {
     await store.complete(row.id, res.note ?? null);
     return "done";
@@ -694,8 +697,6 @@ async function runIsolatedOutboxSlice(params: {
   maxSliceMs: number;
   minClaimBudgetMs: number;
   minRequestBudgetMs: number;
-  deferErrorText: string;
-  captureDeadToSentry: boolean;
   store: OutboxWorkerStore;
   now: () => number;
   runRow: (row: OutboxRow) => Promise<"done" | "retried" | "dead">;
@@ -704,7 +705,7 @@ async function runIsolatedOutboxSlice(params: {
   const elapsedBefore = params.now() - params.startedAt;
   const budgetMs = Math.min(
     params.maxSliceMs,
-    CRON_HARD_BUDGET_MS - elapsedBefore,
+    CRON_HARD_BUDGET_MS - DB_RESERVE_MS - elapsedBefore,
   );
   if (budgetMs < params.minClaimBudgetMs) {
     return { claimed: 0, done: 0, retried: 0, dead: 0 };
@@ -726,35 +727,10 @@ async function runIsolatedOutboxSlice(params: {
   const failedWorkspaces = new Set<string>();
 
   for (const row of rows) {
-    if (params.now() - params.startedAt >= CRON_HARD_BUDGET_MS) {
-      // Keyinga surishni yozishga ham vaqt yo'q: qulf tugagach o'zi qaytadi
+    // Shu do'konning oldingi qatori hozirgina yiqildi yoki so'rov va yozuvga vaqt yetmaydi: qator boshlanmaydi va bazaga
+    // yozilmaydi. Qulfi 60 soniyada tugagach o'sha urinish soni bilan qaytadi, eskisi ham "dead" bo'lmaydi.
+    if (failedWorkspaces.has(row.workspace_id) || deadlineMs - params.now() <= params.minRequestBudgetMs) {
       retried += 1;
-      continue;
-    }
-    const remainingForReq = Math.min(
-      deadlineMs - params.now(),
-      CRON_HARD_BUDGET_MS - (params.now() - params.startedAt),
-    );
-    if (
-      failedWorkspaces.has(row.workspace_id) ||
-      remainingForReq <= params.minRequestBudgetMs
-    ) {
-      const failRes = await params.store.fail(row.id, params.deferErrorText, {
-        countAttempt: false,
-        retryAfterSec: 60,
-      });
-      if (failRes?.status === "dead") {
-        await params.onRowDead?.(row);
-        if (params.captureDeadToSentry) {
-          captureServerException(new Error(`Outbox dead: ${row.topic}`), {
-            tags: { source: "outbox", topic: row.topic },
-            extra: { outboxId: row.id, orderId: row.order_id },
-          });
-        }
-        dead += 1;
-      } else {
-        retried += 1;
-      }
       continue;
     }
 
@@ -907,8 +883,6 @@ export async function runOutboxWorker(options?: {
       maxSliceMs: POCHTA_MAX_SLICE_MS,
       minClaimBudgetMs: POCHTA_MIN_CLAIM_BUDGET_MS,
       minRequestBudgetMs: POCHTA_MIN_REQUEST_BUDGET_MS,
-      deferErrorText: "Oson Pochta navbatda keyinga qoldirildi",
-      captureDeadToSentry: true,
       store,
       now,
       runRow: (row) =>
@@ -951,8 +925,6 @@ export async function runOutboxWorker(options?: {
       maxSliceMs: AGENT_MAX_SLICE_MS,
       minClaimBudgetMs: AGENT_MIN_CLAIM_BUDGET_MS,
       minRequestBudgetMs: AGENT_MIN_REQUEST_BUDGET_MS,
-      deferErrorText: "Agent navbatda keyinga qoldirildi",
-      captureDeadToSentry: true,
       store,
       now,
       runRow: (row) =>
@@ -996,8 +968,6 @@ export async function runOutboxWorker(options?: {
       maxSliceMs: CRM_MAX_SLICE_MS,
       minClaimBudgetMs: CRM_MIN_CLAIM_BUDGET_MS,
       minRequestBudgetMs: CRM_MIN_REQUEST_BUDGET_MS,
-      deferErrorText: "CRM navbatda keyinga qoldirildi",
-      captureDeadToSentry: false,
       store,
       now,
       runRow: (row) =>
