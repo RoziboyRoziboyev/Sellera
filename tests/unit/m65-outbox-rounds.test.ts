@@ -29,8 +29,11 @@ function makeStore(queue: OutboxRow[], listDueInRounds?: OutboxWorkerStore["list
     setTelegramMessageId: async () => {},
     ...(listDueInRounds ? { listDueInRounds } : {}),
   } as unknown as OutboxWorkerStore;
+  queues.set(store, left);
   return { store, done, claim };
 }
+const queues = new WeakMap<object, Map<number, OutboxRow>>();
+const addToQueue = (store: OutboxWorkerStore, item: OutboxRow) => queues.get(store)!.set(item.id, item);
 
 const telegram = { sendMessage: async () => ({ messageId: 1 }), editMessageText: vi.fn(), answerCallbackQuery: vi.fn() };
 const run = (store: OutboxWorkerStore) =>
@@ -52,6 +55,37 @@ describe("M65: Telegram/Meta navbati do'konlar orasida teng", () => {
     const { store, done } = makeStore(queue.slice(3), async () => [1, 2, 3, 8, 9, 4]);
     await run(store);
     expect([...done].sort((a, b) => a - b)).toEqual([4, 5, 6, 7, 8, 9]);
+  });
+
+  it("ish paytida tushgan boshqa do'kon xabari uzun navbat oxirini kutmaydi", async () => {
+    const live = Array.from({ length: 60 }, (_, i) => row(i + 1, "A"));
+    const list = vi.fn(async () => {
+      const rest = live.filter((item) => !done.includes(item.id));
+      const b = rest.filter((item) => item.workspace_id === "B");
+      return [...b, ...rest.filter((item) => item.workspace_id === "A")].map((item) => item.id);
+    });
+    const { store, done, claim } = makeStore(live, list);
+    const original = claim.getMockImplementation()!;
+    claim.mockImplementation(async (topics, limit, lock, ids) => {
+      // Ikkinchi qismdan keyin B do'konning xabari tushdi
+      if (claim.mock.calls.length === 2) {
+        live.push(row(99, "B"));
+        addToQueue(store, row(99, "B"));
+      }
+      return original(topics, limit, lock, ids);
+    });
+    await run(store);
+    expect(done).toHaveLength(61);
+    expect(new Set(done).size).toBe(61);
+    expect(done.indexOf(99)).toBeLessThan(20);
+  });
+
+  it("hamma xabar boshqa worker qulfida: ro'yxat qayta-qayta o'qilmaydi", async () => {
+    const list = vi.fn(async () => [1, 2, 3, 4]);
+    const { store, done } = makeStore([], list);
+    await run(store);
+    expect(done).toEqual([]);
+    expect(list).toHaveBeenCalledTimes(1);
   });
 
   it("ro'yxat o'qilmasa ham navbat to'xtamaydi", async () => {

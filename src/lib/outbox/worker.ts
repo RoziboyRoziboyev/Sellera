@@ -84,6 +84,8 @@ export interface OutboxRunStats {
 
 const DUE_WINDOW_SIZE = 1000;
 const DUE_WINDOWS = 5;
+/** Shuncha qismdan keyin ro'yxat yangilanadi: ish paytida tushgan boshqa do'kon xabari oxirini kutmaydi. */
+const DUE_REFRESH_BATCHES = 5;
 
 export function createSupabaseOutboxStore(): OutboxWorkerStore {
   const db = adminDb();
@@ -108,12 +110,13 @@ export function createSupabaseOutboxStore(): OutboxWorkerStore {
       const nowIso = new Date().toISOString();
       // Bitta do'kon butun oynani egallasa, keyingi so'rov uni chetlab o'tib qolganlarini topadi
       for (let i = 0; i < DUE_WINDOWS; i += 1) {
+        // Shart `outbox_claim` dagi bilan bir xil
         let query = db
           .from("outbox")
           .select("id, workspace_id")
           .in("topic", topics)
           .or(
-            `and(status.eq.pending,next_attempt_at.lte.${nowIso}),and(status.eq.processing,locked_until.lt.${nowIso})`,
+            `and(status.eq.pending,next_attempt_at.lte.${nowIso}),and(status.eq.processing,or(locked_until.is.null,locked_until.lt.${nowIso}))`,
           );
         if (seen.size > 0) query = query.not("workspace_id", "in", `(${[...seen].join(",")})`);
         const { data, error } = await query.order("id", { ascending: true }).limit(DUE_WINDOW_SIZE);
@@ -782,15 +785,28 @@ export async function runOutboxWorker(options?: {
   }
 
   // Bitta do'konda yuzlab xabar yig'ilib qolsa ham boshqa do'konning xabari uning oxirini kutmaydi
+  const listDue = async (): Promise<number[]> => {
+    try {
+      return (await store.listDueInRounds?.([...SUPPORTED_OUTBOX_TOPICS])) ?? [];
+    } catch (err) {
+      // Navbat tartibi aniqlanmasa ham xabarlar ketaversin: claim id tartibida oladi
+      captureServerException(err, { tags: { source: "outbox", phase: "list_due" } });
+      return [];
+    }
+  };
   let rounds: number[] = [];
-  try {
-    rounds = (await store.listDueInRounds?.([...SUPPORTED_OUTBOX_TOPICS])) ?? [];
-  } catch (err) {
-    // Navbat tartibi aniqlanmasa ham xabarlar ketaversin: claim id tartibida oladi
-    captureServerException(err, { tags: { source: "outbox", phase: "list_due" } });
-  }
+  let batches = 0;
+  // Oxirgi ro'yxatdan hech narsa olinmagan bo'lsa qayta o'qilmaydi: aks holda boshqa worker qulfidagi
+  // xabarlar atrofida vaqt tugaguncha aylanib qolardik
+  let listUseful = true;
 
   while (now() - startedAt < maxDurationMs) {
+    if (listUseful && (rounds.length === 0 || batches >= DUE_REFRESH_BATCHES)) {
+      rounds = await listDue();
+      batches = 0;
+      listUseful = false;
+    }
+    batches += 1;
     const ids = rounds.slice(0, batchSize);
     rounds = rounds.slice(batchSize);
     const claimedRows = await store.claim(
@@ -810,6 +826,7 @@ export async function runOutboxWorker(options?: {
         ? claimedRows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
         : workspaceRounds(claimedRows.sort((a, b) => a.id - b.id));
     claimed += rows.length;
+    listUseful = true;
 
     for (const row of rows) {
       if (now() - startedAt >= maxDurationMs) {

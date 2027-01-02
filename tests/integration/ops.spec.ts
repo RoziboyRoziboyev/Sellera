@@ -79,6 +79,28 @@ test("bitta do'konda 200 xabar yig'ildi: boshqa do'kon navbatini kutmaydi, hech 
   expect(chats.lastIndexOf(-5104)).toBeLessThan(30);
 });
 
+test("katta navbat: 1 200 xabar va ikki worker, qulfi yo'qolgan xabar ham navbatida ketadi", async ({ browser, request }) => {
+  const busy = createShop({ chatId: -5106 });
+  const other = createShop({ chatId: -5107 });
+  const buyer = await newBuyer(browser);
+  const [a, b] = [await createLead(buyer, busy), await createLead(buyer, other)];
+  await expect.poll(() => [a, b].every((o) => queue(o.orderId).some((row) => row.topic === "telegram.send" && row.status === "done"))).toBe(true);
+  await resetExternal(request);
+  // B ning xabarlari birinchi 1 000 talik oynadan tashqarida; ulardan biri worker o'chib qolgan paytdagi holatda
+  pileUp(busy, a.orderId, 1200);
+  pileUp(other, b.orderId, 3);
+  exec(`update outbox set status = 'processing', locked_until = null where dedupe_key = 'it:3:${b.orderId}'`);
+
+  await Promise.all([runCron(request, "outbox"), runCron(request, "outbox")]);
+  const chats = (await externalCalls(request, "telegram")).filter((c) => c.path === "/sendMessage").map((c) => c.body.chat_id);
+  expect(chats.filter((id) => id === -5107)).toHaveLength(3);
+  expect(chats.lastIndexOf(-5107)).toBeLessThan(30);
+  // Vaqt tugasa qolgani keyingi cron'ga qoladi, lekin yuborilgani bir martadan
+  const done = sql<{ n: number }>(`select count(*)::int n from outbox where dedupe_key like 'it:%' and order_id = '${a.orderId}' and status = 'done'`)[0].n;
+  expect(done).toBeGreaterThan(200);
+  expect(chats.filter((id) => id === -5106)).toHaveLength(done);
+});
+
 test("ogohlantirish: ops guruhi yo'q bo'lsa navbatga tushmaydi, admin sahifada ko'rinadi", async ({ browser, request }) => {
   const shop = createShop({ chatId: -5105 });
   const buyer = await newBuyer(browser);

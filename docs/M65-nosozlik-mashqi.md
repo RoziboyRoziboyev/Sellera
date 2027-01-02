@@ -10,6 +10,7 @@ Sana: 2027-01-02. Tartib: RUNBOOK 35-bo'lim.
 | Telegram ulanmagan | `done` / `no_chat`, yo'qolgan lid 0, so'rov ketmaydi | ✅ |
 | CRM manzili ishlamaydi | Lid saqlandi, Telegram ketdi, CRM `pending`, ulanish holati `error` | ✅ |
 | Bir do'konda 200 xabar, ikki cron ustma-ust | Boshqa do'kon xabarlari dastlabki 30 tada, jami 202 ta, takror yo'q | ✅ |
+| 1 200 xabar, ikki worker, qulfi yo'qolgan (`locked_until` bo'sh) xabar | Boshqa do'konning 3 xabari ham dastlabki 30 tada, takror yo'q | ✅ |
 | Xabar `dead`, ops guruhi yo'q | Navbatga 0 ta, `/admin/pilot` da ko'rinadi | ✅ |
 | Xabar `dead`, ops guruhi bor | Ogohlantirish bir marta keladi | ✅ |
 
