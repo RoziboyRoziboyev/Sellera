@@ -151,7 +151,7 @@ export function AdReportView({
                     ))}
                   </dl>
                   <p className="mt-2 text-sm text-slate-600">
-                    {tSeller("seller.ads.columns.amount")}: {formatMoney(line.deliveredTiyin)}
+                    {tSeller("seller.ads.columns.cancelled")}: {line.cancelled} · {tSeller("seller.ads.columns.amount")}: {formatMoney(line.deliveredTiyin)}
                   </p>
                 </li>
               ),
