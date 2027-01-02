@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const funnelMaybeSingleMock = vi.fn();
 const rpcMock = vi.fn();
+const openOrdersMock = vi.fn();
 const guardInsertMock = vi.fn();
 const verifyTurnstileMock = vi.fn();
 
@@ -12,12 +13,24 @@ vi.mock("@/lib/db/admin", () => ({
         return {
           select: () => ({
             eq: () => ({
+              maybeSingle: funnelMaybeSingleMock,
               eq: () => ({
                 maybeSingle: funnelMaybeSingleMock,
               }),
             }),
           }),
         };
+      }
+      if (table === "orders") {
+        const filters: unknown[][] = [];
+        const query = {
+          select: () => query,
+          eq: (...args: unknown[]) => (filters.push(args), query),
+          neq: (...args: unknown[]) => (filters.push(args), query),
+          gte: (...args: unknown[]) => (filters.push(args), query),
+          limit: () => openOrdersMock(filters),
+        };
+        return query;
       }
       if (table === "webhook_logs") return { insert: guardInsertMock };
       throw new Error(`Unexpected table ${table}`);
@@ -72,6 +85,8 @@ describe("POST /api/v1/orders (createLeadOrder)", () => {
   beforeEach(() => {
     funnelMaybeSingleMock.mockReset();
     rpcMock.mockReset();
+    openOrdersMock.mockReset();
+    openOrdersMock.mockResolvedValue({ data: [], error: null });
     verifyTurnstileMock.mockReset();
     guardInsertMock.mockReset();
     guardInsertMock.mockResolvedValue({ error: null });
@@ -234,6 +249,48 @@ describe("POST /api/v1/orders (createLeadOrder)", () => {
     expect(phoneBlocked.status).toBe(429);
     expect(phoneBlocked.headers.get("retry-after")).toBe("3600");
     expect((await phoneBlocked.json()).error.code).toBe("RATE_LIMITED");
+  });
+
+  it("telefon chegarasi: tugallanmagan buyurtmasi bor xaridor o'tadi, faqat o'z do'konida va cheklangan marta", async () => {
+    let returnAllowed = true;
+    let orderStillOpen = true;
+    rpcMock.mockImplementation(async (fn: string, args: { p_key?: string }) => {
+      if (fn === "create_lead_order") throw new Error("limitdan oshganda yangi lid ochuvchi RPC chaqirilmaydi");
+      if (fn === "return_lead_order") {
+        if (!orderStillOpen) return { data: null, error: { message: "PHONE_LIMIT" } };
+        return {
+          data: [{ order_id: ORDER_ID, public_token: "tok", number: 1001, is_new: false }],
+          error: null,
+        };
+      }
+      if (args.p_key === "ord:ph:998901234567") return { data: false, error: null };
+      if (args.p_key === "ord:ph:998901234567:return") return { data: returnAllowed, error: null };
+      return { data: true, error: null };
+    });
+    openOrdersMock.mockResolvedValue({ data: [{ id: ORDER_ID }], error: null });
+
+    expect((await POST(makeOrderRequest(validPayload()))).status).toBe(201);
+    expect(openOrdersMock.mock.calls[0]![0]).toEqual(
+      expect.arrayContaining([
+        ["workspace_id", WORKSPACE_ID],
+        ["funnel_id", FUNNEL_ID],
+        ["customer_phone", "998901234567"],
+        ["stage", "placed"],
+      ]),
+    );
+
+    // Tekshiruvdan keyin buyurtma yopilgan: baza rad etadi, xaridorga oddiy limit xabari
+    orderStillOpen = false;
+    const closed = await POST(makeOrderRequest(validPayload()));
+    expect(closed.status).toBe(429);
+    expect((await closed.json()).error.code).toBe("RATE_LIMITED");
+    expect(guardInsertMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ error: "rejected:phone_limit" }),
+    );
+    orderStillOpen = true;
+
+    returnAllowed = false;
+    expect((await POST(makeOrderRequest(validPayload()))).status).toBe(429);
   });
 
   it("skips IP rate limit and sets p_client_ip to null when IP headers are invalid for inet", async () => {

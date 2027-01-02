@@ -34,6 +34,9 @@ const ORDER_UNVERIFIED_FUNNEL_WINDOW_SEC = 3600;
 const ORDER_IP_WINDOW_SEC = 60;
 const ORDER_PHONE_LIMIT = 3;
 const ORDER_PHONE_WINDOW_SEC = 3600;
+// Tugallanmagan buyurtmasiga qaytayotgan xaridor (paket almashtirish, uzilgan javob): yangi lid ochilmaydi.
+const ORDER_PHONE_RETURN_LIMIT = 20;
+const OPEN_ORDER_WINDOW_MS = 30 * 60 * 1000;
 
 export class RateLimitError extends AppError {
   readonly retryAfterSec: number;
@@ -111,6 +114,30 @@ function emptyToNull(value: string | undefined): string | null {
   if (!value) return null;
   const trimmed = value.trim();
   return trimmed ? trimmed : null;
+}
+
+/**
+ * Arzon oldindan tekshiruv: ochiq buyurtmasi yo'q raqam bazadagi raqamlash va qaytish limitini sarflamaydi.
+ * Yakuniy qaror emas: orada holat o'zgarishi mumkin, yangi lid ochilmasligini `return_lead_order` kafolatlaydi.
+ */
+async function hasOpenOrder(funnelId: string, phone: string): Promise<boolean> {
+  const db = adminDb();
+  const { data: funnel } = await db
+    .from("funnels")
+    .select("workspace_id")
+    .eq("id", funnelId)
+    .maybeSingle();
+  if (!funnel) return false;
+  const { data } = await db
+    .from("orders")
+    .select("id")
+    .eq("workspace_id", funnel.workspace_id)
+    .eq("funnel_id", funnelId)
+    .eq("customer_phone", phone)
+    .neq("stage", "placed")
+    .gte("created_at", new Date(Date.now() - OPEN_ORDER_WINDOW_MS).toISOString())
+    .limit(1);
+  return Boolean(data?.length);
 }
 
 export async function parseOrderRequestJson(
@@ -229,9 +256,19 @@ export async function createLeadOrder(
         ORDER_PHONE_LIMIT,
       );
 
-  if (!phoneAllowed) {
+  const returning =
+    !phoneAllowed &&
+    !useFixture &&
+    (await hasOpenOrder(parsed.funnelId, normalizedPhone)) &&
+    (await hitPostgresRateLimit(
+      `${phoneKey}:return`,
+      ORDER_PHONE_WINDOW_SEC,
+      ORDER_PHONE_RETURN_LIMIT,
+    ));
+
+  if (!phoneAllowed && !returning) {
     await recordLeadGuard("rejected:phone_limit", { funnelId: parsed.funnelId });
-    throw new RateLimitError(t("errors.rateLimited"), ORDER_PHONE_WINDOW_SEC);
+    throw new RateLimitError(t("errors.phoneLimited"), ORDER_PHONE_WINDOW_SEC);
   }
 
   // E2E fixture rejimi (production'da hech qachon ishlamaydi)
@@ -286,8 +323,9 @@ export async function createLeadOrder(
   const publicToken = randomBytes(32).toString("base64url");
 
   // 8. create_lead_order RPC (narx va product_id bazadan olinadi)
+  //    Limitdan oshgan xaridorga return_lead_order: faqat bor buyurtma, yangisi ochilsa bekor bo'ladi
   const { data: rpcData, error: rpcError } = await db.rpc(
-    "create_lead_order",
+    returning ? "return_lead_order" : "create_lead_order",
     {
       p_workspace_id: funnel.workspace_id,
       p_funnel_id: funnel.id,
@@ -313,6 +351,13 @@ export async function createLeadOrder(
     },
   );
 
+  if (rpcError?.message.includes("PHONE_LIMIT")) {
+    await recordLeadGuard("rejected:phone_limit", {
+      funnelId: funnel.id,
+      workspaceId: funnel.workspace_id,
+    });
+    throw new RateLimitError(t("errors.phoneLimited"), ORDER_PHONE_WINDOW_SEC);
+  }
   if (rpcError) {
     await recordLeadGuard(
       rpcError.message.includes("FUNNEL_INACTIVE")

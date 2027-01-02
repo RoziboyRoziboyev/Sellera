@@ -97,6 +97,7 @@ export function CheckoutClient({
   const [region, setRegion] = useState<string>(initialRegion ?? "");
   const [district, setDistrict] = useState<string>(initialDistrict ?? "");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<"region" | "district" | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigatedRef = useRef(false);
   useResetOnReturn(() => {
@@ -135,6 +136,12 @@ export function CheckoutClient({
       });
   }, [token, subtotalTiyin, metaCurrency]);
 
+  const failField = (field: "region" | "district", text: string) => {
+    setErrorMessage(text);
+    setErrorField(field);
+    document.getElementById(`checkout-${field}`)?.focus();
+  };
+
   const handleRegionChange = (value: string | null) => {
     const nextRegion = value ?? "";
     setRegion(nextRegion);
@@ -151,17 +158,18 @@ export function CheckoutClient({
     event.preventDefault();
     if (submittingRef.current || !selectedMethod) return;
     setErrorMessage(null);
+    setErrorField(null);
 
     const requiresAddress =
       selectedMethod === "cod" || selectedMethod === "atmos_prepay";
 
     if (requiresAddress) {
       if (!region.trim()) {
-        setErrorMessage(t("checkout.regionRequired"));
+        failField("region", t("checkout.regionRequired"));
         return;
       }
       if (!district.trim()) {
-        setErrorMessage(t("checkout.districtRequired"));
+        failField("district", t("checkout.districtRequired"));
         return;
       }
     }
@@ -464,6 +472,8 @@ export function CheckoutClient({
                     <SelectTrigger
                       id="checkout-region"
                       data-testid="region-select"
+                      aria-invalid={errorField === "region" && Boolean(errorMessage)}
+                      aria-describedby={errorField === "region" && errorMessage ? "checkout-region-error" : undefined}
                       className="!h-12 w-full rounded-xl bg-white text-base"
                     >
                       <SelectValue placeholder={t("checkout.regionPlaceholder")} />
@@ -476,6 +486,11 @@ export function CheckoutClient({
                       ))}
                     </SelectContent>
                   </Select>
+                  {errorMessage && errorField === "region" && (
+                    <p id="checkout-region-error" role="alert" className="text-sm font-medium text-rose-700">
+                      {errorMessage}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
@@ -493,6 +508,8 @@ export function CheckoutClient({
                     <SelectTrigger
                       id="checkout-district"
                       data-testid="district-select"
+                      aria-invalid={errorField === "district" && Boolean(errorMessage)}
+                      aria-describedby={errorField === "district" && errorMessage ? "checkout-district-error" : undefined}
                       className="!h-12 w-full rounded-xl bg-white text-base"
                     >
                       <SelectValue
@@ -507,6 +524,11 @@ export function CheckoutClient({
                       ))}
                     </SelectContent>
                   </Select>
+                  {errorMessage && errorField === "district" && (
+                    <p id="checkout-district-error" role="alert" className="text-sm font-medium text-rose-700">
+                      {errorMessage}
+                    </p>
+                  )}
                 </div>
               </Card>
     ) : null;
@@ -595,7 +617,7 @@ export function CheckoutClient({
                 </span>
               </div>
 
-              {errorMessage && (
+              {errorMessage && errorField === null && (
                 <div
                   role="alert"
                   className="rounded-lg bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 space-y-2"
