@@ -42,7 +42,7 @@ export default function MaxfiylikPage() {
             yig&apos;iladi:
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>Ism va telefon raqamingiz;</li>
+            <li>Ism va telefon raqamingiz (saytdagi yoki Facebook&apos;dagi forma orqali);</li>
             <li>Yetkazib berish manzili (viloyat, tuman va ko&apos;cha/uy manzili);</li>
             <li>Texnik ma&apos;lumotlar: IP-manzil, brauzer va qurilma turi (User-Agent);</li>
             <li>
@@ -90,6 +90,13 @@ export default function MaxfiylikPage() {
               &laquo;boshqa qo&apos;ng&apos;iroq qilmang&raquo; deyishingiz mumkin;
             </li>
             <li>
+              <strong>Pochta xizmati:</strong> mahsulotni yetkazish uchun ism, telefon va manzil;
+            </li>
+            <li>
+              <strong>Sotuvchining CRM tizimi:</strong> sotuvchi ulagan bo&apos;lsa, buyurtma
+              ma&apos;lumotlari;
+            </li>
+            <li>
               <strong>Sentry:</strong> xatolar haqida texnik ma&apos;lumot, shaxsiy
               ma&apos;lumotlarsiz (EI serverlari);
             </li>
@@ -111,10 +118,13 @@ export default function MaxfiylikPage() {
 
         <section>
           <h2 className="text-lg font-semibold text-slate-900">5. Saqlash muddati</h2>
-          <p className="mt-2">
-            Buyurtma va to&apos;lov ma&apos;lumotlari buyurtmani bajarish, nizolarni hal qilish va
-            qonunchilik talablariga rioya qilish uchun zarur bo&apos;lgan muddat davomida saqlanadi.
-          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>Buyurtma va to&apos;lov ma&apos;lumotlari: buyurtmani bajarish, nizolarni hal qilish va qonun talab qilgan muddat davomida;</li>
+            <li>IP-manzil, brauzer ma&apos;lumoti va reklama identifikatorlari: ko&apos;pi bilan 180 kun, odatda 45 kun;</li>
+            <li>buyurtmaga aylanmagan Facebook forma arizalari: 30 kun;</li>
+            <li>AI yordamchi bilan suhbat matni: buyurtma bilan birga saqlanadi, siz so&apos;rasangiz o&apos;chiriladi;</li>
+            <li>texnik jurnallar: 30 kundan 1 yilgacha.</li>
+          </ul>
         </section>
 
         <section>
@@ -127,7 +137,14 @@ export default function MaxfiylikPage() {
         </section>
 
         <section>
-          <h2 className="text-lg font-semibold text-slate-900">7. Aloqa va rekvizitlar</h2>
+          <h2 className="text-lg font-semibold text-slate-900">7. Sotuvchilar ma&apos;lumotlari</h2>
+          <p className="mt-2">
+            Do&apos;kon ochgan sotuvchidan ism, do&apos;kon nomi, email, telefon raqami va Telegram akkaunti identifikatori olinadi. Ular kabinetga kirish, parolni tiklash, xizmat haqida xabar berish va hisob-kitob uchun ishlatiladi. Operatorlardan faqat email olinadi. Kabinetdagi amallar kim qilgani bilan jurnalga yoziladi.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-lg font-semibold text-slate-900">8. Aloqa va rekvizitlar</h2>
           <dl className="mt-2 space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
             <div>
               <dt className="inline font-medium text-slate-700">Tashkilot nomi: </dt>

@@ -26,7 +26,7 @@ test.describe("M9 — Production tayyorgarligi", () => {
     await expect(
       page.getByRole("heading", { name: /Ommaviy oferta/i }),
     ).toBeVisible();
-    await expect(page.getByText("250 000 so'm / oy")).toBeVisible();
+    await expect(page.getByText("oyiga 250 000 so'm")).toBeVisible();
   });
 
   test("landing footer'dan /maxfiylik va xarid shartlari havolalari ishlaydi", async ({
