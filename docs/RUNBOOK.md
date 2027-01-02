@@ -693,7 +693,7 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 1. Kampaniya, ad set va e'lon bo'yicha: lid, tasdiqlangan, yetkazilgan, qaytgan, bekor va yetkazilgan summa. Manba faqat `orders`, Meta'dan so'ralmaydi.
 2. Reklama nomi ko'rinishi uchun `/kabinet/ulanishlar` dagi URL parametrlari Ads Manager'da e'lonning "URL parameters" maydoniga qo'yiladi. Belgisiz lidlar alohida qatorda.
 3. Davr lid kelgan kun bo'yicha. Yetkazish foizi = yetkazilgan / (yetkazilgan + qaytgan).
-4. Reklama xarajati, CPL va bitta sotuv narxi hozircha yo'q: Meta Marketing API (`ads_read`) kerak.
+4. Reklama xarajati qo'lda kiritiladi ("Reklama xarajatlarini hisoblash"): bitta lid, tasdiq va yetkazish narxi, ROAS shu zahoti chiqadi. Kiritilgan son saqlanmaydi, pilot qaydnomasiga alohida yozing. Meta'dan avtomatik olish yo'q.
 
 ## 29. Ro'yxatdan o'tish, sinov muddati va tariflar (M32 PR-A, `0026_m32a_signup_trial.sql`)
 
