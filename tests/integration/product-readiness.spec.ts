@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { APP_URL } from "./env";
 import { createShop, exec, login, newBuyer, newPhone, sql } from "./helpers";
 
 // 1x1 PNG
@@ -69,6 +70,19 @@ test("egasi: qoralama → xatolar o'z joyida → oldindan ko'rish → yoqish →
   await save(page);
   await expect(page.locator("#ed-old-error")).toContainText("Eski narx");
   await page.locator("#ed-old").fill("");
+
+  // Yig'ilgan bo'limdagi maydon: bo'sh joydan iborat afzallik brauzerdan o'tadi, serverdan o'tmaydi
+  const benefits = page.locator("details", { hasText: "Afzalliklari" });
+  await benefits.locator("summary").click();
+  await benefits.getByRole("button", { name: "Afzallik qo'shish" }).click();
+  const last = benefits.locator("input[id$='-t']").last();
+  const id = (await last.getAttribute("id"))!;
+  await last.fill("  ");
+  await page.locator(`#${id.replace(/-t$/, "-x")}`).fill("Matn");
+  await save(page);
+  await expect(page.locator(`#${id}-error`)).toHaveText("Bo'sh qolmasin");
+  await expect(last).toBeFocused();
+  await last.fill("Issiq saqlaydi");
   await save(page);
   await expect(page.getByText("Saqlandi", { exact: true })).toBeVisible();
   expect(await sideScroll(page)).toBeLessThanOrEqual(0);
@@ -131,7 +145,7 @@ test("operator mahsulot sahifasini ocholmaydi va o'zgartira olmaydi", async ({ b
     await expect(page).toHaveURL(/\/kabinet\/buyurtmalar$/);
   }
   const upload = await operator.request.post("/api/kabinet/upload", {
-    headers: { origin: "http://localhost:3100" },
+    headers: { origin: APP_URL },
     multipart: { funnelId: shop.funnelId, file: { name: "a.png", mimeType: "image/png", buffer: PNG } },
   });
   expect(upload.status()).toBe(401);

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { shrinkImage } from "@/lib/image-resize";
+import { findInvalidField, type InvalidEditorField } from "@/lib/seller/editor-fields";
 import {
   saveSellerFunnelAction,
   setSellerFunnelActiveAction,
@@ -88,44 +89,7 @@ function Section({
 }
 
 /** Server rad etgan maydon: xato matni shu maydon ostida chiqadi. */
-const InvalidField = createContext<{ id: string; text: string } | null>(null);
-
-const FIELD_IDS: Record<string, string> = {
-  productName: "ed-name",
-  slug: "ed-slug",
-  deliveryFeeSoum: "ed-delivery",
-  oldPriceSoum: "ed-old",
-  headline: "ed-headline",
-  subheadline: "ed-sub",
-  deliveryInfo: "ed-dinfo",
-  ctaText: "ed-cta",
-  videoUrl: "ed-video",
-  countdownEndsAtLocal: "ed-cd",
-  mxikCode: "ed-mxik",
-  prepayAmountSoum: "ed-prepayAmountSoum",
-  "seller.returnPolicy": "ed-s-return",
-};
-const OFFER_FIELDS: Record<string, string> = {
-  title: "title",
-  quantity: "qty",
-  priceSoum: "price",
-  badge: "badge",
-};
-
-function invalidFieldOf(errors: Record<string, string> | undefined) {
-  for (const [key, text] of Object.entries(errors ?? {})) {
-    const [group, index, name] = key.split(".");
-    const id =
-      FIELD_IDS[key] ??
-      (group === "seller"
-        ? `ed-s-${index}`
-        : group === "offers" && name
-          ? `of-${index}-${OFFER_FIELDS[name]}`
-          : null);
-    if (id) return { id, text };
-  }
-  return null;
-}
+const InvalidField = createContext<InvalidEditorField | null>(null);
 
 function Field({
   id,
@@ -199,7 +163,7 @@ export function FunnelEditor({
   const [uploading, setUploading] = useState(false);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [invalid, setInvalid] = useState<{ id: string; text: string } | null>(null);
+  const [invalid, setInvalid] = useState<InvalidEditorField | null>(null);
   const [priceWarning, setPriceWarning] = useState(false);
   const [pending, startTransition] = useTransition();
   const [action, setAction] = useState<"save" | "status">("save");
@@ -253,7 +217,7 @@ export function FunnelEditor({
           if (res.code === "CONFIRM_OPEN_ORDERS") setPriceWarning(true);
           else {
             setMessage({ ok: false, text: res.error });
-            setInvalid(invalidFieldOf(res.fieldErrors));
+            setInvalid(findInvalidField(res.fieldErrors, (id) => document.getElementById(id) !== null));
           }
           return;
         }
