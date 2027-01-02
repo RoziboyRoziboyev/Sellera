@@ -161,7 +161,7 @@ npm run funnel:content:prod -- --dir pilots/namuna --prod
    - `PageView` va `ViewContent` (landing sahifasidan USD qiymat bilan);
    - `Lead` (**Browser** va **Server** dan bir xil `event_id` va USD qiymat bilan kelib, **"Deduplicated"** holatiga o'tishi);
    - `InitiateCheckout` (checkout sahifasida Browser + Server);
-   - `Purchase` (faqat `paid` onlayn to'lovda; COD buyurtmada yuborilmaydi).
+   - `Purchase`: to'liq onlayn to'lovda darhol (Browser + Server); COD'da buyurtma berilganda emas, operator "Yetkazildi"ni bosganda (faqat Server). Jadval: `docs/M61-meta-hodisalar.md`.
 
 ### Meta'ni ulash va USD kursini yangilash
 Meta reklama kabinetida event qiymatlari USD da yuboriladi (bazadagi narxlar esa so'm/tiyinda qoladi):

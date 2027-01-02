@@ -55,6 +55,7 @@ async function ResultServerContent({ params, searchParams }: ResultPageProps) {
         offerTitle={order.offer.title}
         initialStage={order.stage}
         initialPaymentStatus={order.paymentStatus}
+        paymentMethod={order.paymentMethod}
         initialPaidTiyin={order.paidTiyin.toString()}
         initialTotalTiyin={order.totalTiyin.toString()}
         orderNumber={order.number}

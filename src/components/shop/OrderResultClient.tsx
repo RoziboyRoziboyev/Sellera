@@ -10,6 +10,7 @@ import {
   type MetaPixelCurrency,
 } from "@/lib/integrations/meta-currency";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
+import type { PaymentMethod } from "@/lib/orders/pricing";
 import type { OrderStage, PaymentStatus } from "@/lib/orders/transitions";
 
 interface OrderResultClientProps {
@@ -22,6 +23,7 @@ interface OrderResultClientProps {
   offerTitle: string;
   initialStage: OrderStage;
   initialPaymentStatus: PaymentStatus;
+  paymentMethod: PaymentMethod | null;
   initialPaidTiyin: string;
   initialTotalTiyin: string;
   orderNumber: number;
@@ -42,6 +44,7 @@ export function OrderResultClient({
   offerTitle,
   initialStage,
   initialPaymentStatus,
+  paymentMethod,
   initialPaidTiyin,
   initialTotalTiyin,
   orderNumber,
@@ -105,13 +108,15 @@ export function OrderResultClient({
   }, [isPendingStage, timedOut, token]);
 
   useEffect(() => {
-    if (paymentStatus !== "paid") return;
+    // COD (va predoplata qoldig'i) yetkazilganda ham "paid" bo'ladi, lekin u sotuvni server yuborgan.
+    // Meta bir xil event_id'ni 48 soatgina birlashtiradi: kech ochilgan sahifa sotuvni ikkilantirardi.
+    if (paymentStatus !== "paid" || paymentMethod !== "atmos_full") return;
 
     const storageKey = `sellera_px_purchase:${orderId}`;
     try {
-      if (window.sessionStorage.getItem(storageKey)) return;
+      if (window.localStorage.getItem(storageKey)) return;
     } catch {
-      // sessionStorage bloklangan bo'lsa ham davom etamiz
+      // localStorage bloklangan bo'lsa ham davom etamiz
     }
 
     const monetaryParams = buildPixelMonetaryParams(
@@ -135,7 +140,7 @@ export function OrderResultClient({
         { eventID: `${orderId}:Purchase` },
       );
       try {
-        window.sessionStorage.setItem(storageKey, "1");
+        window.localStorage.setItem(storageKey, "1");
       } catch {
         // E'tiborsiz
       }
@@ -158,7 +163,7 @@ export function OrderResultClient({
       window.clearInterval(checkInterval);
       window.clearTimeout(stopTimeout);
     };
-  }, [metaCurrency, orderId, paymentStatus, productId, totalTiyin]);
+  }, [metaCurrency, orderId, paymentMethod, paymentStatus, productId, totalTiyin]);
 
   const total = parseDbTiyin(totalTiyin);
   const paid = parseDbTiyin(paidTiyin);
