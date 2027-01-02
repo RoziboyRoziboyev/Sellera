@@ -140,6 +140,7 @@ export function FunnelSettingsForm({
 
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const offersError = Object.entries(fieldErrors).find(([key]) => key.split(".")[0] === "offers")?.[1];
   const [confirmWarnings, setConfirmWarnings] = useState<string[] | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -500,8 +501,8 @@ export function FunnelSettingsForm({
           </Button>
         </div>
 
-        {fieldErrors.offers ? (
-          <p className="text-xs text-red-600">{fieldErrors.offers}</p>
+        {offersError ? (
+          <p className="text-xs text-red-600">{offersError}</p>
         ) : null}
 
         <div className="space-y-3">

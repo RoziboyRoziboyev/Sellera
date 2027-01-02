@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { createContext, use, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, ImagePlus, Trash2 } from "lucide-react";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { shrinkImage } from "@/lib/image-resize";
+import { findInvalidField, type InvalidEditorField } from "@/lib/seller/editor-fields";
 import {
   saveSellerFunnelAction,
   setSellerFunnelActiveAction,
@@ -87,6 +88,9 @@ function Section({
   );
 }
 
+/** Server rad etgan maydon: xato matni shu maydon ostida chiqadi. */
+const InvalidField = createContext<InvalidEditorField | null>(null);
+
 function Field({
   id,
   label,
@@ -98,10 +102,16 @@ function Field({
   hint?: string;
   children: React.ReactNode;
 }) {
+  const invalid = use(InvalidField);
   return (
     <div className="min-w-0 space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
       {children}
+      {invalid?.id === id ? (
+        <p id={`${id}-error`} className="text-sm text-red-700">
+          {invalid.text}
+        </p>
+      ) : null}
       {hint ? <p className="text-xs text-slate-500">{hint}</p> : null}
     </div>
   );
@@ -151,20 +161,37 @@ export function FunnelEditor({
   const [justActivated, setJustActivated] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadErrors, setUploadErrors] = useState<string[]>([]);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [invalid, setInvalid] = useState<InvalidEditorField | null>(null);
   const [priceWarning, setPriceWarning] = useState(false);
   const [pending, startTransition] = useTransition();
   const [action, setAction] = useState<"save" | "status">("save");
+
+  useEffect(() => {
+    const field = invalid ? document.getElementById(invalid.id) : null;
+    if (!field) return;
+    field.closest("details")?.setAttribute("open", "");
+    field.setAttribute("aria-invalid", "true");
+    field.setAttribute("aria-describedby", `${field.id}-error`);
+    field.focus();
+    return () => {
+      field.removeAttribute("aria-invalid");
+      field.removeAttribute("aria-describedby");
+    };
+  }, [invalid]);
 
   function update(patch: Partial<EditorValues>) {
     setValues((prev) => ({ ...prev, ...patch }));
     setDirty(true);
     setMessage(null);
+    setInvalid(null);
   }
 
   function save(confirmOpenPriceChange = false) {
     setAction("save");
     setMessage(null);
+    setInvalid(null);
     setPriceWarning(false);
     startTransition(async () => {
       try {
@@ -188,7 +215,10 @@ export function FunnelEditor({
         });
         if (!res.ok) {
           if (res.code === "CONFIRM_OPEN_ORDERS") setPriceWarning(true);
-          else setMessage({ ok: false, text: res.error });
+          else {
+            setMessage({ ok: false, text: res.error });
+            setInvalid(findInvalidField(res.fieldErrors, (id) => document.getElementById(id) !== null));
+          }
           return;
         }
         updatedAt.current = res.updatedAt;
@@ -230,9 +260,12 @@ export function FunnelEditor({
   async function addImages(files: FileList | null) {
     if (!files?.length) return;
     setUploading(true);
+    setUploadErrors([]);
     setMessage(null);
-    try {
-      for (const file of Array.from(files)) {
+    // Bitta yaroqsiz rasm qolganlarini to'xtatmaydi; qaysi fayl o'tmagani aytiladi
+    const failed: string[] = [];
+    for (const file of Array.from(files)) {
+      try {
         const body = new FormData();
         body.append("funnelId", funnelId);
         body.append("file", await shrinkImage(file));
@@ -240,19 +273,20 @@ export function FunnelEditor({
         const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
         const url = data.url;
         if (!res.ok || !url) {
-          setMessage({ ok: false, text: data.error ?? labels.images.failed });
-          return;
+          failed.push(`${file.name}: ${data.error ?? labels.images.failed}`);
+          if (res.status === 401 || res.status === 429) break;
+          continue;
         }
         setValues((prev) =>
           prev.images.includes(url) ? prev : { ...prev, images: [...prev.images, url] },
         );
         setDirty(true);
+      } catch {
+        failed.push(`${file.name}: ${labels.images.failed}`);
       }
-    } catch {
-      setMessage({ ok: false, text: labels.images.failed });
-    } finally {
-      setUploading(false);
     }
+    setUploadErrors(failed);
+    setUploading(false);
   }
 
   function moveImage(from: number, to: number) {
@@ -264,8 +298,12 @@ export function FunnelEditor({
 
   const slugLocked = status !== "draft";
   const isActive = status === "active";
+  const missingSeller = (["legalName", "phone", "address", "email", "returnPolicy"] as const)
+    .filter((key) => !values.seller[key].trim())
+    .map((key) => labels.sellerInfo[key]);
 
   return (
+    <InvalidField value={invalid}>
     <div className="space-y-4 pb-24">
       <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <p
@@ -281,6 +319,9 @@ export function FunnelEditor({
               {needs.map((need) => (
                 <li key={need}>
                   {labels.need[need]}
+                  {need === "seller" && missingSeller.length > 0
+                    ? `: ${missingSeller.join(", ")}`
+                    : null}
                 </li>
               ))}
             </ul>
@@ -596,6 +637,13 @@ export function FunnelEditor({
               </li>
             ) : null}
           </ul>
+          {uploadErrors.length > 0 ? (
+            <ul role="alert" className="space-y-1 text-sm break-words text-red-700">
+              {uploadErrors.map((text, i) => (
+                <li key={i}>{text}</li>
+              ))}
+            </ul>
+          ) : null}
         </Section>
 
         <Section title={labels.texts.title}>
@@ -975,5 +1023,6 @@ export function FunnelEditor({
         </div>
       </form>
     </div>
+    </InvalidField>
   );
 }

@@ -30,6 +30,7 @@ import {
   type MutationFailure,
 } from "@/lib/integrations/mutation-types";
 import { slugifyName, withSlugSuffix } from "@/lib/signup/slug";
+import { editorErrorText } from "./editor-fields";
 import { tSeller } from "./i18n";
 
 /** Sotuvchi formasi. `workspaceId` va tekshirilgan sharh belgisi bu yerda ATAYLAB yo'q. */
@@ -247,7 +248,7 @@ export async function saveSellerFunnel(
   | { ok: true; oldSlug: string; slug: string; updatedAt: string; needs: SellerFunnelNeed[] }
   | MutationFailure
 > {
-  const parsed = sellerFunnelFormSchema.safeParse(rawInput);
+  const parsed = sellerFunnelFormSchema.safeParse(rawInput, { error: editorErrorText });
   if (!parsed.success) {
     const { fieldErrors } = formatZodErrors(parsed.error.issues);
     const section = SECTION_BY_FIELD[String(parsed.error.issues[0]?.path[0])] ?? "extra";
@@ -321,7 +322,7 @@ export async function saveSellerFunnel(
     seller: sellerInfo.data,
   };
   // Mazmun xatosi narx saqlangandan KEYIN chiqmasin: avval ikkalasi ham tekshiriladi
-  const contentCheck = funnelContentInputSchema.safeParse(rawContent);
+  const contentCheck = funnelContentInputSchema.safeParse(rawContent, { error: editorErrorText });
   if (!contentCheck.success) {
     const { fieldErrors } = formatZodErrors(contentCheck.error.issues);
     return invalid("Afzallik, sharh va savollarda bo'sh maydon qolmasin", fieldErrors);
