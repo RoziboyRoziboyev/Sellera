@@ -9,9 +9,9 @@ import {
   CANCEL_REASONS,
   getCancelReasonLabel,
 } from "@/lib/orders/cancel-reasons";
-import { getRefundDueTiyin } from "@/lib/orders/refund-due";
 import type { CustomerOrderHistory } from "@/lib/orders/history";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
+import { getCashDueTiyin, getRefundDueTiyin } from "@/lib/orders/refund-due";
 import {
   display as displayPhone,
   ERASED_CUSTOMER_NAME,
@@ -371,7 +371,8 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
   }
   if (paidTiyin > 0n && paidTiyin < totalTiyin) {
     moneyNotes.push(`to'landi ${formatMoney(paidTiyin)}`);
-    moneyNotes.push(`qoldiq ${formatMoney(totalTiyin - paidTiyin)}`);
+    const cashDue = getCashDueTiyin({ ...input, paidTiyin });
+    if (cashDue > 0n) moneyNotes.push(`qoldiq ${formatMoney(cashDue)}`);
   }
   if (moneyNotes.length > 0) {
     moneyLine += ` (${escapeHtml(moneyNotes.join(" · "))})`;

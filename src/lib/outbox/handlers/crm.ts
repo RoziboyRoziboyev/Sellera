@@ -6,6 +6,7 @@ import {
   type LookupAllFn,
 } from "@/lib/integrations/crm-webhook";
 import { parseDbTiyin } from "@/lib/money";
+import { getCashDueTiyin } from "@/lib/orders/refund-due";
 import type {
   OutboxHandlerResult,
   OutboxRow,
@@ -254,15 +255,7 @@ function buildOrderPayload(
 ) {
   const totalTiyin = parseDbTiyin(order.totalTiyin);
   const paidTiyin = parseDbTiyin(order.paidTiyin);
-  const codTiyin =
-    order.paymentStatus === "paid" ||
-    order.paymentStatus === "refunded" ||
-    order.fulfillmentStatus === "cancelled" ||
-    order.fulfillmentStatus === "returned"
-      ? 0n
-      : totalTiyin > paidTiyin
-        ? totalTiyin - paidTiyin
-        : 0n;
+  const codTiyin = getCashDueTiyin(order);
 
   return {
     event,

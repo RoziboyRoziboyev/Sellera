@@ -55,6 +55,7 @@ import {
   type DailyOrderPoint,
 } from "@/lib/orders/daily-stats";
 import { isVisibleOrderEvent } from "@/lib/orders/events";
+import { getCashDueTiyin, getRefundDueTiyin } from "@/lib/orders/refund-due";
 import {
   format as formatMoney,
   parseDbTiyin,
@@ -471,7 +472,11 @@ export interface AdminOrderDetailData {
     totalFormatted: string;
     prepayFormatted: string;
     paidFormatted: string;
+    /** Mijozdan hali undiriladi: yopilgan buyurtmada 0 */
     codFormatted: string;
+    /** Sotuvchi qo'lda qayd qilgan qaytarish; yo'q bo'lsa null */
+    refundedFormatted: string | null;
+    refundDueFormatted: string | null;
   };
   customerHistory: CustomerOrderHistory | null;
   events: Array<{
@@ -568,6 +573,8 @@ export async function getAdminOrderDetail(
         prepayFormatted: "0 so'm",
         paidFormatted: match.payment === "paid" ? "229 000 so'm" : "0 so'm",
         codFormatted: match.payment === "paid" ? "0 so'm" : "229 000 so'm",
+        refundedFormatted: null,
+        refundDueFormatted: null,
       },
       customerHistory:
         orderNumber === 1001
@@ -585,7 +592,7 @@ export async function getAdminOrderDetail(
   const { data: orderRow, error: orderErr } = await db
     .from("orders")
     .select(
-      "id, number, workspace_id, customer_id, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, cod_tiyin, stage, payment_status, fulfillment_status, payment_method, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, customer_name, customer_phone, region, district, address, customer_comment, utm_source, utm_medium, utm_campaign, utm_content, utm_term, workspaces(name, slug), products(name), funnels(slug), funnel_offers(title)",
+      "id, number, workspace_id, customer_id, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, manual_refund_tiyin, stage, payment_status, fulfillment_status, payment_method, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, customer_name, customer_phone, region, district, address, customer_comment, utm_source, utm_medium, utm_campaign, utm_content, utm_term, workspaces(name, slug), products(name), funnels(slug), funnel_offers(title)",
     )
     .eq("number", orderNumber)
     .maybeSingle();
@@ -668,6 +675,15 @@ export async function getAdminOrderDetail(
   const locParts = [orderRow.region, orderRow.district]
     .filter(Boolean)
     .map(String);
+  const moneyState = {
+    fulfillmentStatus: String(orderRow.fulfillment_status),
+    paymentStatus: String(orderRow.payment_status),
+    totalTiyin: orderRow.total_tiyin as string | number,
+    paidTiyin: orderRow.paid_tiyin as string | number,
+    manualRefundTiyin: (orderRow.manual_refund_tiyin ?? 0) as string | number,
+  };
+  const refunded = parseDbTiyin(moneyState.manualRefundTiyin);
+  const refundDue = getRefundDueTiyin(moneyState);
   return {
     order: {
       id: orderId,
@@ -730,9 +746,9 @@ export async function getAdminOrderDetail(
       paidFormatted: formatMoney(
         parseDbTiyin(orderRow.paid_tiyin as string | number | null),
       ),
-      codFormatted: formatMoney(
-        parseDbTiyin(orderRow.cod_tiyin as string | number | null),
-      ),
+      codFormatted: formatMoney(getCashDueTiyin(moneyState)),
+      refundedFormatted: refunded > 0n ? formatMoney(refunded) : null,
+      refundDueFormatted: refundDue > 0n ? formatMoney(refundDue) : null,
     },
     customerHistory,
     events: (eventsRes.data ?? [])

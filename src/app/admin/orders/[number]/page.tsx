@@ -21,6 +21,7 @@ import { isOpenPochtaShipmentState } from "@/lib/integrations/oson-pochta-shipme
 import { getAdminOrderDetail } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
+import { format as formatMoney, parseDbTiyin } from "@/lib/money";
 import { tAdmin } from "@/lib/admin/i18n";
 import { getCancelReasonLabel } from "@/lib/orders/cancel-reasons";
 
@@ -281,6 +282,18 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
               <span className="text-slate-500">{tAdmin("admin.orderDetail.cod")}</span>
               <span className="tabular-nums font-medium">{order.codFormatted}</span>
             </div>
+            {order.refundedFormatted ? (
+              <div className="flex justify-between">
+                <span className="text-slate-500">{tAdmin("admin.orderDetail.refunded")}</span>
+                <span className="tabular-nums">{order.refundedFormatted}</span>
+              </div>
+            ) : null}
+            {order.refundDueFormatted ? (
+              <div className="flex justify-between">
+                <span className="text-slate-500">{tAdmin("admin.orderDetail.refundDue")}</span>
+                <span className="tabular-nums font-medium text-amber-800">{order.refundDueFormatted}</span>
+              </div>
+            ) : null}
             <div className="flex justify-between border-t border-slate-100 pt-2">
               <span className="text-slate-500">{tAdmin("admin.orders.columns.method")}</span>
               <PaymentMethodLabel value={order.paymentMethod} />
@@ -441,7 +454,9 @@ async function OrderDetailContent({ params }: AdminOrderDetailPageProps) {
                                 tAdmin(`admin.orderDetail.addressFields.${field}`),
                               )
                               .join(", ") || "—"
-                          : `${ev.fromValue ?? "—"} → ${ev.toValue ?? "—"}`}
+                          : ev.type === "manual_refund"
+                            ? `${formatMoney(parseDbTiyin(ev.fromValue))} → ${formatMoney(parseDbTiyin(ev.toValue))}`
+                            : `${ev.fromValue ?? "—"} → ${ev.toValue ?? "—"}`}
                       </td>
                       <td className="py-2 pl-2 font-mono text-slate-600">
                         {ev.actor}

@@ -387,28 +387,15 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
    - Xaridor mahsulotni olib pulini to'lagach **📬 Yetkazildi** tugmasini **30 soniya ichida 2 marta** bosing (1-bosish tasdiq so'raydi, 2-bosish yakunlaydi).
    - Xaridor mahsulotni qaytarsa **↩️ Qaytdi** tugmasini **30 soniya ichida 2 marta** bosing.
    - `Yetkazildi` va `Qaytdi` yakuniy holatlar — ortga qaytarib bo'lmaydi.
-2. **Xato `delivered` ni tuzatish (faqat asoschi, SQL):**
-   - Eslatma: Meta CAPI'ga `Purchase` allaqachon ketgan bo'lsa, uni Meta tomondan o'chirib bo'lmaydi.
-   ```sql
-   -- 1) Buyurtma va naqd to'lovni tekshiring
-   select id, number, fulfillment_status, payment_status, total_tiyin, paid_tiyin
-   from public.orders where number = <ORDER_NUMBER>;
-
-   -- 2) Zarur bo'lsa, naqd to'lovni o'chirib buyurtmani shipped ga qaytaring (bitta tranzaksiya)
-   begin;
-   delete from public.payments
-   where order_id = '<ORDER_UUID>' and provider = 'cash' and kind = 'cod_remainder';
-
-   update public.orders
-   set fulfillment_status = 'shipped',
-       delivered_at = null,
-       payment_status = case when paid_tiyin > 0 then 'partially_paid' else 'unpaid' end,
-       paid_tiyin = coalesce((select sum(amount_tiyin) from public.payments where order_id = '<ORDER_UUID>' and state = 'paid'), 0),
-       paid_at = null,
-       updated_at = now()
-   where id = '<ORDER_UUID>';
-   commit;
-   ```
+2. **Xato bosilgan "Yetkazildi" (qo'lda ko'rib chiqish, holat orqaga qaytarilmaydi):**
+   - **SQL bilan `orders` yoki `payments` ni o'zgartirmang, qatorni o'chirmang.** Naqd to'lov yozuvi, voqea tarixi, CRM va Meta bir-biriga zid bo'lib qoladi, Meta'dagi Purchase esa baribir qaytmaydi.
+   - **Aniqlash:** `/admin/orders/<raqam>` → voqealar: kim, qachon bosgan (`seller:<email>`, `telegram:`, `admin:` yoki `pochta:`). To'lovlar jadvalida `cash` yozuvi va summasi.
+   - **Tekshirish:** kuryer yoki pochtadan holatni so'rang. Mijoz haqiqatan olgan bo'lsa, hech narsa qilinmaydi.
+   - **Mijoz hali olmagan, keyin oladi:** buyurtma kabinetdagi izohiga "Xato bosilgan, <sana>da yetkaziladi" deb yozing. Yetkazilgach izohni yangilang.
+   - **Mijoz olmaydi, posilka qaytdi:** izohga "Xato yetkazilgan, aslida qaytdi" deb yozing. Yopiq pilot qaydnomasida shu raqamni "qaytgan" deb hisoblang, yetkazilgan summadan ayiring. Panel va Meta'da sotuv bo'lib qoladi: farq soni va summasini qaydnomaga yozing.
+   - **Mijozdan pul olingan va qaytarilishi kerak:** sotuvchi pulni o'zi qaytaradi. "Yetkazildi" buyurtmada qaytarish qaydi yopiq, shuning uchun summa va sana izohga yoziladi.
+   - **CRM:** 5crm yoki boshqa CRM'dagi bitimni sotuvchi qo'lda to'g'rilaydi.
+   - Oyiga 2 martadan ko'p takrorlansa, maxsus tuzatish amali (audit yozuvi bilan, yangi migratsiya) alohida vazifa sifatida rejalashtiriladi.
 3. **`0014` ni production'ga qo'llash va tekshirish:**
    - `supabase/migrations/0014_m16_cod_fulfillment.sql` ni SQL Editor'da ishga tushiring, so'ng tekshiring:
    ```sql
@@ -719,7 +706,7 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 
 - Sotuvchi buyurtmani kabinetda ham, Telegram'da ham boshqaradi; holat bitta.
 - Guruh ulanmagan do'konda yangi lid haqida push xabar yo'q: sotuvchi kabinetni ochib turishi kerak.
-- Kabinetdan "Yetkazildi" bosilsa pul olingan deb yoziladi va Meta'ga Purchase ketadi. Xato bosilgani ortga qaytmaydi (16-moduldagi tartib).
+- Kabinetdan "Yetkazildi" bosilsa pul olingan deb yoziladi va Meta'ga Purchase ketadi. Xato bosilgani ortga qaytmaydi: 15-bo'lim, 2-band.
 - Migratsiya merge'dan OLDIN qo'llanadi: yangi kod `operator_note` va `callback_at` ustunlarini so'raydi.
 
 ## 31. Forma lidlari (M34, `0028_m34_form_leads.sql`)
