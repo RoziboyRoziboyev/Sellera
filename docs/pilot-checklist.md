@@ -28,14 +28,16 @@ Yo'q narsa o'ylab topilmaydi. JSHSHIR va pasport raqami yozilmaydi.
 | Mobil COD sinovi: iPhone Safari | Asoschi | shu varaq | ☐ | |
 | Sinov buyurtmasi yakuniy summasi = sahifadagi narx + yetkazish | Asoschi | Kabinet → buyurtma | ☐ | |
 | "Pilotga tayyorlik" kartasida qizil yo'q | Asoschi | `/admin/sellers/<do'kon>` | ☐ | |
-| Kim qo'ng'iroq qiladi, soat nechadan nechagacha | Asoschi | Ism yopiq varaqda | ☐ | |
+| Kim qo'ng'iroq qiladi, soat nechadan nechagacha; u bo'lmasa kim (zaxira) | Asoschi | Ismlar yopiq varaqda | ☐ | |
 | Yangi lidni kim ko'rib turadi (Telegram yoki kabinet) | Operator | Telegram'siz do'konda bildirishnoma kelmaydi | ☐ | |
-| Kuzatuv: "Sellera ops" guruhi ulangan **yoki** kuniga 3 marta `/admin/health` va `/admin/pilot` | Asoschi | RUNBOOK 14, 35 | ☐ | |
+| Kuzatuv: "Sellera ops" guruhi ulangan **yoki** kuniga 3 marta `/admin/health` va `/admin/pilot` | Asoschi | RUNBOOK 14, 35. Kim va aniq soatlar: ____ / ____ / ____ | ☐ | |
 | Manba: reklama havolasi kabinetdan olingan, sinov lidida kampaniya ko'rinadi | Asoschi | Kabinet → Ulanishlar, Reklama | ☐ | |
-| Meta Pixel va CAPI ulangan (yoki ongli ravishda ulanmagan) | Asoschi | Tokenni faqat o'zi kabinetga kiritadi | ☐ | |
+| Meta qarori: **hozir** yoki **keyin** | Asoschi | Hozir: kalitni o'zi kabinetga kiritadi, keyin Events Manager → Test Events: Lead va InitiateCheckout bittadan, Purchase faqat "Yetkazildi" dan keyin bitta. Keyin: reklama havolasidagi belgilar (`utm_*`) qoladi, sarf har kuni 5-bo'limga qo'lda yoziladi | ☐ | |
 | Kunlik va umumiy sarf chegarasi | Asoschi | Ads Manager | kunlik ____ / jami ____ | |
 | #79 oferta va maxfiylik | Yurist | Ochiq. Yurist ko'rmaguncha qo'shilmaydi | ☐ | |
 | Sinov buyurtmalari yakunlangan, raqamlari yozilgan | Operator | Hisobdan chiqariladi | ☐ | |
+
+**Reklamaga ruxsat qoidasi:** yuqoridagi har qator ✅ bo'lsa yoki asoschi bo'sh qolganini sababi bilan yozgan bo'lsa. Ikki telefon, operator, kuzatuvchi va sarf chegarasi bo'sh qoldirilmaydi.
 
 **Ruxsat:** asoschi ____ · pilot boshlangan vaqt (Toshkent) ____ · sahifa ____
 
@@ -151,6 +153,8 @@ Har kuni bitta qator. Sarf saytda saqlanmaydi, faqat shu yerda qoladi.
 | Tasdiqlangan lid yo'qolgan | Xaridor "buyurtma berdim" deydi, kabinetda yo'q; `/admin/health` → Lid to'siqlari |
 | Boshqa do'kon ma'lumoti ko'rindi | Kabinet, Telegram guruhi, CRM |
 | Takroriy to'lov yoki noto'g'ri summa | Kabinetdagi undiruv ≠ sahifadagi summa, buyurtmada ikkita to'lov |
+| Operator kanali uzildi | Yangi lid 10 daqiqada hech kimga ko'rinmadi: Telegram jim, kabinetda operator yo'q; `/admin/health` → "Eng eski kutayotgan xabar yoshi" o'sib bormoqda |
+| Sarf chegarasiga yetdi | Ads Manager: kunlik yoki jami sarf 1-bo'limdagi songa yetdi |
 
 Bittasi bo'lsa ham:
 1. Darhol asoschiga xabar beriladi, trafikni to'xtatish tavsiya qilinadi. Reklamani **asoschi o'zi** to'xtatadi.
