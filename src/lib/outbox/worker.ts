@@ -521,6 +521,7 @@ async function processSingleRow(
   pochtaDeps?: PochtaHandlerDeps,
   agentDeps?: AgentHandlerDeps,
   deadlineMs?: number,
+  capiTimeoutMs?: number,
 ): Promise<"done" | "retried" | "dead"> {
   let res: OutboxHandlerResult;
   if (
@@ -533,6 +534,7 @@ async function processSingleRow(
     res = await handleCapiOutbox(row, {
       store: capiStore ?? createSupabaseCapiStore(),
       now,
+      timeoutMs: capiTimeoutMs,
     });
   } else if (
     row.topic === "pochta.geo" ||
@@ -681,8 +683,18 @@ function hasTimeFor(row: OutboxRow, leftMs: number): boolean {
 
 /** So'rov javobsiz shuncha kutgan bo'lsa xizmat osilgan. Tez qaytgan 429 yoki 500 bunga kirmaydi. */
 const HUNG_ROW_MS = 10_000;
-/** Ketma-ket shuncha marta osilsa, shu xizmatning qolgan xabarlari keyingi ishchiga qoladi. */
-const HUNG_ROWS_LIMIT = 2;
+/**
+ * Ketma-ket shuncha marta osilsa, shu xizmatning xabarlari bu yurishda boshqa olinmaydi. Karta shoshilinch: bitta
+ * tasodifiy kechikish uchun to'xtatilmaydi. Meta hodisasi 1-2 daqiqa kutsa zarari yo'q.
+ */
+const HUNG_ROWS_LIMIT: Record<string, number> = { telegram: 2, capi: 1 };
+/** Telegram osilib vaqtning yarmini yegan bo'lsa, Meta'ga shuncha beriladi: sog'lom bo'lsa yetadi. */
+const CAPI_SHORT_TIMEOUT_MS = 3_000;
+/** Pochta, GAPI yoki CRM'da tayyor xabar bo'lsa, katta Telegram navbati shu vaqtdan keyin ularga yo'l beradi. */
+const YIELD_TO_SERVICES_AFTER_MS = 35_000;
+
+/** Pochta va GAPI qatorining 6 soniyalik vaqti deyarli tugagan: server javob bermayapti. */
+const HUNG_SERVER_MS = 5_000;
 
 const POCHTA_MAX_SLICE_MS = 12_000;
 const POCHTA_MIN_CLAIM_BUDGET_MS = 7_000;
@@ -702,6 +714,8 @@ async function runIsolatedOutboxSlice(params: {
   maxSliceMs: number;
   minClaimBudgetMs: number;
   minRequestBudgetMs: number;
+  /** Hamma do'kon bitta serverga boradi: bittasi osilsa qolganlari ham osiladi. CRM'da har do'konniki alohida. */
+  sharedServer?: boolean;
   store: OutboxWorkerStore;
   now: () => number;
   runRow: (row: OutboxRow) => Promise<"done" | "retried" | "dead">;
@@ -730,15 +744,17 @@ async function runIsolatedOutboxSlice(params: {
   let retried = 0;
   let dead = 0;
   const failedWorkspaces = new Set<string>();
+  let serverHung = false;
 
   for (const row of rows) {
     // Shu do'konning oldingi qatori hozirgina yiqildi yoki so'rov va yozuvga vaqt yetmaydi: qator boshlanmaydi va bazaga
     // yozilmaydi. Qulfi 60 soniyada tugagach o'sha urinish soni bilan qaytadi, eskisi ham "dead" bo'lmaydi.
-    if (failedWorkspaces.has(row.workspace_id) || deadlineMs - params.now() <= params.minRequestBudgetMs) {
+    if (serverHung || failedWorkspaces.has(row.workspace_id) || deadlineMs - params.now() <= params.minRequestBudgetMs) {
       retried += 1;
       continue;
     }
 
+    const rowStartedAt = params.now();
     let outcome: "done" | "retried" | "dead";
     try {
       outcome = await params.runRow(row);
@@ -758,6 +774,7 @@ async function runIsolatedOutboxSlice(params: {
         outcome = "retried";
       }
     }
+    if (params.sharedServer && outcome !== "done" && params.now() - rowStartedAt >= HUNG_SERVER_MS) serverHung = true;
     if (outcome === "done") done += 1;
     else if (outcome === "dead") dead += 1;
     else {
@@ -820,9 +837,9 @@ export async function runOutboxWorker(options?: {
   }
 
   // Bitta do'konda yuzlab xabar yig'ilib qolsa ham boshqa do'konning xabari uning oxirini kutmaydi
-  const listDue = async (): Promise<number[]> => {
+  const listDue = async (topics: string[]): Promise<number[]> => {
     try {
-      return (await store.listDueInRounds?.([...SUPPORTED_OUTBOX_TOPICS])) ?? [];
+      return (await store.listDueInRounds?.(topics)) ?? [];
     } catch (err) {
       // Navbat tartibi aniqlanmasa ham xabarlar ketaversin: claim id tartibida oladi
       captureServerException(err, { tags: { source: "outbox", phase: "list_due" } });
@@ -834,13 +851,38 @@ export async function runOutboxWorker(options?: {
   // Oxirgi ro'yxatdan hech narsa olinmagan bo'lsa qayta o'qilmaydi: aks holda boshqa worker qulfidagi
   // xabarlar atrofida vaqt tugaguncha aylanib qolardik
   let listUseful = true;
-  // Telegram yoki Meta osilib qolsa butun vaqtni yeb, ikkinchisini va pochta, GAPI, CRM navbatini to'sib qo'yardi
+  // Telegram yoki Meta osilib qolsa butun vaqtni yeb, ikkinchisini va pochta, GAPI, CRM navbatini to'sib qo'yardi.
+  // To'xtatilgan xizmatning xabarlari qayta olinmaydi ham: 1 200 tasini qulflab chiqishning o'zi vaqtni tugatardi.
+  const serviceOf = (topic: string) => topic.split(".")[0];
   const hungInARow = new Map<string, number>();
+  const stopped = new Set<string>();
+  const noteRow = (topic: string, hung: boolean) => {
+    const service = serviceOf(topic);
+    hungInARow.set(service, hung ? (hungInARow.get(service) ?? 0) + 1 : 0);
+    const hanging = [...hungInARow].filter(([, times]) => times > 0).map(([name]) => name);
+    // Ikkalasi birga osilgan bo'lsa ikkinchi urinish kutilmaydi: qolgan navbatlarga vaqt yetmasdi
+    const both = new Set([...stopped, ...hanging]).size > 1;
+    for (const name of hanging) if (both || hungInARow.get(name)! >= (HUNG_ROWS_LIMIT[name] ?? 1)) stopped.add(name);
+  };
+
+  const serviceTopics = [
+    ...(options?.runPochta !== false ? SUPPORTED_POCHTA_OUTBOX_TOPICS : []),
+    ...(options?.runAgent !== false ? SUPPORTED_AGENT_OUTBOX_TOPICS : []),
+    ...(options?.runCrm !== false ? CRM_OUTBOX_TOPICS : []),
+  ];
+  let servicesWait: boolean | null = null;
+  const mustYield = async (): Promise<boolean> => {
+    if (now() - startedAt < YIELD_TO_SERVICES_AFTER_MS || serviceTopics.length === 0) return false;
+    servicesWait ??= (await listDue(serviceTopics)).length > 0;
+    return servicesWait;
+  };
 
   // Birortasini boshlashga vaqt yetmasa yangi qatorlar qulflanmaydi
   while (now() - startedAt < maxDurationMs && deadlineMs - now() >= MIN_ROW_BUDGET_MS) {
+    const topics = SUPPORTED_OUTBOX_TOPICS.filter((topic) => !stopped.has(serviceOf(topic)));
+    if (topics.length === 0 || (await mustYield())) break;
     if (listUseful && (rounds.length === 0 || batches >= DUE_REFRESH_BATCHES)) {
-      rounds = await listDue();
+      rounds = await listDue(topics);
       batches = 0;
       listUseful = false;
     }
@@ -848,7 +890,7 @@ export async function runOutboxWorker(options?: {
     const ids = rounds.slice(0, batchSize);
     rounds = rounds.slice(batchSize);
     const claimedRows = await store.claim(
-      [...SUPPORTED_OUTBOX_TOPICS],
+      topics,
       batchSize,
       lockSec,
       ids.length > 0 ? ids : null,
@@ -866,25 +908,32 @@ export async function runOutboxWorker(options?: {
     claimed += rows.length;
     listUseful = true;
 
+    const stoppedBefore = stopped.size;
     for (const row of rows) {
-      if (now() - startedAt >= maxDurationMs || !hasTimeFor(row, deadlineMs - now())) {
+      if (
+        now() - startedAt >= maxDurationMs ||
+        !hasTimeFor(row, deadlineMs - now()) ||
+        stopped.has(serviceOf(row.topic)) ||
+        (await mustYield())
+      ) {
         retried += 1;
         continue;
       }
-      const service = row.topic.split(".")[0];
-      if ((hungInARow.get(service) ?? 0) >= HUNG_ROWS_LIMIT) {
-        retried += 1;
-        continue;
-      }
+      const capiTimeoutMs = stopped.size > 0 ? CAPI_SHORT_TIMEOUT_MS : undefined;
       const rowStartedAt = now();
       const outcome = await processRowSafely(row, store, () =>
-        processSingleRow(row, store, options?.telegram, now, options?.capiStore, undefined, undefined, undefined, deadlineMs),
+        processSingleRow(row, store, options?.telegram, now, options?.capiStore, undefined, undefined, undefined, deadlineMs, capiTimeoutMs),
       );
-      const hung = outcome !== "done" && now() - rowStartedAt >= HUNG_ROW_MS;
-      hungInARow.set(service, hung ? (hungInARow.get(service) ?? 0) + 1 : 0);
+      const hungAfterMs = row.topic === "capi.send" ? (capiTimeoutMs ?? HUNG_ROW_MS) : HUNG_ROW_MS;
+      noteRow(row.topic, outcome !== "done" && now() - rowStartedAt >= hungAfterMs);
       if (outcome === "done") done += 1;
       else if (outcome === "dead") dead += 1;
       else retried += 1;
+    }
+    if (stopped.size > stoppedBefore) {
+      // Eski ro'yxatda asosan to'xtatilgan xizmatning xabarlari bor: qolganlari uchun yangidan o'qiymiz
+      rounds = [];
+      batches = 0;
     }
   }
 
@@ -898,6 +947,7 @@ export async function runOutboxWorker(options?: {
       maxSliceMs: POCHTA_MAX_SLICE_MS,
       minClaimBudgetMs: POCHTA_MIN_CLAIM_BUDGET_MS,
       minRequestBudgetMs: POCHTA_MIN_REQUEST_BUDGET_MS,
+      sharedServer: true,
       store,
       now,
       runRow: (row) =>
@@ -940,6 +990,7 @@ export async function runOutboxWorker(options?: {
       maxSliceMs: AGENT_MAX_SLICE_MS,
       minClaimBudgetMs: AGENT_MIN_CLAIM_BUDGET_MS,
       minRequestBudgetMs: AGENT_MIN_REQUEST_BUDGET_MS,
+      sharedServer: true,
       store,
       now,
       runRow: (row) =>

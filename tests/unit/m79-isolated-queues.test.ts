@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/sentry/capture", () => ({ captureServerException: vi.fn() }));
 
@@ -12,6 +12,11 @@ import type { OutboxRow } from "@/lib/outbox/handlers/telegram";
 import { runOutboxWorker, type OutboxWorkerStore } from "@/lib/outbox/worker";
 
 // Pochta, GAPI va CRM navbati (M79, M80). Soxta soat, `outbox_claim` va `outbox_fail` qoidalari 0005 dagidek.
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const T0 = Date.parse("2027-01-02T07:00:00Z");
 const HOUR = 3_600_000;
@@ -38,13 +43,21 @@ function world(seed: { topic: string; shop?: string; ageMs?: number; attempts?: 
   /** Xizmatda natija yaratadigan so'rovlar (POST), pochtadagi qidiruv alohida. */
   const requests: { service: string; at: number }[] = [];
   let searches = 0;
+  const lists: string[][] = [];
+  const due = (r: Row) => (r.status === "pending" && r.due <= ms) || (r.status === "processing" && Date.parse(r.locked_until!) < ms);
   const op = async <T>(value: T): Promise<T> => ((ms += dbMs), value);
   const store = {
     findPendingIdsForOrder: async () => [],
-    claim: async (topics: string[], limit: number) => {
+    listDueInRounds: async (topics: string[]) => {
       ms += dbMs;
+      lists.push(topics);
+      return db.filter((r) => topics.includes(r.topic) && due(r)).map((r) => r.id);
+    },
+    claim: async (topics: string[], limit: number, _lockSec: number, ids: number[] | null = null) => {
+      ms += dbMs;
+      const wanted = ids && new Set(ids);
       return db
-        .filter((r) => topics.includes(r.topic) && ((r.status === "pending" && r.due <= ms) || (r.status === "processing" && Date.parse(r.locked_until!) < ms)))
+        .filter((r) => topics.includes(r.topic) && due(r) && (!wanted || wanted.has(r.id)))
         .slice(0, limit)
         .map((r) => ({ ...Object.assign(r, { status: "processing", locked_until: new Date(ms + 60_000).toISOString() }) }));
     },
@@ -141,11 +154,23 @@ function world(seed: { topic: string; shop?: string; ageMs?: number; attempts?: 
   }) as never;
   const capiStore = {
     getExistingCapiEvent: () => op(null),
-    getCapiOrderBundle: async () => {
-      if (!external("meta", "", 10_000)) throw new Error("timeout");
-      return op(null);
-    },
+    getCapiOrderBundle: (id: string, orderId: string) => op({
+      workspace: { id, metaPixelId: "1" },
+      integration: { config: { currency: "UZS" }, accessToken: "t" },
+      order: { id: orderId, workspaceId: id, customerId: "c", productId: "p", paymentStatus: "paid", subtotalTiyin: "100", prepayTiyin: "0", paidTiyin: "100",
+        totalTiyin: "100", customerName: "A", customerPhone: "998901234567", clientIp: null, clientUserAgent: null, landingUrl: null, fbclid: null, fbc: null,
+        fbp: null, createdAt: "2027-01-02T06:59:00Z" },
+    }),
+    upsertCapiEvent: () => op(undefined),
   } as unknown as CapiHandlerStore;
+  // Meta so'rovi haqiqiy kod orqali ketadi: qancha kutishini `AbortSignal.timeout` dan bilamiz
+  let metaTimeoutMs = 0;
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((limit) => ((metaTimeoutMs = limit), new AbortController().signal));
+  vi.stubGlobal("fetch", async () => {
+    const status = external("meta", "", metaTimeoutMs);
+    if (!status) throw Object.assign(new Error("timeout"), { name: "TimeoutError" });
+    return respond(status, { events_received: 1, fbtrace_id: "x" });
+  });
   const telegram = {
     editMessageText: async ({ timeoutMs = 15_000 }: { timeoutMs?: number }) => {
       if (!external("telegram", "", timeoutMs)) throw new TelegramApiError("transient", 502, "timeout");
@@ -306,9 +331,76 @@ describe("M80: aralash navbat, ikki do'kon", () => {
       reply: (service) => (service === "meta" ? "hang" : "ok"),
     });
     await w.cron();
-    expect(w.requests.filter((r) => r.service === "meta")).toHaveLength(2);
+    expect(w.requests.filter((r) => r.service === "meta")).toHaveLength(1);
     expect(w.db.filter((r) => r.topic === "telegram.edit").every((r) => r.status === "done")).toBe(true);
     expect(w.sent).toEqual(["crm:a-15"]);
+  });
+
+  describe("katta navbat ostida sog'lom xizmatlar (ikkinchi audit)", () => {
+    const others = SERVICES.map((s) => ({ topic: TOPIC[s] }));
+    const many = (topic: string, n = 1_200) => Array.from({ length: n }, () => ({ topic }));
+    const sentAll = (w: ReturnType<typeof world>) => new Set(w.sent.map((s) => s.split(":")[0]));
+    const locked = (w: ReturnType<typeof world>, topic: string) => w.db.filter((r) => r.topic === topic && r.status === "processing").length;
+
+    for (const dbMs of [30, 300, 400]) {
+      it(`1 200 karta, Telegram osilgan, baza ${dbMs} ms: qolgani qulflanmaydi, uch xizmat ham ketadi`, async () => {
+        const w = world([...many("telegram.edit"), ...others], { dbMs, reply: (s) => (s === "telegram" ? "hang" : "ok") });
+        const { elapsed, stats } = await w.cron();
+        expect(w.requests.filter((r) => r.service === "telegram")).toHaveLength(2);
+        expect(sentAll(w)).toEqual(new Set(SERVICES));
+        expect(locked(w, "telegram.edit")).toBeLessThanOrEqual(20); // faqat birinchi to'plam
+        expect(stats.claimed).toBeLessThanOrEqual(20 + others.length);
+        expect(elapsed).toBeLessThanOrEqual(55_000);
+      });
+
+      it(`1 200 Meta hodisasi, Meta osilgan, baza ${dbMs} ms: kartalar va uch xizmat ketadi`, async () => {
+        const w = world([...many("capi.send"), ...many("telegram.edit", 3), ...others], { dbMs, reply: (s) => (s === "meta" ? "hang" : "ok") });
+        const { elapsed } = await w.cron();
+        expect(w.requests.filter((r) => r.service === "meta")).toHaveLength(1);
+        expect(w.db.filter((r) => r.topic === "telegram.edit").every((r) => r.status === "done")).toBe(true);
+        expect(sentAll(w)).toEqual(new Set(SERVICES));
+        expect(locked(w, "capi.send")).toBeLessThanOrEqual(20);
+        expect(elapsed).toBeLessThanOrEqual(55_000);
+      });
+
+      it(`1 200 karta va 1 200 Meta hodisasi, ikkalasi osilgan, baza ${dbMs} ms: uch xizmat ketadi`, async () => {
+        for (const order of [["telegram.edit", "capi.send"], ["capi.send", "telegram.edit"]]) {
+          const w = world([...order.flatMap((topic) => many(topic)), ...others], { dbMs, reply: (s) => (s === "meta" || s === "telegram" ? "hang" : "ok") });
+          const { elapsed } = await w.cron();
+          expect(sentAll(w), order.join()).toEqual(new Set(SERVICES));
+          expect(elapsed).toBeLessThanOrEqual(55_000);
+        }
+      });
+
+      it(`1 200 karta, hammasi sog'lom, baza ${dbMs} ms: uch xizmat navbat tugashini kutmaydi`, async () => {
+        const w = world([...many("telegram.edit"), ...others], { dbMs });
+        const { elapsed } = await w.cron();
+        expect(sentAll(w)).toEqual(new Set(SERVICES));
+        expect(w.db.filter((r) => r.topic === "telegram.edit" && r.status === "done").length).toBeGreaterThan(10);
+        expect(elapsed).toBeLessThanOrEqual(55_000);
+      });
+
+      it(`Telegram va pochta osilgan, baza ${dbMs} ms: GAPI va CRM ketadi`, async () => {
+        const w = world([...many("telegram.edit"), ...["a", "b", "c"].map((shop) => ({ topic: "pochta.create", shop })), ...others.slice(1)], {
+          dbMs, reply: (s) => (s === "telegram" || s === "pochta" ? "hang" : "ok"),
+        });
+        const { elapsed } = await w.cron();
+        expect(sentAll(w)).toEqual(new Set(["agent", "crm"]));
+        expect(elapsed).toBeLessThanOrEqual(55_000);
+      });
+    }
+
+    it("Telegram osilganda sog'lom Meta hodisalari ketaveradi", async () => {
+      const w = world([...many("telegram.edit"), ...many("capi.send", 5)], { dbMs: 300, reply: (s) => (s === "telegram" ? "hang" : "ok") });
+      await w.cron();
+      expect(w.requests.filter((r) => r.service === "meta")).toHaveLength(5);
+    });
+
+    it("boshqa navbat bo'sh bo'lsa Telegram navbatiga to'liq vaqt beriladi", async () => {
+      const w = world(many("telegram.edit"), { dbMs: 30 });
+      const { elapsed } = await w.cron();
+      expect(elapsed).toBeGreaterThan(44_000);
+    });
   });
 
   it("bitta sekin javobdan keyin muvaffaqiyat kelsa navbat to'xtamaydi, tez xato ham to'xtatmaydi", async () => {

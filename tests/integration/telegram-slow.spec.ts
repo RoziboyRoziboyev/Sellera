@@ -139,6 +139,8 @@ test("25 soatlik xabar, attempts=7, 15 soniyadan kam vaqt qolgan: o'lmaydi, urin
   parkOthers(shop.id);
   const slow = await holdTelegram(request, "-6904", 13_500);
   for (const id of orders) advance(shop, id, "confirm");
+  // CRM navbati bo'sh bo'lsin: aks holda Telegram 35-soniyada unga yo'l beradi va eski xabargacha yetilmaydi
+  exec(`delete from outbox where workspace_id = '${shop.id}' and topic like 'crm.%'`);
   // Eski xabar navbatda oxirgi: guruhga hali chiqmagan, 7 marta urinilgan
   exec(`update orders set telegram_message_id = null where id = '${old}';
     delete from outbox where order_id = '${old}' and topic like 'telegram.%';
@@ -185,4 +187,29 @@ test("Telegram osilgan: o'sha cron'da CRM hodisasi baribir ketadi", async ({ bro
   await runCron(request, "outbox");
   expect(rows(shop.id, "status <> 'done'")).toBe(0);
   for (const id of orders) expect((await cards(request, id)).sent).toHaveLength(1);
+});
+
+test("1 200 ta karta navbatda, Telegram osilgan: qolgani qulflanmaydi, pochta, GAPI va CRM o'sha cron'da ishlaydi", async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  await resetExternal(request);
+  const shop = createShop({ chatId: -6906 });
+  const { orderId } = await createLead(await newBuyer(browser), shop);
+  await expect.poll(() => cardId(orderId)).not.toBeNull();
+  parkOthers(shop.id);
+  // Xizmatlar ulanmagan: ularning qatori so'rovsiz "done" bo'ladi, bu yerda navbat yetganini bilish kifoya
+  exec(`delete from outbox where workspace_id = '${shop.id}';
+    insert into outbox(workspace_id, topic, order_id, payload, dedupe_key)
+      select '${shop.id}', 'telegram.edit', '${orderId}', '{"order_id":"${orderId}"}', 'it-many:${orderId}:' || n from generate_series(1, 1200) n;
+    insert into outbox(workspace_id, topic, order_id, payload, dedupe_key)
+      select '${shop.id}', t, '${orderId}', '{"order_id":"${orderId}"}', 'it-svc:${orderId}:' || t from unnest(array['pochta.sync', 'agent.transcript', 'crm.update']) t`);
+  const slow = await holdTelegram(request, "-6906");
+  try {
+    await runCron(request, "outbox");
+    expect(rows(shop.id, "status = 'processing'")).toBeLessThanOrEqual(20);
+    expect(rows(shop.id, "attempts > 0")).toBe(2);
+    expect(sql(`select topic from outbox where workspace_id = '${shop.id}' and topic not like 'telegram.%' and status <> 'done'`)).toEqual([]);
+  } finally {
+    await slow.release();
+    exec(`delete from outbox where workspace_id = '${shop.id}'`);
+  }
 });
