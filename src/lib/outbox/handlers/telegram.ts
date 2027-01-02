@@ -138,6 +138,8 @@ export type OutboxHandlerResult =
       retryAfterSec?: number;
       countAttempt?: boolean;
       forceDead?: boolean;
+      /** Bazaga yozilmaydi: qator qulfi o'zi tugaydi va keyingi ishchi uni o'sha urinish soni bilan oladi. */
+      leaveLocked?: boolean;
     };
 
 const MAX_DEFER_MS = 24 * 60 * 60 * 1000;
@@ -226,7 +228,7 @@ function toRenderInput(bundle: TelegramOrderBundle, nowMs: number) {
 
 function mapTelegramError(err: unknown): OutboxHandlerResult {
   if (err instanceof PutBackError) {
-    return { outcome: "retry", error: err.message, retryAfterSec: err.retryAfterSec, countAttempt: false };
+    return { outcome: "retry", error: err.message, retryAfterSec: err.retryAfterSec, countAttempt: false, leaveLocked: true };
   }
   if (err instanceof TelegramApiError) {
     if (err.kind === "not_modified") {
@@ -261,7 +263,7 @@ function mapTelegramError(err: unknown): OutboxHandlerResult {
   };
 }
 
-export function isOverDeferLimit(row: Pick<OutboxRow, "created_at">, nowMs: number): boolean {
+function isOverDeferLimit(row: Pick<OutboxRow, "created_at">, nowMs: number): boolean {
   const createdMs = Date.parse(row.created_at);
   return Number.isFinite(createdMs) && nowMs - createdMs >= MAX_DEFER_MS;
 }
@@ -565,11 +567,14 @@ export async function handleTelegramOutbox(
   const deadlineMs = Math.min(deps.deadlineMs ?? Infinity, now() + ROW_BUDGET_MS);
   const telegram = withDeadline(deps.telegram ?? createTelegramClient(), deadlineMs, now);
   const res = await handleTelegramRow(row, { ...deps, telegram });
-  // 24 soatdan eski yozuvda sanalmagan urinish bazada "dead" bo'ladi (0005). Faqat vaqt yetmagani uchun o'lmasin
-  if (res.outcome === "retry" && res.countAttempt === false && !res.forceDead && isOverDeferLimit(row, now())) {
-    return { ...res, countAttempt: true };
-  }
-  return res;
+  if (res.outcome !== "retry" || res.forceDead) return res;
+  // `outbox_fail` 24 soatdan eski qatorni sanalmagan urinishda ham "dead" qiladi (0005). Baza soati biroz oldinda
+  // bo'lishi mumkin, shuning uchun bir daqiqa zaxira bilan.
+  if (!isOverDeferLimit(row, now() + 60_000)) return { ...res, leaveLocked: undefined };
+  // Vaqt yetmadi yoki boshqa ishchi band: urinish bo'lmagan, qator qulf tugagach o'zi qaytadi.
+  if (res.leaveLocked) return res;
+  // 429: Telegram haqiqatan rad etdi, bu urinish
+  return { ...res, countAttempt: true };
 }
 
 async function handleTelegramRow(
