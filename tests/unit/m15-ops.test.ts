@@ -71,6 +71,7 @@ describe("M15 — Telegram retry on missing chat, ops alerts & connect code", ()
     const res = await handleTelegramOutbox(makeRow(), {
       store: {
         getOrderBundle: async () => makeBundle(null),
+        lockCardSend: async () => async () => undefined,
         setTelegramMessageId: async () => {},
       },
       now: () => Date.now(),
@@ -101,6 +102,7 @@ describe("M15 — Telegram retry on missing chat, ops alerts & connect code", ()
         store: {
           getOpsChatId: async () => null,
           getOrderBundle: async () => null,
+          lockCardSend: async () => async () => undefined,
           setTelegramMessageId: async () => {},
         },
         telegram: tgClient,
@@ -123,6 +125,7 @@ describe("M15 — Telegram retry on missing chat, ops alerts & connect code", ()
         store: {
           getOpsChatId: async () => -100999888,
           getOrderBundle: async () => null,
+          lockCardSend: async () => async () => undefined,
           setTelegramMessageId: async () => {},
         },
         telegram: tgClient,
