@@ -1,12 +1,12 @@
 # M68–M77 — Birinchi haqiqiy savdolardan oldingi hisobot
 
-Holat: 2027-01-02, ChatGPT auditidan keyingi 2-tahrir. Merge qilinmagan, production sozlamalari va baza sxemasi o'zgartirilmagan. Haqiqiy do'kon, buyurtma va statistika bu yerda yo'q.
+Holat: 2027-01-02, ChatGPT ikkinchi auditidan keyingi 3-tahrir. Merge qilinmagan, production sozlamalari va baza sxemasi o'zgartirilmagan. Haqiqiy do'kon, buyurtma va statistika bu yerda yo'q.
 
 ## 1. Qaror
 
 | Xulosa | Qaror | Asos |
 |---|---|---|
-| **Texnik** | **Avval tuzatish** | Auditning 3 bandi tuzatildi (2a-bo'lim), qayta tekshiruv kutilmoqda. Keyin ikki telefonda sinov |
+| **Texnik** | **Avval tuzatish** | Ikki audit topilmalari tuzatildi (2a-bo'lim), qayta tekshiruv kutilmoqda. Keyin ikki telefonda sinov |
 | **Pilot** | **Dalil yetarli emas** | 0/50. Mahsulot ma'lumoti va reklama yo'q |
 
 ## 2. Tekshirish uchun PR'lar
@@ -15,10 +15,10 @@ Hammasi `main` `c147640` dan, migratsiyasiz. **Tartib: #115, #118, #116, #117, o
 
 | PR | Head | Nima | Nimaga diqqat |
 |---|---|---|---|
-| [#115](https://github.com/RoziboyRoziboyev/Sellera/pull/115) M69 | `5a6d231` | Telegram kartasi: vaqt chegarasi, o'chirilgan karta, parallel tahrir | `withDeadline`, `lockCardSend`, `releaseRow` |
-| [#118](https://github.com/RoziboyRoziboyev/Sellera/pull/118) M68 | `96dfa73` | Tiklash mashqi ommaviy logga buyurtma sonini yozmaydi | Tekshiruvlar zaiflashmaganmi |
-| [#116](https://github.com/RoziboyRoziboyev/Sellera/pull/116) M70–M76 | `d9df553` | Pilot repetitsiyasi, faqat test | `cashProblems`: kutilgan summa testning o'zidan |
-| [#117](https://github.com/RoziboyRoziboyev/Sellera/pull/117) M75 | `2ca626c` | Telefonda reklama hisobotida "Bekor" soni | Tor ekranda sig'ishi |
+| [#115](https://github.com/RoziboyRoziboyev/Sellera/pull/115) M69 | `42d4055` | Telegram kartasi: vaqt chegarasi, o'chirilgan karta, parallel tahrir | `hasTimeFor`, `leaveLocked`, `withDeadline`, `lockCardSend` |
+| [#118](https://github.com/RoziboyRoziboyev/Sellera/pull/118) M68 | `d73170f` | Tiklash mashqi ommaviy logga buyurtma sonini yozmaydi | Tekshiruvlar zaiflashmaganmi |
+| [#116](https://github.com/RoziboyRoziboyev/Sellera/pull/116) M70–M76 | `17e1fe4` | Pilot repetitsiyasi, faqat test | `cashProblems`: kutilgan summa testning o'zidan |
+| [#117](https://github.com/RoziboyRoziboyev/Sellera/pull/117) M75 | `28f2867` | Telefonda reklama hisobotida "Bekor" soni | Tor ekranda sig'ishi |
 
 ## 2a. Audit topilmalari (2027-01-02)
 
@@ -26,14 +26,40 @@ Hammasi `main` `c147640` dan, migratsiyasiz. **Tartib: #115, #118, #116, #117, o
 
 | Holat | Endi | Dalil |
 |---|---|---|
-| Telegram osilgan | Ishchi 55 s, bitta qator 30 s, tezkor yuborish 45 s ichida tugaydi. Boshlanmagan qator darhol navbatga qaytadi | `telegram-slow.spec.ts`: eski kodda yiqildi, yangisida o'tdi; `outbox-worker.test.ts`, soxta soat |
+| Telegram osilgan | Pastdagi vaqt jadvali. Boshlanmagan qator bazaga yozilmaydi, qulfi 60 s da tugagach o'zi qaytadi | `telegram-slow.spec.ts`, `outbox-worker.test.ts` |
 | Vaqt oz qoldi | Yangi xabar faqat to'liq 15 s qolganda boshlanadi, tahrir qolgan vaqtga qisqaradi (kamida 5 s). Urinish sanalmaydi | `telegram-handler.test.ts` |
 | 429 | Aytilgan vaqtdan keyin qaytadi, urinish sanalmaydi, o'sha karta tahrirlanadi | ikkalasi |
 | O'chirilgan karta, ikki parallel ishchi | Yangi kartani faqat qulfni olgani yuboradi, ikkinchisi navbatga qaytib, uni tahrirlaydi | Eski kodda yiqildi, yangisida o'tdi |
 | Xabar ketdi, raqami saqlanmadi | Saqlash 3 martagacha qaytariladi | `telegram-handler.test.ts` |
-| 24 soatdan eski qator | Faqat vaqt yetmagani uchun `dead` bo'lmaydi | `telegram-handler.test.ts` |
+| 24 soatdan eski qator | Vaqt yetmasa `dead` bo'lmaydi, urinish oshmaydi (`attempts=7` da ham). 429 esa haqiqiy urinish, sanaladi | `telegram-slow.spec.ts`, `outbox-worker.test.ts` |
 
-Qulf mavjud `rate_limits` jadvalida, 60 soniyalik, migratsiyasiz.
+Karta qulfi mavjud `rate_limits` jadvalida, 60 soniyalik, migratsiyasiz.
+
+**Vaqt chegaralari:**
+
+| | Yangi qator boshlanmaydi | Telegram/Meta so'rovi tugaydi | Yozuvlar bilan jami |
+|---|---|---|---|
+| Cron | 45 s (Meta 39,5 s, yangi Telegram xabari 35 s) | 50 s | 55 s |
+| Tezkor yuborish | 25 s da yangi xabar, 35 s da tahrir | 40 s | 45 s |
+
+Oxirgi 5 s bazaga yozish uchun. Pochta, agent va CRM qismi ham 55 s dan keyin keyinga surishni yozmaydi.
+
+**Ikkinchi audit (18:14), ikkala topilma takrorlandi:**
+
+| Holat | `5a6d231` | `42d4055` |
+|---|---|---|
+| 20 ta tahrir, baza 300 ms (soxta soat) | 60 100 ms | 55 000 dan oshmaydi |
+| 20 ta tahrir, baza 400 ms | 61 800 ms | oshmaydi |
+| 20 ta tahrir, baza 1 000 ms | 69 000 ms | oshmaydi |
+| Tezkor yuborish, 10 ta tahrir, 300 / 400 / 1 000 ms | 47 400 / 48 200 / 53 000 ms | 45 000 dan oshmaydi |
+| Pochta qismi, 10 qator, 1 000 ms | 59 000 ms | 55 000 dan oshmaydi |
+| Haqiqiy PostgreSQL, 20 karta, `outbox` yozuvi 400 ms | 60 s dan oshdi | **50,4 s**, 4 yurishning hammasida |
+| Haqiqiy PostgreSQL, 25 soatlik, `attempts=7`, ~9 s qolgan | `dead`, 8 | `processing`, 7; qulfdan keyin bir marta yuborildi |
+
+**Kafolat sharti va narxi:**
+- Chegara oxirgi qatorning baza amallari jami 5 soniyaga sig'sa amal qiladi. Baza butunlay osilsa, funksiya 60 soniyada uziladi: qatorlar yo'qolmaydi (qulf), lekin aynan o'sha paytda ketgan bitta yangi karta takrorlanishi mumkin.
+- Vaqt yetmagan qator qulf tugagandan keyingi cron'da ketadi, ya'ni odatda 1–2 daqiqaga kechikadi.
+- Pochta, agent va CRM'da 24 soatdan eski qator vaqt yetmaganda hali ham `dead` bo'lishi mumkin. Bu `main` dagi eski xatti-harakat, #115 doirasidan tashqarida, **tuzatilmagan**. Pilot COD va Telegram'ga ta'sir qilmaydi.
 
 **Qolgan chegara:** Telegram yangi xabarni qabul qilib, javobi 15 soniyada yetib kelmasa, u borgan-bormaganini bilib bo'lmaydi (Bot API'da takrorni aniqlash kaliti yo'q). Bunda qayta yuboriladi: takror karta chiqishi mumkin, lid esa yo'qolmaydi. Eski kartadagi tugma buyurtmani buzmaydi (M62).
 
@@ -49,12 +75,13 @@ Beshala PR birlashgan holatda, mahalliy, retries=0:
 
 | To'plam | Natija |
 |---|---|
-| Unit | 694 / 694 |
-| Haqiqiy bazali brauzer testi | 46 / 46, bitta yurishda |
+| Unit | 711 / 711 |
+| Haqiqiy bazali brauzer testi | 47 / 47, bitta yurishda |
 | Fixture E2E | 82 / 82, bitta yurishda |
 | SQL | 32 / 32 (PostgreSQL 16) |
 | Telegram testlari 20 marta ketma-ket (osilgan holatdan tashqari) | 120 / 120 |
-| 50 lid repetitsiyasi 3 marta | 9 / 9 |
+| Osilgan Telegram va 25 soatlik xabar, 3 marta | 6 / 6 |
+| 50 lid repetitsiyasi 3 marta (birinchi auditdan keyin, `39b908d`) | 9 / 9 |
 | Lint, typecheck, build | toza |
 
 Yo'ldagi yiqilishlar: 20 martalik birinchi yurishda 429 testi 20/20 yiqildi. Sababi testdagi SQL shartida qavs yo'qligi edi, boshqa do'kon qatorlari ham sanalgan. Tuzatilgach 120 / 120. Shu xato bilan #115 ning oraliq commit'i `57b3096` ham CI'da [yiqilgan](https://github.com/RoziboyRoziboyev/Sellera/actions/runs/53285643451), keyingi `5a6d231` da tuzatilgan.
@@ -63,10 +90,10 @@ GitHub CI, har head'ning birinchi urinishi:
 
 | PR | `check` | `migrations` | `integration` |
 |---|---|---|---|
-| #115 `5a6d231` | ✅ | ✅ | ✅ [yurish](https://github.com/RoziboyRoziboyev/Sellera/actions/runs/53286243911) |
-| #116 `d9df553` | ✅ | ✅ | ✅ [yurish](https://github.com/RoziboyRoziboyev/Sellera/actions/runs/53287634495) |
-| #117 `2ca626c` | ✅ | ✅ | ✅ [yurish](https://github.com/RoziboyRoziboyev/Sellera/actions/runs/53287636813) |
-| #118 `96dfa73` | ✅, tiklash mashqi ✅ | ✅ | ✅ [yurish](https://github.com/RoziboyRoziboyev/Sellera/actions/runs/53287638141) |
+| #115 `42d4055` | ✅ | ✅ | ✅ [yurish](https://github.com/RoziboyRoziboyev/Sellera/actions/runs/53303431933) |
+| #116 `17e1fe4` | ✅ | ✅ | ✅ [yurish](https://github.com/RoziboyRoziboyev/Sellera/actions/runs/53303460137) |
+| #117 `28f2867` | ✅ | ✅ | ✅ [yurish](https://github.com/RoziboyRoziboyev/Sellera/actions/runs/53303461819) |
+| #118 `d73170f` | ✅, tiklash mashqi ✅ | ✅ | ✅ [yurish](https://github.com/RoziboyRoziboyev/Sellera/actions/runs/53303463732) |
 
 ## 3. Bosqichlar
 
