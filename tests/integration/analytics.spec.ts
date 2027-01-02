@@ -98,6 +98,12 @@ test("reklama hisoboti: Toshkent kuni chegarasi, belgisiz lid, bo'sh davr", asyn
   await expect(list.filter({ hasText: "Yanvar" })).toContainText(/Lid\w*\s*1/);
   await expect(list.last()).toContainText(/Lid\w*\s*2/);
   await expect(owner.getByText(/ustunlarni bir-biriga qo'shmang/i)).toBeVisible();
+  // Telefonda ham bekor soni ko'rinadi: izoh tasdiqdan keyin bekor bo'lganini shu yerdan qidirishni aytadi
+  advance(shop, inside.orderId, "confirm", "cancel");
+  await owner.reload();
+  await expect(list.filter({ hasText: "Yanvar" })).toContainText(/Tasdiqlangan\s*0.*Bekor: 1 ·/);
+  await expect(list.last()).toContainText("Bekor: 1 ·");
+  expect(await owner.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await owner.goto("/kabinet/reklama?from=2026-11-01&to=2026-11-02");
   await expect(owner.getByTestId("ad-report-list")).toHaveCount(0);
 });
