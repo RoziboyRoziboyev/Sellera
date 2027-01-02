@@ -150,6 +150,7 @@ describe("muddat eslatmasi", () => {
         store: {
           getAccessReminderTarget: async () => ({ ...base, ...target }),
           getOrderBundle: async () => null,
+          lockCardSend: async () => async () => undefined,
           setTelegramMessageId: async () => {},
         },
         telegram: { sendMessage } as never,

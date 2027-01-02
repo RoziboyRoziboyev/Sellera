@@ -26,6 +26,7 @@ function makeStore(queue: OutboxRow[], listDueInRounds?: OutboxWorkerStore["list
     findPendingIdsForOrder: async () => [],
     getWorkspaceChatId: async () => -1,
     getOrderBundle: async () => null,
+    lockCardSend: async () => async () => undefined,
     setTelegramMessageId: async () => {},
     ...(listDueInRounds ? { listDueInRounds } : {}),
   } as unknown as OutboxWorkerStore;
