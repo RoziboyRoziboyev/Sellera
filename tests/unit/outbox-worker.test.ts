@@ -5,6 +5,7 @@ vi.mock("@/lib/db/admin", () => ({
 }));
 
 import { POST as cronPost } from "@/app/api/cron/[job]/route";
+import { TelegramApiError, type TelegramClient } from "@/lib/integrations/telegram";
 import { SUPPORTED_OUTBOX_TOPICS, type OutboxRow } from "@/lib/outbox/handlers/telegram";
 import { runOutboxWorker, type OutboxWorkerStore } from "@/lib/outbox/worker";
 
@@ -76,6 +77,7 @@ describe("runOutboxWorker & /api/cron/[job]", () => {
         auditEvents: [],
         sendOutboxStatus: "processing",
       }),
+      lockCardSend: async () => async () => undefined,
       setTelegramMessageId: vi.fn().mockResolvedValue(undefined),
     };
 
@@ -102,6 +104,49 @@ describe("runOutboxWorker & /api/cron/[job]", () => {
     expect(stats.dead).toBe(0);
   });
 
+  it("Telegram butunlay sekin bo'lsa ham ishchi 60 soniyalik chegaraga yetmay to'xtaydi, qolganlari navbatga qaytadi", async () => {
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "test");
+    for (const topic of ["telegram.edit", "telegram.send"] as const) {
+      const T0 = Date.parse("2027-01-02T09:00:00Z");
+      let ms = T0;
+      const now = () => ms;
+      const starts: number[] = [];
+      // Javob hech qachon kelmaydi: har so'rov o'z kutish vaqtini to'liq yeydi
+      const hang = vi.fn(async ({ timeoutMs = 15_000 }: { timeoutMs?: number }) => {
+        starts.push(ms - T0);
+        ms += timeoutMs;
+        throw new TelegramApiError("transient", 502, "timeout");
+      });
+      const rows = Array.from({ length: 8 }, (_, i) => ({
+        id: i + 1, workspace_id: `w${i}`, topic, order_id: `o${i}`, payload: {}, dedupe_key: null, status: "processing",
+        attempts: 0, next_attempt_at: "", locked_until: null, last_error: null, created_at: new Date(T0).toISOString(),
+      }));
+      const batches = [rows, []];
+      const fail = vi.fn<OutboxWorkerStore["fail"]>(async () => ({ status: "pending" }));
+      const store = {
+        claim: async () => batches.shift() ?? [], complete: vi.fn(), fail, findPendingIdsForOrder: async () => [],
+        lockCardSend: async () => async () => undefined, setTelegramMessageId: vi.fn(),
+        getOrderBundle: async (id: string, orderId: string) => ({
+          workspace: { id, telegramChatId: -1 }, productTitle: "P", offerTitle: null, auditEvents: [], sendOutboxStatus: "done",
+          order: { id: orderId, number: 1, stage: "placed", paymentStatus: "cod", fulfillmentStatus: "new", statusVersion: 1,
+            totalTiyin: "100", paidTiyin: "0", prepayTiyin: "0", discountTiyin: "0", customerName: "A", customerPhone: "998901234567",
+            telegramMessageId: topic === "telegram.edit" ? 5 : null, createdAt: "2027-01-02T08:59:00Z" },
+        }),
+      } as unknown as OutboxWorkerStore;
+      const telegram = { sendMessage: hang, editMessageText: hang, answerCallbackQuery: vi.fn() } as unknown as TelegramClient;
+
+      const stats = await runOutboxWorker({ store, telegram, now, runCrm: false, runPochta: false, runAgent: false });
+
+      expect(ms - T0, topic).toBeLessThanOrEqual(55_000);
+      // Yangi xabar 40-soniyadan keyin boshlanmaydi: to'liq 15 soniya kutolmaydi
+      expect(starts, topic).toEqual(topic === "telegram.edit" ? [0, 15_000, 30_000, 45_000] : [0, 15_000, 30_000]);
+      // Hech bir qator yo'qolmadi va o'lmadi; urinish faqat to'liq kutganlarga sanaldi
+      expect(fail.mock.calls.map(([id]) => id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+      expect(fail.mock.calls.map(([, , opts]) => opts?.countAttempt)).toEqual([true, true, true, false, false, false, false, false]);
+      expect(stats).toMatchObject({ done: 0, retried: 8, dead: 0 });
+    }
+  });
+
   it("bitta buzuq qator boshqa do'konlar navbatini to'xtatmaydi va urinishi sanaladi", async () => {
     const row = (id: number, workspaceId: string): OutboxRow => ({
       id,
@@ -126,6 +171,7 @@ describe("runOutboxWorker & /api/cron/[job]", () => {
       complete,
       fail,
       findPendingIdsForOrder: vi.fn(),
+      lockCardSend: async () => async () => undefined,
       setTelegramMessageId: vi.fn(),
       getOrderBundle: vi.fn().mockImplementation(async (workspaceId: string) => {
         if (workspaceId === "buzuq") throw new Error("orders select xatosi");

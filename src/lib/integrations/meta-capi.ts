@@ -11,7 +11,7 @@ import { isErasedPhone, normalize as normalizePhone } from "@/lib/phone";
 export type { MetaPixelCurrency, MetaValueResult };
 
 export const DEFAULT_META_GRAPH_VERSION = "v27.0";
-const META_CAPI_TIMEOUT_MS = 10_000;
+export const META_CAPI_TIMEOUT_MS = 10_000;
 
 export const metaCapiConfigSchema = z.object({
   currency: z.enum(["UZS", "USD"]).default("UZS"),
