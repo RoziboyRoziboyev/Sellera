@@ -40,18 +40,22 @@ function CountCells({ counts }: { counts: AdReportCounts }) {
 }
 
 export function AdReportView({
-  report,
+  report, range, previous, seller,
   level,
   period,
   buildHref,
   children,
 }: {
   report: AdReport | null;
+  range: ReturnType<typeof import("@/lib/analytics/ad-range").adRange>;
+  previous: AdReport | null;
+  seller?: string;
   level: AdLevel;
   period: AdminPeriod;
   buildHref: (level: AdLevel, period: AdminPeriod) => string;
   children?: React.ReactNode;
 }) {
+  const labels = getSellerMessages().ads;
   const hasUnmarked = report?.lines.some((line) => line.name === null) ?? false;
   return (
     <div className="space-y-4 lg:space-y-6">
@@ -64,22 +68,48 @@ export function AdReportView({
             key: p,
             href: buildHref(level, p),
             label: tSellerDynamic(`seller.periods.${p}`),
-            active: p === period,
+            active: !range.suffix && !range.invalid && p === period,
           }))}
         />
       </PageHeader>
       {children}
+      <form className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm" key={range.from + range.to}>
+        {seller && <input type="hidden" name="seller" value={seller} />}
+        <input type="hidden" name="level" value={level} />
+        {(["from", "to"] as const).map(name => (
+          <label key={name} className="grid min-w-0 flex-auto gap-1">{labels[name]}
+            <input type="date" className="min-h-11 min-w-0 rounded-lg border border-slate-300 px-2"
+              name={name} min="2000-01-01" max={range.today} defaultValue={range[name]} required />
+          </label>
+        ))}
+        <button className="min-h-11 rounded-lg bg-slate-900 px-4 font-medium text-white">{labels.compare}</button>
+      </form>
+      {range.previous && report && (previous ? (
+        <section className="space-y-3 rounded-xl bg-slate-900 p-4 text-white" data-testid="comparison">
+          <h2 className="text-sm">{labels.prior} · {range.previousLabel}</h2>
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {(["leads", "confirmed", "delivered", "returned"] as const).map(k => (
+              <div key={k}>
+                <dt className="text-xs text-slate-300">{labels.columns[k]}</dt>
+                <dd className="font-semibold tabular-nums">{previous.total[k]} → {report.total[k]}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-sm">{labels.columns.amount} · {formatMoney(previous.total.deliveredTiyin)} → {formatMoney(report.total.deliveredTiyin)}</p>
+          {range.to === range.today && <p className="text-xs text-amber-200">{labels.partial}</p>}
+        </section>
+      ) : <p role="alert">{labels.prior} · {labels.tooMany}</p>)}
       <PeriodTabs
         items={AD_LEVELS.map((l) => ({
           key: l,
-          href: buildHref(l, period),
+          href: buildHref(l, period) + range.suffix,
           label: tSellerDynamic(`seller.ads.levels.${l}`),
           active: l === level,
         }))}
       />
       {report && report.lines.length > 0 && (
         <AdCosts
-          key={buildHref(level, period)}
+          key={buildHref(level, period) + range.suffix}
           labels={getSellerMessages().ads.costs}
           rows={[
             { ...report.total, key: "total", name: tSeller("seller.ads.total") },
@@ -94,7 +124,7 @@ export function AdReportView({
       <Panel flush>
         {!report || report.lines.length === 0 ? (
           <p className="px-5 py-12 text-center text-sm text-slate-500">
-            {tSeller(report ? "seller.ads.empty" : "seller.ads.tooMany")}
+            {range.invalid ? labels.invalidRange : tSeller(report ? "seller.ads.empty" : "seller.ads.tooMany")}
           </p>
         ) : (
           <>
