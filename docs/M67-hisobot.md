@@ -1,38 +1,54 @@
 # M67 — Tekshiruv paketi va yakuniy hisobot
 
-Holat: 2027-01-02. Mustaqil tekshiruv (ChatGPT) **hali o'tmagan**, hech bir PR `main` ga qo'shilmagan.
+Holat: 2027-01-02. ChatGPT'ning birinchi tekshiruvi o'tdi, topilmalar tuzatildi (1a-bo'lim). **Qayta tekshiruv kutilmoqda**, hech bir PR `main` ga qo'shilmagan.
 
 ## 1. Tekshiruv paketi
 
 | PR | Head | Nima | Nimani diqqat bilan ko'rish |
 |---|---|---|---|
-| [#105](https://github.com/RoziboyRoziboyev/Sellera/pull/105) M58 | `3f700f0` | Haqiqiy bazali sinov to'plami, boshlang'ich holat | `tests/integration/stack.ts`: soxta kirish serveri ishlab chiqarish kodiga tegmaydimi |
-| [#106](https://github.com/RoziboyRoziboyev/Sellera/pull/106) M59 | `51adfb4` | Mahsulot formasi xatolari maydon yonida | `validation.ts`, `funnel/mutations.ts` |
-| [#107](https://github.com/RoziboyRoziboyev/Sellera/pull/107) M60 | `e8bb7bf` | Paket almashtirgan xaridor to'silmaydi | `orders/create.ts`: cheklov yumshashi suiiste'molga yo'l ochmaydimi (20 ta chegara) |
-| [#108](https://github.com/RoziboyRoziboyev/Sellera/pull/108) M61 | `fb52358` | COD'da brauzer Purchase yubormaydi | `OrderResultClient.tsx`, `result/page.tsx` |
-| [#109](https://github.com/RoziboyRoziboyev/Sellera/pull/109) M62 | `3603515` | Eskirgan sahifadagi operator boshqasining ishini buzmaydi | `operator-actions.ts`: tekshiruv va yozuv ikkita so'rov |
-| [#110](https://github.com/RoziboyRoziboyev/Sellera/pull/110) M63 | `fe9873b` | Undiruv summasi hamma joyda bitta hisobdan | **Pul.** `getCashDueTiyin` va uning hamma chaqiruvi |
-| [#111](https://github.com/RoziboyRoziboyev/Sellera/pull/111) M64 | `124acdf` | Dastlabki 50 lid guruhi | `analytics/cohort.ts`: qotish, kun chegarasi, nolga bo'lish |
-| [#112](https://github.com/RoziboyRoziboyev/Sellera/pull/112) M65 | `504fb65` | Telegram/Meta navbati do'konlar orasida teng | `worker.ts`: ikki worker, ro'yxat o'qilmagan holat |
-| [#113](https://github.com/RoziboyRoziboyev/Sellera/pull/113) M66 | `0b4d2d6` | Pilot varag'i | Faqat hujjat |
+| [#105](https://github.com/RoziboyRoziboyev/Sellera/pull/105) M58 | `6f116e8` | Haqiqiy bazali sinov to'plami, boshlang'ich holat | `tests/integration/stack.ts`: soxta kirish serveri ishlab chiqarish kodiga tegmaydimi |
+| [#106](https://github.com/RoziboyRoziboyev/Sellera/pull/106) M59 | `6b6b24f` | Mahsulot formasi xatolari maydon yonida | `editor-fields.ts`, `validation.ts` |
+| [#107](https://github.com/RoziboyRoziboyev/Sellera/pull/107) M60 | `a5d7848` | Paket almashtirgan xaridor to'silmaydi | **Migratsiya `0035`.** `return_lead_order` va 20 ta chegara |
+| [#108](https://github.com/RoziboyRoziboyev/Sellera/pull/108) M61 | `761b2e2` | COD'da brauzer Purchase yubormaydi | `browser-purchase.ts` (24 soat), `result/page.tsx` |
+| [#109](https://github.com/RoziboyRoziboyev/Sellera/pull/109) M62 | `a64a6cf` | Eskirgan sahifadagi operator boshqasining ishini buzmaydi | **Migratsiya `0036`, asosi #107.** `apply_operator_action`, `save_order_followup`, Telegram `cancel` va `cxr` |
+| [#110](https://github.com/RoziboyRoziboyev/Sellera/pull/110) M63 | `2d899f6` | Undiruv summasi hamma joyda bitta hisobdan | **Pul.** `getCashDueTiyin` va uning hamma chaqiruvi |
+| [#111](https://github.com/RoziboyRoziboyev/Sellera/pull/111) M64 | `8eef0ae` | Dastlabki 50 lid guruhi | `analytics/cohort.ts`: qotish, kun chegarasi, "bir marta" va "hozir" tasdiqlangan |
+| [#112](https://github.com/RoziboyRoziboyev/Sellera/pull/112) M65 | `b840bcf` | Telegram/Meta navbati do'konlar orasida teng | `worker.ts`: ro'yxat yangilanishi, ikki worker, bo'sh `locked_until` |
+| [#113](https://github.com/RoziboyRoziboyev/Sellera/pull/113) M66 | `162dd2c` | Pilot varag'i | Faqat hujjat |
 
 Muammo, qayta chiqarish qadami va qabul jadvali har PR tavsifida. Yangi commit tushsa xulosa yangi SHA bo'yicha beriladi.
 
-**Qo'shish tartibi:**
-1. **#105 birinchi, "Create a merge commit" bilan.** "Squash" qilinsa #106 da `tests/integration/stack.ts` ziddiyati chiqadi (sinab ko'rildi).
-2. Qolgan PR'larning asosini (base) `main` ga o'tkazish, keyin istalgan tartibda. Hujjatlar (#113 va shu PR) oxirida.
-3. Har qo'shishdan keyin `/api/health`. Migratsiya yo'q, baza o'zgarmaydi.
+**Qo'shish tartibi** (hammasi "Create a merge commit" bilan: "Squash" bo'lsa #106 da ziddiyat chiqishi sinab ko'rildi, #109 ham #107 ga tayanadi):
+1. #105.
+2. `0035` ni production'ga qo'llash → #107 ga `db:prod-applied` belgisi → qo'shish.
+3. `0036` ni qo'llash → #109 (asosi `main` ga o'tkaziladi) → belgi → qo'shish.
+4. #106, #108, #110, #111, #112 istalgan tartibda, keyin #113 va shu PR.
+5. Har qadamdan keyin `/api/health`: `ok: true`, sxema mos.
+
+Ikkala migratsiya faqat yangi funksiya qo'shadi, jadval va mavjud funksiyalar o'zgarmaydi, shuning uchun eski kod ham ishlayveradi. `migration-gate` #107 va #109 da **qizil turishi to'g'ri**: migratsiya hali qo'llanmagan.
+
+## 1a. Birinchi tekshiruv topilmalari
+
+| # | Topilma | Natija | Dalil |
+|---|---|---|---|
+| 1 | #107: limit tekshiruvi va yozuv alohida | Tasdiqlandi, tuzatildi. Limitdan oshgan so'rov baza tranzaksiyasida faqat bor buyurtmani oladi | `mobile-checkout.spec.ts`: eski kodda 4 so'rovdan 4 tasi 201, endi 429. `smoke_m60.sql` |
+| 2 | #109: holat va izoh tekshiruvi atomik emas, Telegram himoyasiz, eski vaqt qaytib yoziladi | Tasdiqlandi, tuzatildi. Solishtirish `for update` ostida; bekor tugmasi karta holatini olib yuradi; tegilmagan maydon yangi qiymatni oladi | `operators.spec.ts`: kabinetdagi 2 ta poyga testi eski kodda yiqildi. Telegram testi yangi tugma formatini talab qiladi. `smoke_m62.sql` |
+| 3 | #108: `localStorage` boshqa qurilmada himoya qilmaydi | Tasdiqlandi, tuzatildi. Brauzer Purchase faqat to'lovdan keyingi 24 soatda, vaqt serverdan | `meta.spec.ts`: 2 daqiqa, 25 soat, 3 kun, toza brauzer |
+| 4 | #105: sinov muhiti | Tuzatildi. Faqat `127.0.0.1`; terminal va `.env*` kalitlari o'tmaydi; ilovaning tashqi so'rovi bloklanadi; begona server bo'lsa testlar boshlanmaydi | `integration-env.test.ts`, `global-setup.ts`, begona server bilan qo'lda sinaldi |
+| 5 | #106: maydon xaritasi to'liq emas | Tasdiqlandi: afzallik, sharh, savol va taymer (mazmun xatosi), chegirma bog'lanmagan edi. Tuzatildi, matnlar o'zbekcha | `m59-editor-fields.test.ts`: uchta sxemaning hamma maydoni |
+| 6 | #111: "tasdiqlangan" ikki ma'noli | Tuzatildi: "Bir marta tasdiqlangan", "Tasdiqdan keyin bekor", "Hozir tasdiqlangan" | `m64-cohort.test.ts`, `analytics.spec.ts` |
+| 7 | #112: ro'yxat eskiradi, bo'sh `locked_until` | Tasdiqlandi, tuzatildi. Ro'yxat har 5 qismda yangilanadi | `m65-outbox-rounds.test.ts`, `ops.spec.ts`: 1 200 xabar, ikki worker |
 
 ## 2. Texnik xulosa
 
 | Savol | Javob |
 |---|---|
-| Qaysi versiya sinaldi | `main` `b144183` + #105–#112 birlashgan holati (mahalliy, hech qayerga yuborilmagan) |
-| Testlar, birlashgan holatda | unit 668 / 668, haqiqiy bazali brauzer testi 30 / 30, fixture brauzer testi 82 / 82, lint va typecheck toza. Ziddiyat yo'q |
-| CI | #105–#112: hamma tekshiruv yashil (PostgreSQL 15 va 17 bilan) |
+| Qaysi versiya sinaldi | `main` `b144183` + #105–#113 birlashgan holati (mahalliy, hech qayerga yuborilmagan) |
+| Testlar, birlashgan holatda | unit 680 / 680, haqiqiy bazali brauzer testi 36 / 36, SQL 32 / 32 (PostgreSQL 16), lint, typecheck va build toza, ziddiyat yo'q. Fixture brauzer testi: 82 tadan 81 tasi birinchi yurishda o'tdi; bittasi (`readiness.spec.ts`) mahalliy xotira yetishmagan yurishda yiqildi, alohida ikki marta o'tdi |
+| CI | #105–#113: PostgreSQL 15 va 17 bilan yashil. Faqat #107 va #109 da `migration-gate` qizil (kutilgan) |
 | Production bilan farq | Jonli sayt hali `b144183`. Quyidagi xatolar **hozir jonli saytda bor** |
-| Migratsiya | Yo'q, sxema 34 qoladi |
-| Qaytish | Vercel'da avvalgi versiya yoki PR'ni revert. Ma'lumot o'chmaydi |
+| Migratsiya | `0035` (#107) va `0036` (#109), production'ga **qo'llanmagan**. Sxema 34 dan 36 ga o'tadi |
+| Qaytish | Vercel'da avvalgi versiya. Yangi funksiyalar bazada qolaveradi va eski kodga xalaqit bermaydi, lekin `/api/health` sxema farqini ko'rsatadi. Ma'lumot o'chmaydi |
 
 **Topilgan va tuzatilgan (haqiqiy bazada qayta chiqarilgan):**
 
@@ -46,7 +62,7 @@ Muammo, qayta chiqarish qadami va qabul jadvali har PR tavsifida. Yangi commit t
 | Bitta do'kon navbati boshqasini kutdiradi | Xabar kechikadi | #112 |
 
 **Ochiq qolgan:**
-- M62: tekshiruv va yozuv orasida millisekundlik oraliq bor. Telegram tugmalarida bu tekshiruv yo'q.
+- Yangilanishdan oldin yuborilgan Telegram kartalaridagi "Bekor" tugmasida holat belgisi yo'q, ular eskicha ishlaydi. Karta birinchi o'zgarishda yangilanadi.
 - Bitta raqam 30 daqiqa ichida boshqa ism bilan yuborsa, avvalgi buyurtma qaytadi.
 - Xato bosilgan "Yetkazildi" ilovada ortga qaytmaydi, qo'lda hujjatlashtiriladi.
 - Auth va Storage zaxirasi yo'q.
@@ -96,4 +112,4 @@ Haqiqiy pilot o'lchovi yo'q, tartib mahalliy sinov va ochiq xavfga asoslangan. 1
 |---|---|---|---|---|
 | 1 | Android Instagram va iPhone Safari'da COD sinovi | Hamma trafik shu yerdan keladi, qurilmada hech sinalmagan | Reklama puli ishlamaydigan sahifaga ketmaydi | Asoschining bir necha daqiqasi, kod yo'q |
 | 2 | `main` himoyasini yoqish | API'da himoya yo'q, bir nechta AI bitta repoda ishlaydi | Yiqilgan kod jonli saytga chiqmaydi | Bir marta sozlash, kod yo'q |
-| 3 | M62 tekshiruvini bazaning o'zida, Telegram tugmalari bilan birga qilish | Millisekundlik oraliq va Telegram'da himoya yo'qligi kodda ko'rilgan | Ikki operator ishi hech qachon bir-birini buzmaydi | Bitta modul, migratsiya kerak |
+| 3 | Mahsulot rasmlarini zaxiraga qo'shish | Storage zaxirada yo'q (M65) | Rasm yo'qolsa sahifalar tiklanadi | Bitta kichik modul |
