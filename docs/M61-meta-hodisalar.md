@@ -23,7 +23,7 @@ COD tasdiqlanganda, jo'natilganda, bekor qilinganda va qaytganda Purchase yubori
 
 ## Tuzatilgan xato
 
-COD buyurtma yetkazilgach `payment_status = 'paid'` bo'ladi. Xaridor natija havolasini qayta ochsa, brauzer ham Purchase yuborardi. [Meta bir xil hodisani 48 soat ichida birlashtiradi](https://developers.facebook.com/documentation/ads-commerce/conversions-api/parameters/server-event), keyin ochilsa sotuv ikki marta sanalardi. Endi brauzer Purchase'ni faqat to'liq onlayn to'lovda yuboradi, qaysi buyurtma yuborilgani telefonda saqlanadi (avval oyna yopilguncha edi).
+COD buyurtma yetkazilgach `payment_status = 'paid'` bo'ladi. Xaridor natija havolasini qayta ochsa, brauzer ham Purchase yuborardi. [Meta bir xil hodisani 48 soat ichida birlashtiradi](https://developers.facebook.com/documentation/ads-commerce/conversions-api/parameters/server-event), keyin ochilsa sotuv ikki marta sanalardi. Endi brauzer Purchase'ni faqat to'liq onlayn to'lovda va to'lovdan keyingi 24 soat ichida yuboradi. Vaqt serverdan olinadi, shuning uchun boshqa telefon yoki tozalangan brauzerda ham ishlaydi. 24 soat ichidagi takror bir xil ID bilan ketadi va Meta uni birlashtiradi.
 
 ## Dalil
 
@@ -31,6 +31,7 @@ COD buyurtma yetkazilgach `payment_status = 'paid'` bo'ladi. Xaridor natija havo
 |---|---|---|
 | Lead, InitiateCheckout juftligi, ID va USD summa | ✅ `meta.spec.ts` | ochiq |
 | Purchase faqat yetkazilganda, bir marta | ✅ `meta.spec.ts` | ochiq |
+| Eski onlayn to'lov boshqa brauzerda ochilsa Purchase yo'q | ✅ `meta.spec.ts` | ochiq |
 | UTM, kampaniya, guruh, e'lon ID saqlanadi | ✅ `meta.spec.ts` | kerak emas |
 | Meta ishlamasa lid saqlanadi | ✅ `meta.spec.ts` | kerak emas |
 | "Deduplicated" belgisi | — | **ochiq** |

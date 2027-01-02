@@ -10,7 +10,6 @@ import {
   type MetaPixelCurrency,
 } from "@/lib/integrations/meta-currency";
 import { format as formatMoney, parseDbTiyin } from "@/lib/money";
-import type { PaymentMethod } from "@/lib/orders/pricing";
 import type { OrderStage, PaymentStatus } from "@/lib/orders/transitions";
 
 interface OrderResultClientProps {
@@ -23,7 +22,8 @@ interface OrderResultClientProps {
   offerTitle: string;
   initialStage: OrderStage;
   initialPaymentStatus: PaymentStatus;
-  paymentMethod: PaymentMethod | null;
+  /** `shouldTrackBrowserPurchase`: serverdagi to'lov turi va vaqti bo'yicha */
+  trackPurchase: boolean;
   initialPaidTiyin: string;
   initialTotalTiyin: string;
   orderNumber: number;
@@ -44,7 +44,7 @@ export function OrderResultClient({
   offerTitle,
   initialStage,
   initialPaymentStatus,
-  paymentMethod,
+  trackPurchase,
   initialPaidTiyin,
   initialTotalTiyin,
   orderNumber,
@@ -108,10 +108,9 @@ export function OrderResultClient({
   }, [isPendingStage, timedOut, token]);
 
   useEffect(() => {
-    // COD (va predoplata qoldig'i) yetkazilganda ham "paid" bo'ladi, lekin u sotuvni server yuborgan.
-    // Meta bir xil event_id'ni 48 soatgina birlashtiradi: kech ochilgan sahifa sotuvni ikkilantirardi.
-    if (paymentStatus !== "paid" || paymentMethod !== "atmos_full") return;
+    if (paymentStatus !== "paid" || !trackPurchase) return;
 
+    // Shu brauzerda sahifa qayta yuklansa ortiqcha so'rov ketmasin. Asosiy himoya serverda (trackPurchase).
     const storageKey = `sellera_px_purchase:${orderId}`;
     try {
       if (window.localStorage.getItem(storageKey)) return;
@@ -163,7 +162,7 @@ export function OrderResultClient({
       window.clearInterval(checkInterval);
       window.clearTimeout(stopTimeout);
     };
-  }, [metaCurrency, orderId, paymentMethod, paymentStatus, productId, totalTiyin]);
+  }, [metaCurrency, orderId, paymentStatus, productId, totalTiyin, trackPurchase]);
 
   const total = parseDbTiyin(totalTiyin);
   const paid = parseDbTiyin(paidTiyin);

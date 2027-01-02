@@ -87,6 +87,28 @@ test("COD: Lead va InitiateCheckout juft ID bilan, Purchase faqat yetkazilganda 
   expect((await pixelCalls(page)).filter((c) => c.name === "Purchase")).toHaveLength(0);
 });
 
+test("onlayn to'langan buyurtma boshqa brauzerda: yangi to'lovda Purchase bir xil ID bilan, eskisida yo'q", async ({ browser }) => {
+  const shop = createShop();
+  connectMeta(shop);
+  const order = await createLead(await newBuyer(browser), shop);
+  const open = async (paidAgo: string | null) => {
+    exec(`update orders set stage = 'placed', payment_method = 'atmos_full', payment_status = 'paid', paid_tiyin = total_tiyin,
+      paid_at = ${paidAgo ? `now() - interval '${paidAgo}'` : "null"} where id = '${order.orderId}'`);
+    // Har safar toza brauzer: localStorage bo'sh
+    const page = await (await newBuyer(browser)).newPage();
+    await page.route(/facebook\.(net|com)/, (route) => route.abort());
+    await page.goto(`/shop/${shop.slug}/result?t=${order.orderToken}`);
+    await expect(page.getByRole("heading", { name: /Rahmat/ })).toBeVisible();
+    await expect.poll(async () => (await pixelCalls(page)).map((c) => c.name)).toContain("PageView");
+    await page.waitForTimeout(700);
+    return (await pixelCalls(page)).filter((c) => c.name === "Purchase").map((c) => c.eventId);
+  };
+  expect(await open("2 minutes")).toEqual([`${order.orderId}:Purchase`]);
+  expect(await open("25 hours")).toEqual([]);
+  expect(await open("3 days")).toEqual([]);
+  expect(await open(null)).toEqual([]);
+});
+
 test("bekor va qaytgan buyurtmada Purchase yo'q", async ({ browser, request }) => {
   const shop = createShop();
   connectMeta(shop);

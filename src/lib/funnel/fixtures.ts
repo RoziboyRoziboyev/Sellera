@@ -207,6 +207,7 @@ interface FixtureOrderRecord {
   customerComment: string | null;
   telegramMessageId: number | null;
   paymentStartedAtMs?: number | null;
+  paidAt?: string | null;
   createdAtMs: number;
 }
 
@@ -414,6 +415,7 @@ export function getE2EFixtureOrderByToken(
     totalTiyin: record.totalTiyin,
     prepayTiyin: record.prepayTiyin,
     paidTiyin: record.paidTiyin,
+    paidAt: record.paidAt ?? null,
     frozen: {
       subtotalTiyin: record.subtotalTiyin,
       quantity: record.quantity,
@@ -667,6 +669,7 @@ export function applyE2EFixtureAtmosCallback(input: {
   order.paidTiyin += input.amountTiyin;
   order.paymentStatus =
     order.paidTiyin >= order.totalTiyin ? "paid" : "partially_paid";
+  order.paidAt = new Date().toISOString();
   order.stage = "placed";
   return { ok: true, message: "muvaffaqiyatli", orderToken: order.orderToken };
 }
