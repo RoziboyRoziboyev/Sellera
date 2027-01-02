@@ -76,7 +76,7 @@ function makeRow(overrides: Partial<OutboxRow> = {}): OutboxRow {
     next_attempt_at: "2026-12-06T09:35:00.000Z",
     locked_until: "2026-12-06T09:36:00.000Z",
     last_error: null,
-    created_at: "2026-12-06T09:35:00.000Z",
+    created_at: new Date().toISOString(),
     ...overrides,
   };
 }
@@ -89,6 +89,7 @@ function makeStore(bundle: TelegramOrderBundle | null): {
   return {
     store: {
       getOrderBundle: vi.fn().mockResolvedValue(bundle),
+      lockCardSend: async () => async () => undefined,
       setTelegramMessageId,
     },
     setTelegramMessageId,
@@ -134,7 +135,7 @@ describe("handleTelegramOutbox", () => {
 
     it("birinchi xabar paytida o'zgarsa yangi xabar emas, o'sha karta tahrirlanadi", async () => {
       const none = { telegramMessageId: null };
-      const { res, telegram, versions, setTelegramMessageId } = await run([at(0, none), at(1, none), at(1, none)], "telegram.send");
+      const { res, telegram, versions, setTelegramMessageId } = await run([at(0, none), at(0, none), at(1, none), at(1, none)], "telegram.send");
       expect(res).toEqual({ outcome: "done" });
       expect(telegram.sendMessage).toHaveBeenCalledTimes(1);
       expect(setTelegramMessageId).toHaveBeenCalledTimes(1);
@@ -149,6 +150,135 @@ describe("handleTelegramOutbox", () => {
       const moved = await run([at(1), at(2, { telegramMessageId: 5, chatId: -999 })]);
       expect(moved.res).toEqual({ outcome: "done" });
       expect(moved.telegram.editMessageText).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("sekin yoki xato beruvchi Telegram (M69 audit)", () => {
+    const gone = new TelegramApiError("permanent", 400, "Bad Request: message to edit not found");
+
+    /** Haqiqiy tartibni takrorlaydi: bitta buyurtma, bitta qulf, umumiy soat. */
+    function world(messageId: number | null) {
+      const bundle = makeBundle({ telegramMessageId: messageId, sendOutboxStatus: "done" });
+      const saves: number[] = [];
+      let locked = false;
+      const clock = { ms: 0 };
+      const store: TelegramHandlerStore = {
+        getOrderBundle: vi.fn(async () => structuredClone(bundle)),
+        setTelegramMessageId: vi.fn(async (_ws: string, _order: string, id: number) => {
+          saves.push(id);
+          bundle.order.telegramMessageId = id;
+        }),
+        lockCardSend: async () => {
+          if (locked) return null;
+          locked = true;
+          return async () => void (locked = false);
+        },
+      };
+      const telegram = makeMockTelegram();
+      const go = (left?: number, row: Partial<OutboxRow> = {}) =>
+        handleTelegramOutbox(makeRow({ topic: "telegram.edit", created_at: new Date(0).toISOString(), ...row }), {
+          store, telegram, now: () => clock.ms, deadlineMs: left === undefined ? undefined : clock.ms + left,
+        });
+      return { bundle, saves, clock, store, telegram, go };
+    }
+
+    it("yangi xabar faqat to'liq 15 soniya qolganda boshlanadi, tahrir qolgan vaqtga qisqaradi", async () => {
+      const late = world(null);
+      expect(await late.go(14_999)).toMatchObject({ outcome: "retry", countAttempt: false, retryAfterSec: 10 });
+      expect(late.telegram.sendMessage).not.toHaveBeenCalled();
+      expect(await late.go(15_000)).toEqual({ outcome: "done" });
+      expect(late.telegram.sendMessage).toHaveBeenCalledTimes(1);
+
+      const edit = world(5);
+      expect(await edit.go(4_999)).toMatchObject({ outcome: "retry", countAttempt: false });
+      expect(edit.telegram.editMessageText).not.toHaveBeenCalled();
+      await edit.go(8_000);
+      expect(edit.telegram.editMessageText).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 8_000 }));
+    });
+
+    it("qisqargan kutish tugasa urinish sanalmaydi, to'liq 15 soniya tugasa sanaladi", async () => {
+      const w = world(5);
+      w.telegram.editMessageText.mockImplementation(async ({ timeoutMs = 15_000 }: { timeoutMs?: number }) => {
+        w.clock.ms += timeoutMs;
+        throw new TelegramApiError("transient", 502, "timeout");
+      });
+      expect(await w.go(8_000)).toMatchObject({ outcome: "retry", countAttempt: false });
+      expect(await w.go(50_000)).toMatchObject({ outcome: "retry", countAttempt: true });
+    });
+
+    it("buyurtma to'xtovsiz o'zgarsa ham bitta karta ishchini 30 soniyadan ko'p band qilmaydi", async () => {
+      const w = world(5);
+      w.telegram.editMessageText.mockImplementation(async () => {
+        w.clock.ms += 14_000;
+        w.bundle.order.statusVersion += 1;
+      });
+      expect(await w.go(50_000)).toMatchObject({ outcome: "retry", countAttempt: false });
+      expect(w.clock.ms).toBeLessThanOrEqual(30_000);
+      expect(w.telegram.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it("24 soatdan eski xabar vaqt yetmagani uchun o'lik bo'lmaydi", async () => {
+      const w = world(null);
+      w.clock.ms = 25 * 3_600_000;
+      expect(await w.go(1_000)).toMatchObject({ outcome: "retry", countAttempt: true });
+    });
+
+    it("429 ikkinchi yangilashda kelsa navbatga qaytadi, keyin o'sha karta tahrirlanadi", async () => {
+      const w = world(5);
+      w.telegram.editMessageText.mockImplementationOnce(async () => void (w.bundle.order.statusVersion = 1));
+      w.telegram.editMessageText.mockRejectedValueOnce(new TelegramApiError("rate_limit", 429, "Too Many Requests", 14));
+      expect(await w.go()).toMatchObject({ outcome: "retry", retryAfterSec: 14, countAttempt: false });
+      expect(await w.go()).toEqual({ outcome: "done" });
+      expect(JSON.stringify(w.telegram.editMessageText.mock.lastCall)).toContain(":v1");
+      expect(w.telegram.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it("o'chirilgan karta: 429 dan keyin qulf ochiladi va bitta yangi karta ketadi", async () => {
+      const w = world(5);
+      w.telegram.editMessageText.mockRejectedValue(gone);
+      w.telegram.sendMessage.mockRejectedValueOnce(new TelegramApiError("rate_limit", 429, "Too Many Requests", 3));
+      expect(await w.go()).toMatchObject({ outcome: "retry", retryAfterSec: 3, countAttempt: false });
+      expect(await w.go()).toEqual({ outcome: "done" });
+      expect(w.saves).toEqual([777]);
+    });
+
+    it("o'chirilgan kartani ikki ishchi parallel tahrirlasa bitta yangi karta ochiladi", async () => {
+      const w = world(5);
+      let deliver = () => {};
+      w.telegram.editMessageText.mockImplementation(async ({ messageId }: { messageId: number }) => {
+        if (messageId === 5) throw gone;
+      });
+      w.telegram.sendMessage.mockImplementation(async () => {
+        await new Promise<void>((resolve) => (deliver = resolve));
+        return { messageId: 777 };
+      });
+      const first = w.go();
+      await vi.waitFor(() => expect(w.telegram.sendMessage).toHaveBeenCalledTimes(1));
+      expect(await w.go()).toMatchObject({ outcome: "retry", countAttempt: false, retryAfterSec: 5 });
+      deliver();
+      expect(await first).toEqual({ outcome: "done" });
+      expect(await w.go()).toEqual({ outcome: "done" });
+      expect(w.telegram.sendMessage).toHaveBeenCalledTimes(1);
+      expect(w.telegram.editMessageText.mock.lastCall![0]).toMatchObject({ messageId: 777 });
+    });
+
+    it("eski raqamni o'qib ulgurgan ishchi qulfdan keyin yangi kartani tahrirlaydi", async () => {
+      const w = world(777);
+      w.telegram.editMessageText.mockRejectedValueOnce(gone);
+      const stale = structuredClone(w.bundle);
+      stale.order.telegramMessageId = 5;
+      vi.mocked(w.store.getOrderBundle).mockResolvedValueOnce(stale);
+      expect(await w.go()).toEqual({ outcome: "done" });
+      expect(w.telegram.sendMessage).not.toHaveBeenCalled();
+      expect(w.telegram.editMessageText.mock.calls.map(([p]) => p.messageId)).toEqual([5, 777]);
+    });
+
+    it("xabar ketib raqamini saqlash bir marta uzilsa takror karta ochilmaydi", async () => {
+      const w = world(null);
+      vi.mocked(w.store.setTelegramMessageId).mockRejectedValueOnce(new Error("baza uzildi"));
+      expect(await w.go()).toEqual({ outcome: "done" });
+      expect(w.telegram.sendMessage).toHaveBeenCalledTimes(1);
+      expect(w.saves).toEqual([777]);
     });
   });
 
@@ -399,6 +529,7 @@ describe("handleTelegramOutbox", () => {
     const storeConnected = {
       getWorkspaceChatId: vi.fn().mockResolvedValue(-100777888),
       getOrderBundle: vi.fn(),
+      lockCardSend: async () => async () => undefined,
       setTelegramMessageId: vi.fn(),
     };
 
@@ -429,6 +560,7 @@ describe("handleTelegramOutbox", () => {
     const storeDisconnected = {
       getWorkspaceChatId: vi.fn().mockResolvedValue(null),
       getOrderBundle: vi.fn(),
+      lockCardSend: async () => async () => undefined,
       setTelegramMessageId: vi.fn(),
     };
 
@@ -456,6 +588,7 @@ describe("handleTelegramOutbox", () => {
     const storeDbErr = {
       getWorkspaceChatId: vi.fn().mockRejectedValue(new Error("DB connection failed")),
       getOrderBundle: vi.fn(),
+      lockCardSend: async () => async () => undefined,
       setTelegramMessageId: vi.fn(),
     };
     const dbErrRes = await handleTelegramOutbox(

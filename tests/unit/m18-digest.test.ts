@@ -155,6 +155,7 @@ describe("M18 handler", () => {
       store: {
         getWorkspaceChatId: async () => null,
         getOrderBundle: async () => null,
+        lockCardSend: async () => async () => undefined,
         setTelegramMessageId: async () => {},
       },
       telegram: { sendMessage } as never,
@@ -169,6 +170,7 @@ describe("M18 handler", () => {
       getWorkspaceChatId: async () => -1001,
       getOpsChatId: async () => -1999,
       getOrderBundle: async () => null,
+      lockCardSend: async () => async () => undefined,
       setTelegramMessageId: async () => {},
     };
     await handleTelegramOutbox(row(fullDigest), { store, telegram: { sendMessage } as never });

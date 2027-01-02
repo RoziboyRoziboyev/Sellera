@@ -873,6 +873,7 @@ describe("M36 — GAPI ovozli agenti", () => {
       }),
       findPendingIdsForOrder: vi.fn(async () => []),
       getOrderBundle: vi.fn(async () => null),
+      lockCardSend: async () => async () => undefined,
       setTelegramMessageId: vi.fn(async () => undefined),
     };
 

@@ -215,6 +215,11 @@ export async function holdTelegram(request: APIRequestContext, match: string) {
   };
 }
 
+/** Kimdir kartani guruhdan o'chirdi. */
+export async function deleteCard(request: APIRequestContext, id: number): Promise<void> {
+  await request.post(`${STACK_URL}/control/gone`, { data: { id } });
+}
+
 /** Keyingi cron'ni kutmasdan, kutayotgan xabarlarni hozir yuboriladigan qiladi. */
 export function makeOutboxDue(shop: Shop): void {
   exec(`update outbox set next_attempt_at = now() where workspace_id = '${shop.id}' and status = 'pending'`);

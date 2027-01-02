@@ -57,6 +57,8 @@ const releaseHeld = () => {
   held = [];
 };
 let messageId = 100;
+/** Guruhdan o'chirilgan kartalar: ularni tahrirlab bo'lmaydi. */
+let gone = new Set<number>();
 const files = new Map<string, { type: string; data: Buffer }>();
 
 async function readBody(req: IncomingMessage): Promise<string> {
@@ -136,6 +138,7 @@ createServer(async (req, res) => {
       const service = external[1] as ExternalCall["service"];
       const body = JSON.parse((await readBody(req)) || "{}") as Record<string, unknown>;
       delete body.access_token;
+      if (gone.has(Number(body.message_id))) return json(400, { ok: false, error_code: 400, description: "Bad Request: message to edit not found" });
       if (holdMatch && JSON.stringify(body).includes(holdMatch)) await new Promise<void>((resume) => held.push(resume));
       const failure = failures[service];
       if (failure) return json(failure, { ok: false, error_code: failure, description: "integration failure" });
@@ -148,11 +151,16 @@ createServer(async (req, res) => {
     if (url.pathname === "/control/reset") {
       calls = [];
       failures = {};
+      gone = new Set();
       releaseHeld();
       return json(200, {});
     }
     if (url.pathname === "/control/hold") {
       holdMatch = (JSON.parse(await readBody(req)) as { match: string }).match;
+      return json(200, {});
+    }
+    if (url.pathname === "/control/gone") {
+      gone.add((JSON.parse(await readBody(req)) as { id: number }).id);
       return json(200, {});
     }
     if (url.pathname === "/control/held") return json(200, held.length);
