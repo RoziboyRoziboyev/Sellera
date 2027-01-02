@@ -38,7 +38,8 @@ describe("M63: undiriladigan va qaytariladigan summa", () => {
         customerName: "A", customerPhone: "998901234567", productTitle: "Choynak", offerTitle: null,
         totalTiyin: total, paidTiyin: fromSoum(40_000), manualRefundTiyin: fromSoum(15_000),
         createdAt: "2027-01-02T05:00:00.000Z",
-      }).text;
+        // Tugma versiyasi (#109) bu testga aloqasiz
+      } as Parameters<typeof renderOrderMessage>[0]).text;
     expect(card("shipped")).toContain("qoldiq 110 000 so'm");
     expect(card("returned")).not.toContain("110 000");
     expect(card("returned")).toContain("25 000 so'm");
