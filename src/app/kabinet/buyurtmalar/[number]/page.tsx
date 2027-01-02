@@ -155,6 +155,7 @@ async function OrderDetailContent({
           orderNumber={order.number}
           stage={order.stage}
           fulfillmentStatus={order.fulfillmentStatus}
+          statusVersion={order.statusVersion}
           phone={
             order.customerPhone && !isErasedPhone(order.customerPhone)
               ? order.customerPhone

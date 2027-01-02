@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { appEnv } from "./env";
-import { advance, createLead, createShop, exec, holdTransaction, login, newBuyer, operatorAction, placeCod, sql, type Shop } from "./helpers";
+import { advance, createLead, createShop, exec, externalCalls, holdTransaction, login, newBuyer, operatorAction, placeCod, resetExternal, runCron, sql, type Shop } from "./helpers";
 
 const orderRow = (id: string) =>
   sql<{ fulfillment_status: string; cancel_reason: string | null; operator_note: string | null; callback_at: string | null }>(
@@ -147,7 +147,7 @@ test("bir lahzadagi tasdiq va bekor: bazada kutib turgan amal yangi holatni ko'r
   await b.getByRole("button", { name: "Bekor qilish", exact: true }).click();
   // A ning tasdig'i hali yozilib turibdi: B ning so'rovi uni oldindan ko'ra olmaydi, qulfda kutadi
   const a = await holdTransaction(
-    `select public.apply_operator_action('${shop.id}', '${order.orderId}', 'confirm', 'seller:${shop.operators[0]}', 'new')`,
+    `select public.apply_operator_action('${shop.id}', '${order.orderId}', 'confirm', 'seller:${shop.operators[0]}', 1)`,
   );
   await b.getByRole("button", { name: "Qimmat", exact: true }).click();
   await a.done;
@@ -181,30 +181,105 @@ test("bir lahzadagi izoh va vaqt: yo'qolmaydi, tegilmagan vaqt ustidan eskisi yo
   expect(orderRow(order.orderId).callback_at).toBe(saved.callback_at);
 });
 
-test("Telegram: kabinetda tasdiqlangan buyurtma eski kartadagi bekor tugmasi bilan yopilmaydi", async ({ browser, request }) => {
-  const shop = createShop({ chatId: -6201 });
-  const order = await placedOrder(browser, shop);
-  let update = Date.now();
-  const tap = async (data: string) => {
+/** Telegram guruhidagi haqiqiy karta: oxirgi yuborilgan yoki tahrirlangan xabar tugmalari. */
+async function cardButtons(request: APIRequestContext, orderId: string): Promise<string[]> {
+  const cards = (await externalCalls(request, "telegram"))
+    .map((c) => (c.body.reply_markup as { inline_keyboard?: { callback_data: string }[][] } | undefined)?.inline_keyboard?.flat().map((b) => b.callback_data) ?? [])
+    .filter((buttons) => buttons.some((data) => data.includes(orderId)));
+  return cards.at(-1) ?? [];
+}
+function telegramTap(request: APIRequestContext, chatId: number) {
+  let update = Date.now() * 10;
+  return async (data: string) => {
     const res = await request.post("/api/webhooks/telegram", {
       headers: { "x-telegram-bot-api-secret-token": appEnv.TELEGRAM_WEBHOOK_SECRET },
       data: {
         update_id: (update += 1),
-        callback_query: { id: "cq", from: { id: 7, first_name: "Vali" }, message: { message_id: 1, chat: { id: -6201 } }, data },
+        callback_query: { id: "cq", from: { id: 7, first_name: "Vali" }, message: { message_id: 1, chat: { id: chatId } }, data },
       },
     });
     return ((await res.json()) as { text?: string }).text;
   };
-  expect(await tap(`cancel:${order.orderId}:n`)).toBe("Sababni tanlang");
+}
+const STALE = /Bu karta eskirgan edi/;
+const pick = (buttons: string[], action: string) => buttons.find((d) => d.startsWith(`${action}:`))!;
+
+test("Telegram: kabinetda tasdiqlangan buyurtma eski kartadagi bekor tugmasi bilan yopilmaydi", async ({ browser, request }) => {
+  await resetExternal(request);
+  const shop = createShop({ chatId: -6201 });
+  const order = await placedOrder(browser, shop);
+  const tap = telegramTap(request, -6201);
+  await runCron(request, "outbox");
+  expect(await tap(pick(await cardButtons(request, order.orderId), "cancel"))).toBe("Sababni tanlang");
+  await expect.poll(async () => pick(await cardButtons(request, order.orderId), "cxr")).toBeTruthy();
+  const reason = (await cardButtons(request, order.orderId)).find((d) => d.includes(":expensive:"))!;
+
   const a = await holdTransaction(
-    `select public.apply_operator_action('${shop.id}', '${order.orderId}', 'confirm', 'seller:${shop.operators[0]}', 'new')`,
+    `select public.apply_operator_action('${shop.id}', '${order.orderId}', 'confirm', 'seller:${shop.operators[0]}', 1)`,
   );
-  expect(await tap(`cxr:${order.orderId}:expensive:n`)).toBe("Buyurtma holati allaqachon o'zgartirilgan");
+  expect(await tap(reason)).toMatch(STALE);
   await a.done;
   expect(orderRow(order.orderId)).toMatchObject({ fulfillment_status: "confirmed", cancel_reason: null });
-  // Yangilangan kartadan ongli bekor qilish ishlaydi
-  expect(await tap(`cxr:${order.orderId}:expensive:c`)).toBe("❌ Buyurtma bekor qilindi");
+
+  // Karta o'zi yangilandi, undan ongli bekor qilish ishlaydi
+  await runCron(request, "outbox");
+  await expect.poll(async () => pick(await cardButtons(request, order.orderId), "ship")).toBeTruthy();
+  expect(await tap(pick(await cardButtons(request, order.orderId), "cancel"))).toBe("Sababni tanlang");
+  await expect.poll(async () => pick(await cardButtons(request, order.orderId), "cxr")).toBeTruthy();
+  expect(await tap((await cardButtons(request, order.orderId)).find((d) => d.includes(":expensive:"))!)).toBe("❌ Buyurtma bekor qilindi");
   expect(orderRow(order.orderId).fulfillment_status).toBe("cancelled");
+});
+
+test("Telegram: xaridor qayta tiklagan buyurtma va yangilanishdan oldingi kartalar", async ({ browser, request }) => {
+  await resetExternal(request);
+  const shop = createShop({ chatId: -6202 });
+  const buyer = await newBuyer(browser);
+  const order = await createLead(buyer, shop);
+  const tap = telegramTap(request, -6202);
+  await expect.poll(async () => pick(await cardButtons(request, order.orderId), "cancel")).toBeTruthy();
+  await tap(pick(await cardButtons(request, order.orderId), "cancel"));
+  await expect.poll(async () => pick(await cardButtons(request, order.orderId), "cxr")).toBeTruthy();
+  const oldCard = await cardButtons(request, order.orderId);
+
+  // new → cancelled → xaridor COD → new
+  advance(shop, order.orderId, "cancel");
+  await placeCod(buyer, order.orderToken);
+  expect(orderRow(order.orderId).fulfillment_status).toBe("new");
+
+  // Eski kartaning sababi ham, M62 dan oldingi (versiyasiz) tugmalar ham buyurtmaga tegmaydi
+  const events = () => sql<{ n: number }>(`select count(*)::int n from order_events where order_id = '${order.orderId}'`)[0].n;
+  const before = events();
+  expect(await tap(oldCard.find((d) => d.includes(":no_answer:"))!)).toMatch(STALE);
+  for (const legacy of [`cxr:${order.orderId}:no_answer`, `cancel:${order.orderId}`, `confirm:${order.orderId}`, `call:${order.orderId}`]) {
+    expect(await tap(legacy), legacy).toMatch(STALE);
+  }
+  expect(orderRow(order.orderId)).toMatchObject({ fulfillment_status: "new", cancel_reason: null });
+  expect(events()).toBe(before);
+
+  // Bosish kartani yangiladi: yangi tugma ishlaydi
+  await runCron(request, "outbox");
+  expect(await tap(pick(await cardButtons(request, order.orderId), "confirm"))).toBe("✅ Buyurtma tasdiqlandi");
+  expect(orderRow(order.orderId).fulfillment_status).toBe("confirmed");
+});
+
+test("bekor qilingan lidni xaridor qayta tikladi: eski sahifadagi bekor yangi buyurtmani yopmaydi", async ({ browser }) => {
+  const shop = createShop();
+  const buyer = await newBuyer(browser);
+  const order = await createLead(buyer, shop);
+  const b = await operatorPage(browser, shop.operators[1], `/kabinet/buyurtmalar/${order.orderNumber}`);
+  await b.getByRole("button", { name: "Bekor qilish", exact: true }).click();
+
+  // new → cancelled → xaridor o'zi COD qildi → yana new: holat B ko'rganiga teng, buyurtma esa boshqa
+  advance(shop, order.orderId, "cancel");
+  await placeCod(buyer, order.orderToken);
+  expect(orderRow(order.orderId)).toMatchObject({ fulfillment_status: "new", cancel_reason: null });
+
+  await b.getByRole("button", { name: "Qimmat", exact: true }).click();
+  await expect(b.getByText("Buni boshqa odam allaqachon o'zgartirgan")).toBeVisible();
+  expect(orderRow(order.orderId)).toMatchObject({ fulfillment_status: "new", cancel_reason: null });
+  // Yangilangan sahifada ish davom etadi
+  await operatorAction(b, "Tasdiqlash");
+  await expect.poll(() => orderRow(order.orderId).fulfillment_status).toBe("confirmed");
 });
 
 test("egasi hisoboti va CSV voqealar bilan mos, operator hisobot va sirni ololmaydi", async ({ browser }) => {

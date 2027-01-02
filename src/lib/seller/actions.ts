@@ -640,7 +640,7 @@ export async function applySellerOrderAction(input: {
   orderNumber: number;
   action: OperatorAction;
   cancelReason?: CancelReasonCode | null;
-  expectedStatus: string;
+  expectedVersion: number;
 }): Promise<SellerActionResult<{ changed: boolean }>> {
   const session = await requireSeller({ allowOperator: true });
   const result = await applyOperatorAction(adminDb(), {
@@ -648,7 +648,7 @@ export async function applySellerOrderAction(input: {
     orderId: input.orderId,
     action: input.action,
     cancelReason: input.cancelReason,
-    expectedStatus: input.expectedStatus,
+    expectedVersion: input.expectedVersion,
     actor: `seller:${session.email}`,
   });
   // Summa xatosida ham ops xabari navbatda turadi

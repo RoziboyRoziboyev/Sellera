@@ -52,6 +52,7 @@ export function OrderOperatorCard({
   orderNumber,
   stage,
   fulfillmentStatus,
+  statusVersion,
   phone,
   note,
   callbackLocal,
@@ -63,6 +64,8 @@ export function OrderOperatorCard({
   orderNumber: number;
   stage: string;
   fulfillmentStatus: string;
+  /** Shu ekrandagi buyurtma versiyasi: amal faqat shunga qo'llanadi */
+  statusVersion: number;
   /** Mijoz ma'lumoti o'chirilgan bo'lsa null */
   phone: string | null;
   note: string;
@@ -132,7 +135,7 @@ export function OrderOperatorCard({
         orderNumber,
         action,
         cancelReason,
-        expectedStatus: fulfillmentStatus,
+        expectedVersion: statusVersion,
       }),
     );
 

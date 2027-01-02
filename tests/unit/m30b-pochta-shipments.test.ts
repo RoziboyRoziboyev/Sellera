@@ -166,6 +166,7 @@ function baseRender(overrides: Partial<RenderOrderMessageInput> = {}): RenderOrd
     stage: "placed",
     paymentStatus: "unpaid",
     fulfillmentStatus: "confirmed",
+    statusVersion: 0,
     paymentMethod: "cod",
     customerName: "Ali Valiyev",
     customerPhone: "998901234567",
@@ -197,8 +198,8 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
     expect(confirmed.replyMarkup).toEqual({
       inline_keyboard: [
         [
-          { text: "🚚 Jo'natildi", callback_data: `ship:${ORDER_1}` },
-          { text: "❌ Bekor", callback_data: `cancel:${ORDER_1}:c` },
+          { text: "🚚 Jo'natildi", callback_data: `ship:${ORDER_1}:v0` },
+          { text: "❌ Bekor", callback_data: `cancel:${ORDER_1}:v0` },
         ],
       ],
     });
@@ -209,8 +210,8 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
     expect(shipped.replyMarkup).toEqual({
       inline_keyboard: [
         [
-          { text: "📬 Yetkazildi", callback_data: `deliver:${ORDER_1}` },
-          { text: "↩️ Qaytdi", callback_data: `return:${ORDER_1}` },
+          { text: "📬 Yetkazildi", callback_data: `deliver:${ORDER_1}:v0` },
+          { text: "↩️ Qaytdi", callback_data: `return:${ORDER_1}:v0` },
         ],
       ],
     });
@@ -236,7 +237,7 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
 
     // 9.2 keyboard states when connected
     expect(
-      buildOrderKeyboard(ORDER_1, "confirmed", {
+      buildOrderKeyboard(ORDER_1, "confirmed", 0, {
         pochta: {
           connected: true,
           testMode: true,
@@ -310,10 +311,10 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
     );
     expect(manualDeliver.text).toContain("Pochta: yetkazildi. Pulni tekshirib tasdiqlang");
     expect(manualDeliver.replyMarkup.inline_keyboard[0]?.[0]?.callback_data).toBe(
-      `deliver:${ORDER_1}`,
+      `deliver:${ORDER_1}:v0`,
     );
 
-    const autoDeliverActive = buildOrderKeyboard(ORDER_1, "shipped", {
+    const autoDeliverActive = buildOrderKeyboard(ORDER_1, "shipped", 0, {
       pochta: {
         connected: true,
         testMode: false,
@@ -1020,6 +1021,7 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
                       id: ORDER_1,
                       stage: "placed",
                       fulfillment_status: "confirmed",
+                      status_version: 0,
                       region: "Toshkent shahri",
                       district: "Chilonzor tumani",
                       address: "Qatortol 12",
@@ -1058,9 +1060,9 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
 
     const { POST } = await import("@/app/api/webhooks/telegram/route");
     for (const cb of [
-      `ship:${ORDER_1}`,
-      `cancel:${ORDER_1}`,
-      `cxr:${ORDER_1}:no_answer`,
+      `ship:${ORDER_1}:v0`,
+      `cancel:${ORDER_1}:v0`,
+      `cxr:${ORDER_1}:no_answer:v0`,
     ]) {
       const res = await POST(
         new Request("https://sellera.uz/api/webhooks/telegram", {
@@ -1159,6 +1161,7 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
                       stage: "placed",
                       payment_status: "unpaid",
                       fulfillment_status: "confirmed",
+                      status_version: 0,
                       payment_method: "cod",
                       total_tiyin: "15000000",
                       paid_tiyin: "0",
@@ -1299,7 +1302,7 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
     // Item 4: active + is_test + in_transit keyboard shows pcancel (SINOV) AND keeps deliver/return when shipped even with autoDeliver=true;
     // 409 not_cancellable on is_test=true -> cancelled
     {
-      const kb = buildOrderKeyboard(ORDER_1, "shipped", {
+      const kb = buildOrderKeyboard(ORDER_1, "shipped", 0, {
         pochta: {
           connected: true,
           testMode: true,
@@ -1318,8 +1321,8 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
       expect(kb.inline_keyboard).toEqual([
         [{ text: "↩️ Pochtadan bekor qilish (SINOV)", callback_data: `pcancel:${ORDER_1}` }],
         [
-          { text: "📬 Yetkazildi", callback_data: `deliver:${ORDER_1}` },
-          { text: "↩️ Qaytdi", callback_data: `return:${ORDER_1}` },
+          { text: "📬 Yetkazildi", callback_data: `deliver:${ORDER_1}:v0` },
+          { text: "↩️ Qaytdi", callback_data: `return:${ORDER_1}:v0` },
         ],
       ]);
 
@@ -1610,6 +1613,7 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
                         id: ORDER_1,
                         stage: "placed",
                         fulfillment_status: "confirmed",
+                        status_version: 0,
                         region: "Toshkent shahri",
                         district: "Chilonzor tumani",
                         address: "Qatortol 12",
@@ -1663,13 +1667,13 @@ describe("M30 (PR-B): Oson Pochta shipments, cancellation & status sync", () => 
               id: "cq-i10",
               from: { id: 10, first_name: "Op" },
               message: { message_id: 5, chat: { id: -1001 } },
-              data: `ship:${ORDER_1}`,
+              data: `ship:${ORDER_1}:v0`,
             },
           }),
         }),
       );
       expect(rShip.status).toBe(200);
-      expect(rpcCalls).toEqual(["apply_fulfillment_action"]);
+      expect(rpcCalls).toEqual(["apply_operator_action"]);
       expect(errSpy).toHaveBeenCalled();
       errSpy.mockRestore();
     }

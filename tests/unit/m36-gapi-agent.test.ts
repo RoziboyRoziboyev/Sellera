@@ -189,6 +189,7 @@ function baseOrderInput(
     stage: "placed",
     paymentStatus: "unpaid",
     fulfillmentStatus: "new",
+    statusVersion: 0,
     paymentMethod: "cod",
     customerName: "Ali Valiyev",
     customerPhone: "998901234567",
@@ -304,10 +305,10 @@ describe("M36 — GAPI ovozli agenti", () => {
     expect(withoutAgent.text).not.toContain("🤖");
     expect(withoutAgent.replyMarkup.inline_keyboard).toEqual([
       [
-        { text: "📞 Qo'ng'iroq qildim", callback_data: "call:ord-1" },
-        { text: "✅ Tasdiqlash", callback_data: "confirm:ord-1" },
+        { text: "📞 Qo'ng'iroq qildim", callback_data: "call:ord-1:v0" },
+        { text: "✅ Tasdiqlash", callback_data: "confirm:ord-1:v0" },
       ],
-      [{ text: "❌ Bekor", callback_data: "cancel:ord-1:n" }],
+      [{ text: "❌ Bekor", callback_data: "cancel:ord-1:v0" }],
     ]);
   });
 

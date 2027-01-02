@@ -12,10 +12,12 @@ let orderSelectResult: {
   id: string;
   stage?: string;
   fulfillment_status: string;
+  status_version: number;
 } | null = {
   id: "11111111-1111-4111-8111-111111111111",
   stage: "lead_captured",
   fulfillment_status: "new",
+  status_version: 0,
 };
 let rpcResponseByFn: Record<string, unknown> = {};
 
@@ -94,6 +96,7 @@ describe("POST /api/webhooks/telegram", () => {
       id: "11111111-1111-4111-8111-111111111111",
       stage: "lead_captured",
       fulfillment_status: "new",
+      status_version: 0,
     };
     rpcResponseByFn = {};
     vi.stubEnv("TELEGRAM_WEBHOOK_SECRET", "wh-secret-test-123456");
@@ -183,7 +186,7 @@ describe("POST /api/webhooks/telegram", () => {
   });
 
   it("applies callback_query action atomically and handles duplicate update_id", async () => {
-    rpcResponseByFn.apply_telegram_action = [
+    rpcResponseByFn.apply_operator_action = [
       {
         changed: true,
         duplicate: false,
@@ -207,7 +210,7 @@ describe("POST /api/webhooks/telegram", () => {
             id: "cq-1",
             from: { id: 42, first_name: "Dilshod" },
             message: { message_id: 77, chat: { id: -100999888 } },
-            data: "confirm:11111111-1111-4111-8111-111111111111",
+            data: "confirm:11111111-1111-4111-8111-111111111111:v0",
           },
         }),
       }),
@@ -220,18 +223,19 @@ describe("POST /api/webhooks/telegram", () => {
       text: "✅ Buyurtma tasdiqlandi",
     });
     expect(rpcCalls).toContainEqual({
-      fn: "apply_telegram_action",
+      fn: "apply_operator_action",
       params: {
         p_workspace_id: "22222222-2222-4222-8222-222222222222",
         p_order_id: "11111111-1111-4111-8111-111111111111",
         p_action: "confirm",
         p_actor: "telegram:Dilshod",
+        p_expected_version: 0,
         p_update_id: 3001,
       },
     });
 
     // Takroriy update_id
-    rpcResponseByFn.apply_telegram_action = [
+    rpcResponseByFn.apply_operator_action = [
       { changed: false, duplicate: true },
     ];
     const dupRes = await webhookPost(
@@ -247,7 +251,7 @@ describe("POST /api/webhooks/telegram", () => {
             id: "cq-1",
             from: { id: 42, first_name: "Dilshod" },
             message: { message_id: 77, chat: { id: -100999888 } },
-            data: "confirm:11111111-1111-4111-8111-111111111111",
+            data: "confirm:11111111-1111-4111-8111-111111111111:v0",
           },
         }),
       }),
@@ -330,6 +334,7 @@ describe("POST /api/webhooks/telegram", () => {
     orderSelectResult = {
       id: "11111111-1111-4111-8111-111111111111",
       fulfillment_status: "shipped",
+      status_version: 0,
     };
 
     const res = await webhookPost(
@@ -345,7 +350,7 @@ describe("POST /api/webhooks/telegram", () => {
             id: "cq-shipped",
             from: { id: 42, first_name: "Dilshod" },
             message: { message_id: 77, chat: { id: -100999888 } },
-            data: "cancel:11111111-1111-4111-8111-111111111111",
+            data: "cancel:11111111-1111-4111-8111-111111111111:v0",
           },
         }),
       }),
@@ -360,9 +365,55 @@ describe("POST /api/webhooks/telegram", () => {
     expect(rpcCalls).toHaveLength(0);
   });
 
+  it("eskirgan yoki versiyasiz karta: amal bajarilmaydi, karta yangilanadi", async () => {
+    const { POST } = await import("@/app/api/webhooks/telegram/route");
+    const orderId = "11111111-1111-4111-8111-111111111111";
+    orderSelectResult = { id: orderId, stage: "placed", fulfillment_status: "new", status_version: 2 };
+    rpcResponseByFn.apply_operator_action = [{ changed: false, duplicate: false, armed: false, stale: true }];
+    const buttons = ["call", "confirm", "cancel", "back", "ship", "deliver", "return"];
+    const stale = [
+      ...buttons.flatMap((b) => [`${b}:${orderId}`, `${b}:${orderId}:v0`]),
+      `cxr:${orderId}:other`,
+      `cxr:${orderId}:other:v1`,
+    ];
+    for (const [i, data] of stale.entries()) {
+      rpcCalls.length = 0;
+      const res = await POST(
+        new Request("https://sellera.uz/api/webhooks/telegram", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": "wh-secret-test-123456" },
+          body: JSON.stringify({
+            update_id: 7100 + i,
+            callback_query: { id: "cq-stale", from: { id: 1 }, message: { chat: { id: -100999888 } }, data },
+          }),
+        }),
+      );
+      expect(((await res.json()) as { text: string }).text, data).toContain("karta eskirgan");
+      expect(rpcCalls, data).toHaveLength(1);
+      expect(rpcCalls[0]).toMatchObject({
+        fn: "apply_operator_action",
+        params: { p_expected_version: data.includes(":v") ? Number(data.at(-1)) : null, p_update_id: 7100 + i },
+      });
+    }
+
+    // Tekshiruvdan keyin o'zgargan: versiya mos ko'ringan, baza esa stale dedi
+    rpcCalls.length = 0;
+    const raced = await POST(
+      new Request("https://sellera.uz/api/webhooks/telegram", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": "wh-secret-test-123456" },
+        body: JSON.stringify({
+          update_id: 7200,
+          callback_query: { id: "cq-race", from: { id: 1 }, message: { chat: { id: -100999888 } }, data: `cxr:${orderId}:other:v2` },
+        }),
+      }),
+    );
+    expect(((await raced.json()) as { text: string }).text).toContain("karta eskirgan");
+  });
+
   it("handles cancel -> cancel_ask, cxr -> cancel with reason, back -> cancel_back, invalid cxr, and INVALID_CANCEL_REASON as 200", async () => {
     const orderId = "11111111-1111-4111-8111-111111111111";
-    rpcResponseByFn.apply_telegram_action = [
+    rpcResponseByFn.apply_operator_action = [
       { changed: true, duplicate: false, from_status: "new", to_status: "new" },
     ];
 
@@ -379,7 +430,7 @@ describe("POST /api/webhooks/telegram", () => {
             id: "cq-ask",
             from: { id: 42, first_name: "Dilshod" },
             message: { message_id: 77, chat: { id: -100999888 } },
-            data: `cancel:${orderId}`,
+            data: `cancel:${orderId}:v0`,
           },
         }),
       }),
@@ -391,12 +442,13 @@ describe("POST /api/webhooks/telegram", () => {
       text: "Sababni tanlang",
     });
     expect(rpcCalls.at(-1)).toEqual({
-      fn: "apply_telegram_action",
+      fn: "apply_operator_action",
       params: {
         p_workspace_id: "22222222-2222-4222-8222-222222222222",
         p_order_id: orderId,
         p_action: "cancel_ask",
         p_actor: "telegram:Dilshod",
+        p_expected_version: 0,
         p_update_id: 5001,
       },
     });
@@ -414,7 +466,7 @@ describe("POST /api/webhooks/telegram", () => {
             id: "cq-back",
             from: { id: 42, first_name: "Dilshod" },
             message: { message_id: 77, chat: { id: -100999888 } },
-            data: `back:${orderId}`,
+            data: `back:${orderId}:v0`,
           },
         }),
       }),
@@ -440,7 +492,7 @@ describe("POST /api/webhooks/telegram", () => {
             id: "cq-bad",
             from: { id: 42, first_name: "Dilshod" },
             message: { message_id: 77, chat: { id: -100999888 } },
-            data: `cxr:${orderId}:bogus_reason`,
+            data: `cxr:${orderId}:bogus_reason:v0`,
           },
         }),
       }),
@@ -453,7 +505,7 @@ describe("POST /api/webhooks/telegram", () => {
     });
     expect(rpcCalls).toHaveLength(2);
 
-    rpcResponseByFn.apply_telegram_action = [
+    rpcResponseByFn.apply_operator_action = [
       { changed: true, duplicate: false, from_status: "new", to_status: "cancelled" },
     ];
     const reasonRes = await webhookPost(
@@ -469,7 +521,7 @@ describe("POST /api/webhooks/telegram", () => {
             id: "cq-cxr",
             from: { id: 42, first_name: "Dilshod" },
             message: { message_id: 77, chat: { id: -100999888 } },
-            data: `cxr:${orderId}:no_answer`,
+            data: `cxr:${orderId}:no_answer:v0`,
           },
         }),
       }),
@@ -481,18 +533,19 @@ describe("POST /api/webhooks/telegram", () => {
       text: "❌ Buyurtma bekor qilindi",
     });
     expect(rpcCalls.at(-1)).toEqual({
-      fn: "apply_telegram_action",
+      fn: "apply_operator_action",
       params: {
         p_workspace_id: "22222222-2222-4222-8222-222222222222",
         p_order_id: orderId,
         p_action: "cancel",
         p_actor: "telegram:Dilshod",
+        p_expected_version: 0,
         p_update_id: 5004,
         p_cancel_reason: "no_answer",
       },
     });
 
-    rpcResponseByFn.apply_telegram_action = {
+    rpcResponseByFn.apply_operator_action = {
       __error: "INVALID_CANCEL_REASON",
     };
     const errRes = await webhookPost(
@@ -508,7 +561,7 @@ describe("POST /api/webhooks/telegram", () => {
             id: "cq-err",
             from: { id: 42, first_name: "Dilshod" },
             message: { message_id: 77, chat: { id: -100999888 } },
-            data: `cxr:${orderId}:other`,
+            data: `cxr:${orderId}:other:v0`,
           },
         }),
       }),

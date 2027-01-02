@@ -149,6 +149,7 @@ describe("M22 — Telegram & CAPI suppress erased customer data", () => {
       stage: "placed",
       paymentStatus: "paid",
       fulfillmentStatus: "delivered",
+      statusVersion: 0,
       paymentMethod: "cod",
       customerName: "Real Secret Name",
       customerPhone: "000000000000",

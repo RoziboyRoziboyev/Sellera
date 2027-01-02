@@ -35,6 +35,7 @@ function makeBundle(telegramChatId: number | null): TelegramOrderBundle {
       stage: "lead_captured",
       paymentStatus: "unpaid",
       fulfillmentStatus: "new",
+      statusVersion: 0,
       paymentMethod: null,
       totalTiyin: 19900000n,
       paidTiyin: 0n,

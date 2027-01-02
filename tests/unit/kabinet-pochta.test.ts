@@ -50,7 +50,7 @@ describe("kabinetdagi pochta tugmasi", () => {
                 const shipment = state ? { state, pochtaStatus, isTest } : null;
                 const button = getSellerPochtaButton({ context, shipment, fulfillmentStatus });
                 const tg = JSON.stringify(
-                  buildOrderKeyboard(ORDER, fulfillmentStatus, {
+                  buildOrderKeyboard(ORDER, fulfillmentStatus, 0, {
                     pochta: {
                       ...context,
                       autoDeliver: false,

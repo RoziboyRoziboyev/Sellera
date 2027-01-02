@@ -24,10 +24,12 @@ let orderSelectResult: {
   id: string;
   stage: string;
   fulfillment_status: string;
+  status_version: number;
 } | null = {
   id: "11111111-1111-4111-8111-111111111111",
   stage: "placed",
   fulfillment_status: "confirmed",
+  status_version: 0,
 };
 
 let rpcHandler: (
@@ -109,6 +111,7 @@ function baseRenderInput(
     stage: "placed",
     paymentStatus: "unpaid",
     fulfillmentStatus: "confirmed",
+    statusVersion: 0,
     paymentMethod: "cod",
     customerName: "Alisher",
     customerPhone: "998901234567",
@@ -131,6 +134,7 @@ describe("M16 — COD fulfillment yakuni", () => {
       id: "11111111-1111-4111-8111-111111111111",
       stage: "placed",
       fulfillment_status: "confirmed",
+      status_version: 0,
     };
   });
 
@@ -157,20 +161,20 @@ describe("M16 — COD fulfillment yakuni", () => {
   it("buildOrderKeyboard and renderOrderMessage handle confirmed, shipped, delivered, returned and hide _arm events", () => {
     const id = "11111111-1111-4111-8111-111111111111";
 
-    expect(buildOrderKeyboard(id, "confirmed").inline_keyboard).toEqual([
+    expect(buildOrderKeyboard(id, "confirmed", 0).inline_keyboard).toEqual([
       [
-        { text: "🚚 Jo'natildi", callback_data: `ship:${id}` },
-        { text: "❌ Bekor", callback_data: `cancel:${id}:c` },
+        { text: "🚚 Jo'natildi", callback_data: `ship:${id}:v0` },
+        { text: "❌ Bekor", callback_data: `cancel:${id}:v0` },
       ],
     ]);
-    expect(buildOrderKeyboard(id, "shipped").inline_keyboard).toEqual([
+    expect(buildOrderKeyboard(id, "shipped", 0).inline_keyboard).toEqual([
       [
-        { text: "📬 Yetkazildi", callback_data: `deliver:${id}` },
-        { text: "↩️ Qaytdi", callback_data: `return:${id}` },
+        { text: "📬 Yetkazildi", callback_data: `deliver:${id}:v0` },
+        { text: "↩️ Qaytdi", callback_data: `return:${id}:v0` },
       ],
     ]);
-    expect(buildOrderKeyboard(id, "delivered").inline_keyboard).toEqual([]);
-    expect(buildOrderKeyboard(id, "returned").inline_keyboard).toEqual([]);
+    expect(buildOrderKeyboard(id, "delivered", 0).inline_keyboard).toEqual([]);
+    expect(buildOrderKeyboard(id, "returned", 0).inline_keyboard).toEqual([]);
 
     const shippedMsg = renderOrderMessage(
       baseRenderInput({
@@ -240,10 +244,10 @@ describe("M16 — COD fulfillment yakuni", () => {
       data: [{ changed: true, duplicate: false, armed: false }],
       error: null,
     });
-    const shipRes = await sendCallback(`ship:${orderId}`, 9001);
+    const shipRes = await sendCallback(`ship:${orderId}:v0`, 9001);
     const shipJson = await shipRes.json();
     expect(shipJson.text).toContain("jo'natildi");
-    expect(rpcCalls[0]?.fn).toBe("apply_fulfillment_action");
+    expect(rpcCalls[0]?.fn).toBe("apply_operator_action");
     expect(rpcCalls[0]?.params.p_actor_tg_id).toBe(777);
     expect(fastPathCalls).toEqual([orderId]);
 
@@ -252,13 +256,14 @@ describe("M16 — COD fulfillment yakuni", () => {
       id: orderId,
       stage: "placed",
       fulfillment_status: "shipped",
+      status_version: 0,
     };
     fastPathCalls.length = 0;
     rpcHandler = async () => ({
       data: [{ changed: false, duplicate: false, armed: true }],
       error: null,
     });
-    const armRes = await sendCallback(`deliver:${orderId}`, 9002);
+    const armRes = await sendCallback(`deliver:${orderId}:v0`, 9002);
     const armJson = await armRes.json();
     expect(armJson.show_alert).toBe(true);
     expect(armJson.text).toContain("30 soniya");
@@ -269,7 +274,7 @@ describe("M16 — COD fulfillment yakuni", () => {
       data: null,
       error: { message: "PAYMENT_IN_PROGRESS" },
     });
-    const busyRes = await sendCallback(`deliver:${orderId}`, 9003);
+    const busyRes = await sendCallback(`deliver:${orderId}:v0`, 9003);
     const busyJson = await busyRes.json();
     expect(busyJson.show_alert).toBe(true);
     expect(busyJson.text).toContain("Onlayn to'lov");
@@ -279,8 +284,9 @@ describe("M16 — COD fulfillment yakuni", () => {
       id: orderId,
       stage: "lead_captured",
       fulfillment_status: "confirmed",
+      status_version: 0,
     };
-    const badRes = await sendCallback(`ship:${orderId}`, 9004);
+    const badRes = await sendCallback(`ship:${orderId}:v0`, 9004);
     const badJson = await badRes.json();
     expect(badJson.text).toContain("joriy holatida");
   });

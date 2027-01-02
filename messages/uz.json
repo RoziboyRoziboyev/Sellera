@@ -276,6 +276,7 @@
   "telegram": {
     "alreadyConnected": "❌ Bu guruh boshqa do'konga ulangan.",
     "opsConflictWorkspace": "❌ Bu guruh allaqachon sotuvchi guruhi sifatida ulangan.",
+    "staleCard": "Bu karta eskirgan edi, amal bajarilmadi. Karta yangilandi: holatni ko'rib, tugmani qayta bosing.",
     "invalidTransition": "Buyurtmaning joriy holatida bu amalni bajarib bo'lmaydi."
   }
 }

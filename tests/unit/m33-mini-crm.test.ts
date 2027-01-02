@@ -27,7 +27,7 @@ import { getSellerOrderTab, parseSellerOrdersSearchParams } from "@/lib/seller/q
 
 const ORDER = "11111111-1111-4111-8111-111111111111";
 const WS = "22222222-2222-4222-8222-222222222222";
-const base = { orderId: ORDER, orderNumber: 7, expectedStatus: "new", previous: { note: "", callbackLocal: "" } };
+const base = { orderId: ORDER, orderNumber: 7, expectedVersion: 3, previous: { note: "", callbackLocal: "" } };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 
 describe("M33 operator amallari", () => {
-  it("do'kon faqat sessiyadan olinadi, sahifadagi holat bazaga beriladi", async () => {
+  it("do'kon faqat sessiyadan olinadi, sahifadagi versiya bazaga beriladi", async () => {
     const res = await applySellerOrderAction({
       ...base,
       action: "confirm",
@@ -51,14 +51,14 @@ describe("M33 operator amallari", () => {
       p_order_id: ORDER,
       p_action: "confirm",
       p_actor: "seller:a@b.uz",
-      p_expected_status: "new",
+      p_expected_version: 3,
       p_cancel_reason: null,
     });
     expect(runFastPath).toHaveBeenCalledWith(ORDER);
     expect(audit).toHaveBeenCalledTimes(1);
   });
 
-  it("jo'natildi, yetkazildi, qaytdi ham o'sha RPC orqali; holatsiz so'rov bazaga bormaydi", async () => {
+  it("jo'natildi, yetkazildi, qaytdi ham o'sha RPC orqali; versiyasiz so'rov bazaga bormaydi", async () => {
     for (const action of ["ship", "deliver", "return"] as const) {
       await applySellerOrderAction({ ...base, action });
       expect(rpc).toHaveBeenLastCalledWith(
@@ -68,7 +68,7 @@ describe("M33 operator amallari", () => {
     }
     rpc.mockClear();
     expect(
-      await applySellerOrderAction({ ...base, action: "ship", expectedStatus: undefined as never }),
+      await applySellerOrderAction({ ...base, action: "ship", expectedVersion: undefined as never }),
     ).toMatchObject({ ok: false, code: "VALIDATION" });
     expect(rpc).not.toHaveBeenCalled();
   });

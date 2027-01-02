@@ -24,7 +24,7 @@ const actionInputSchema = z
     cancelReason: z
       .enum(CANCEL_REASON_CODES as [CancelReasonCode, ...CancelReasonCode[]])
       .nullish(),
-    expectedStatus: z.enum(["new", "confirmed", "shipped", "delivered", "returned", "cancelled"]),
+    expectedVersion: z.number().int().min(0),
   })
   .refine((v) => v.action !== "cancel" || Boolean(v.cancelReason));
 
@@ -61,8 +61,8 @@ export async function applyOperatorAction(
     orderId: string;
     action: OperatorAction;
     cancelReason?: CancelReasonCode | null;
-    /** Tugma bosilgan sahifadagi holat. Boshqa xodim uni o'zgartirgan bo'lsa baza amalni bajarmaydi. */
-    expectedStatus: string;
+    /** Sahifadagi `status_version`. Buyurtma undan keyin o'zgargan bo'lsa baza amalni bajarmaydi. */
+    expectedVersion: number;
     actor: string;
   },
 ): Promise<{ ok: true; changed: boolean } | MutationFailure> {
@@ -70,13 +70,13 @@ export async function applyOperatorAction(
   if (!parsed.success) {
     return { ok: false, code: "VALIDATION", error: "Amal parametrlari noto'g'ri" };
   }
-  const { orderId, action, cancelReason, expectedStatus } = parsed.data;
+  const { orderId, action, cancelReason, expectedVersion } = parsed.data;
   const { data, error } = await db.rpc("apply_operator_action", {
     p_workspace_id: input.workspaceId,
     p_order_id: orderId,
     p_action: action,
     p_actor: input.actor,
-    p_expected_status: expectedStatus,
+    p_expected_version: expectedVersion,
     p_cancel_reason: action === "cancel" ? cancelReason : null,
   });
 

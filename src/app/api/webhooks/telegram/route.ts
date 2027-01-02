@@ -98,11 +98,9 @@ const telegramUpdateSchema = z
 const START_CODE_REGEX =
   /^\/start(?:@[A-Za-z0-9_]+)?\s+([A-Za-z0-9_-]{4,64})\s*$/;
 const CALLBACK_DATA_REGEX =
-  /^(call|confirm|cancel|back|ship|deliver|return|pochta|pcancel):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?::([nc]))?$/i;
+  /^(call|confirm|cancel|back|ship|deliver|return|pochta|pcancel):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?::v(\d{1,9}))?$/i;
 const CANCEL_REASON_CALLBACK_REGEX =
-  /^cxr:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([a-z_]+)(?::([nc]))?$/i;
-// Bekor tugmasi karta qaysi holatda chizilganini olib yuradi (`buildOrderKeyboard`)
-const SEEN_STATUS: Record<string, FulfillmentStatus> = { n: "new", c: "confirmed" };
+  /^cxr:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([a-z_]+)(?::v(\d{1,9}))?$/i;
 
 export type ParsedTelegramCallback =
   | {
@@ -117,14 +115,14 @@ export type ParsedTelegramCallback =
         | "pochta"
         | "pcancel";
       orderId: string;
-      /** Karta chizilgandagi holat. Eski kartalarda yo'q. */
-      seenStatus?: FulfillmentStatus;
+      /** Karta chizilgandagi `orders.status_version`. M62 dan oldingi kartalarda yo'q. */
+      seenVersion?: number;
     }
   | {
       kind: "cancel_reason";
       orderId: string;
       reason: CancelReasonCode;
-      seenStatus?: FulfillmentStatus;
+      seenVersion?: number;
     };
 
 export function parseTelegramCallbackData(
@@ -145,7 +143,7 @@ export function parseTelegramCallbackData(
         | "pochta"
         | "pcancel",
       orderId: standard[2].toLowerCase(),
-      ...(standard[3] ? { seenStatus: SEEN_STATUS[standard[3].toLowerCase()] } : {}),
+      ...(standard[3] ? { seenVersion: Number(standard[3]) } : {}),
     };
   }
   const reasonMatch = CANCEL_REASON_CALLBACK_REGEX.exec(raw);
@@ -158,7 +156,7 @@ export function parseTelegramCallbackData(
       kind: "cancel_reason",
       orderId: reasonMatch[1].toLowerCase(),
       reason: code,
-      ...(reasonMatch[3] ? { seenStatus: SEEN_STATUS[reasonMatch[3].toLowerCase()] } : {}),
+      ...(reasonMatch[3] ? { seenVersion: Number(reasonMatch[3]) } : {}),
     };
   }
   return null;
@@ -501,7 +499,7 @@ export async function POST(request: Request): Promise<Response> {
 
       const { data: orderRow, error: orderErr } = await db
         .from("orders")
-        .select("id, stage, fulfillment_status, region, district, address")
+        .select("id, stage, fulfillment_status, status_version, region, district, address")
         .eq("id", orderId)
         .eq("workspace_id", ws.id)
         .maybeSingle();
@@ -524,6 +522,43 @@ export async function POST(request: Request): Promise<Response> {
       const currentStatus = orderRow.fulfillment_status as FulfillmentStatus;
       const isFulfillmentAction =
         action === "ship" || action === "deliver" || action === "return";
+      const actor = formatTelegramActor(cq.from);
+
+      // Karta eskirgan (yoki M62 dan oldin yuborilgan): amal bajarilmaydi, karta yangi tugmalar bilan qayta
+      // chiziladi. Versiya faqat oshadi, shuning uchun bu yerda mos kelmagani keyin ham mos kelmaydi.
+      // Mos kelganini baza qulf ostida yana tekshiradi. Pochta tugmalari o'z RPC'sida tekshiriladi.
+      const replyStaleCard = async (): Promise<Response> => {
+        scheduleAfter(() => runOrderOutboxFastPath(orderId));
+        const stalePayload = {
+          method: "answerCallbackQuery",
+          callback_query_id: cq.id,
+          text: t("telegram.staleCard"),
+          show_alert: true,
+        };
+        await finalizeWebhookLog(logId, {
+          workspace_id: workspaceIdForLog,
+          response: stalePayload,
+        });
+        return Response.json(stalePayload);
+      };
+      const seenVersion = parsedData.seenVersion ?? null;
+      if (
+        action !== "pochta" &&
+        action !== "pcancel" &&
+        seenVersion !== Number(orderRow.status_version)
+      ) {
+        const { error: staleErr } = await db.rpc("apply_operator_action", {
+          p_workspace_id: ws.id,
+          p_order_id: orderId,
+          p_action: action,
+          p_actor: actor,
+          p_expected_version: seenVersion,
+          p_update_id: update.update_id,
+        });
+        if (staleErr) throw new Error(staleErr.message);
+        return replyStaleCard();
+      }
+
       try {
         if (action === "confirm" && currentStatus === "new") {
           const currentStage = orderRow.stage as OrderStage;
@@ -588,8 +623,6 @@ export async function POST(request: Request): Promise<Response> {
         }
         throw err;
       }
-
-      const actor = formatTelegramActor(cq.from);
 
       // Item 10 + Fix #12: ochiq pochta jo'natmasi tekshiruvi alohida so'rovda va faqat ship/cancel/cxr uchun;
       // xato bersa log yozib davom etamiz (bazadagi triggerning o'zi himoya qiladi).
@@ -838,12 +871,13 @@ export async function POST(request: Request): Promise<Response> {
 
       if (isFulfillmentAction) {
         const { data: fulfillRows, error: fulfillErr } = await db.rpc(
-          "apply_fulfillment_action",
+          "apply_operator_action",
           {
             p_workspace_id: ws.id,
             p_order_id: orderId,
             p_action: action,
             p_actor: actor,
+            p_expected_version: seenVersion,
             p_actor_tg_id: cq.from.id,
             p_update_id: update.update_id,
           },
@@ -915,6 +949,8 @@ export async function POST(request: Request): Promise<Response> {
           return Response.json(dupPayload);
         }
 
+        if (fRow?.stale) return replyStaleCard();
+
         if (fRow?.armed) {
           const armPayload = {
             method: "answerCallbackQuery",
@@ -977,20 +1013,16 @@ export async function POST(request: Request): Promise<Response> {
         p_order_id: orderId,
         p_action: rpcAction,
         p_actor: actor,
+        p_expected_version: seenVersion,
         p_update_id: update.update_id,
       };
       if (parsedData.kind === "cancel_reason") {
         rpcParams.p_cancel_reason = parsedData.reason;
       }
 
-      // Kartadan keyin holat o'zgargan bo'lsa (masalan, kabinetda tasdiqlangan) baza amalni bajarmaydi
-      const seenStatus =
-        parsedData.kind === "cancel" || parsedData.kind === "cancel_reason"
-          ? parsedData.seenStatus
-          : undefined;
       const { data: actionRows, error: actionErr } = await db.rpc(
-        seenStatus ? "apply_operator_action" : "apply_telegram_action",
-        seenStatus ? { ...rpcParams, p_expected_status: seenStatus } : rpcParams,
+        "apply_operator_action",
+        rpcParams,
       );
 
       if (actionErr) {
@@ -1085,6 +1117,8 @@ export async function POST(request: Request): Promise<Response> {
         });
         return Response.json(dupPayload);
       }
+
+      if (resRow?.stale) return replyStaleCard();
 
       if (resRow?.changed) {
         scheduleAfter(() => runOrderOutboxFastPath(orderId));

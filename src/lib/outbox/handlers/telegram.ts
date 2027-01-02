@@ -63,6 +63,7 @@ export interface TelegramOrderBundle {
     stage: OrderStage;
     paymentStatus: PaymentStatus;
     fulfillmentStatus: FulfillmentStatus;
+    statusVersion: number;
     paymentMethod: string | null;
     totalTiyin: string | number | bigint;
     paidTiyin: string | number | bigint;
@@ -144,6 +145,7 @@ function toRenderInput(bundle: TelegramOrderBundle, nowMs: number) {
     stage: bundle.order.stage,
     paymentStatus: bundle.order.paymentStatus,
     fulfillmentStatus: bundle.order.fulfillmentStatus,
+    statusVersion: bundle.order.statusVersion,
     paymentMethod: bundle.order.paymentMethod,
     customerName: bundle.order.customerName,
     customerPhone: bundle.order.customerPhone,

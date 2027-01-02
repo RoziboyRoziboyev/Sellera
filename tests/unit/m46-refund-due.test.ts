@@ -26,6 +26,7 @@ describe("Telegram kartasida pul qaytarish ogohlantirishi", () => {
     stage: "placed",
     paymentStatus: "paid",
     fulfillmentStatus: "cancelled",
+    statusVersion: 0,
     paymentMethod: "atmos_full",
     customerName: "Alisher Karimov",
     customerPhone: "998901234567",

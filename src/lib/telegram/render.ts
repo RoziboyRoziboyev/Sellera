@@ -61,6 +61,8 @@ export interface RenderOrderMessageInput {
   stage: OrderStage;
   paymentStatus: PaymentStatus;
   fulfillmentStatus: FulfillmentStatus;
+  /** `orders.status_version`: tugmalarga yoziladi */
+  statusVersion: number;
   paymentMethod: string | null;
   customerName: string;
   customerPhone: string;
@@ -163,15 +165,15 @@ function getHeaderLine(input: RenderOrderMessageInput): string {
 export function buildOrderKeyboard(
   orderId: string,
   fulfillmentStatus: FulfillmentStatus,
+  statusVersion: number,
   options?: {
     auditEvents?: TelegramOrderAuditEvent[];
     nowMs?: number;
     pochta?: TelegramOrderPochtaContext | null;
   },
 ): TelegramInlineKeyboardMarkup {
-  // Bekor qilish ikki holatda mumkin, shuning uchun tugma karta qaysi holatda chizilganini olib yuradi
-  // (64 baytlik chegara sabab bitta harf). Qolgan tugmalar faqat bitta holatda ishlaydi.
-  const seen = fulfillmentStatus === "confirmed" ? "c" : "n";
+  // Tugma karta qaysi buyurtma versiyasida chizilganini olib yuradi: eskirgan kartadagi amal bajarilmaydi
+  const v = `v${statusVersion}`;
   const pochta = options?.pochta ?? null;
   const hasPochtaActiveOrConnected = Boolean(
     pochta && (pochta.connected || pochta.shipment),
@@ -192,8 +194,8 @@ export function buildOrderKeyboard(
     }
     if (fulfillmentStatus === "shipped") {
       rows.push([
-        { text: "📬 Yetkazildi", callback_data: `deliver:${orderId}` },
-        { text: "↩️ Qaytdi", callback_data: `return:${orderId}` },
+        { text: "📬 Yetkazildi", callback_data: `deliver:${orderId}:${v}` },
+        { text: "↩️ Qaytdi", callback_data: `return:${orderId}:${v}` },
       ]);
     }
     return { inline_keyboard: rows };
@@ -237,8 +239,8 @@ export function buildOrderKeyboard(
       return {
         inline_keyboard: [
           [
-            { text: "📬 Yetkazildi", callback_data: `deliver:${orderId}` },
-            { text: "↩️ Qaytdi", callback_data: `return:${orderId}` },
+            { text: "📬 Yetkazildi", callback_data: `deliver:${orderId}:${v}` },
+            { text: "↩️ Qaytdi", callback_data: `return:${orderId}:${v}` },
           ],
         ],
       };
@@ -249,8 +251,8 @@ export function buildOrderKeyboard(
     return {
       inline_keyboard: [
         [
-          { text: "📬 Yetkazildi", callback_data: `deliver:${orderId}` },
-          { text: "↩️ Qaytdi", callback_data: `return:${orderId}` },
+          { text: "📬 Yetkazildi", callback_data: `deliver:${orderId}:${v}` },
+          { text: "↩️ Qaytdi", callback_data: `return:${orderId}:${v}` },
         ],
       ],
     };
@@ -282,17 +284,17 @@ export function buildOrderKeyboard(
   if (isCancelAskActive) {
     const firstRow = CANCEL_REASONS.slice(0, 3).map((r) => ({
       text: r.buttonText,
-      callback_data: `cxr:${orderId}:${r.code}:${seen}`,
+      callback_data: `cxr:${orderId}:${r.code}:${v}`,
     }));
     const secondRow = CANCEL_REASONS.slice(3, 5).map((r) => ({
       text: r.buttonText,
-      callback_data: `cxr:${orderId}:${r.code}:${seen}`,
+      callback_data: `cxr:${orderId}:${r.code}:${v}`,
     }));
     return {
       inline_keyboard: [
         firstRow,
         secondRow,
-        [{ text: "↩️ Orqaga", callback_data: `back:${orderId}` }],
+        [{ text: "↩️ Orqaga", callback_data: `back:${orderId}:${v}` }],
       ],
     };
   }
@@ -308,8 +310,8 @@ export function buildOrderKeyboard(
         inline_keyboard: [
           [{ text: primaryText, callback_data: `pochta:${orderId}` }],
           [
-            { text: "🚚 Jo'natildi", callback_data: `ship:${orderId}` },
-            { text: "❌ Bekor", callback_data: `cancel:${orderId}:${seen}` },
+            { text: "🚚 Jo'natildi", callback_data: `ship:${orderId}:${v}` },
+            { text: "❌ Bekor", callback_data: `cancel:${orderId}:${v}` },
           ],
         ],
       };
@@ -317,8 +319,8 @@ export function buildOrderKeyboard(
     return {
       inline_keyboard: [
         [
-          { text: "🚚 Jo'natildi", callback_data: `ship:${orderId}` },
-          { text: "❌ Bekor", callback_data: `cancel:${orderId}:${seen}` },
+          { text: "🚚 Jo'natildi", callback_data: `ship:${orderId}:${v}` },
+          { text: "❌ Bekor", callback_data: `cancel:${orderId}:${v}` },
         ],
       ],
     };
@@ -326,10 +328,10 @@ export function buildOrderKeyboard(
   return {
     inline_keyboard: [
       [
-        { text: "📞 Qo'ng'iroq qildim", callback_data: `call:${orderId}` },
-        { text: "✅ Tasdiqlash", callback_data: `confirm:${orderId}` },
+        { text: "📞 Qo'ng'iroq qildim", callback_data: `call:${orderId}:${v}` },
+        { text: "✅ Tasdiqlash", callback_data: `confirm:${orderId}:${v}` },
       ],
-      [{ text: "❌ Bekor", callback_data: `cancel:${orderId}:${seen}` }],
+      [{ text: "❌ Bekor", callback_data: `cancel:${orderId}:${v}` }],
     ],
   };
 }
@@ -568,7 +570,7 @@ export function renderOrderMessage(input: RenderOrderMessageInput): RenderedTele
   return {
     text: lines.join("\n"),
     parseMode: "HTML",
-    replyMarkup: buildOrderKeyboard(input.orderId, input.fulfillmentStatus, {
+    replyMarkup: buildOrderKeyboard(input.orderId, input.fulfillmentStatus, input.statusVersion, {
       auditEvents: input.auditEvents,
       nowMs,
       pochta,
