@@ -69,32 +69,52 @@ test("429: urinish sanalmaydi, keyin o'sha karta joriy holatga keladi", async ({
   expect(rows(shop.id, "status <> 'done'")).toBe(0);
 });
 
-test("Telegram butunlay osilib qolsa: cron 60 soniyaga yetmay tugaydi, kartalar keyin takrorsiz yangilanadi", async ({ browser, request }) => {
-  test.setTimeout(150_000);
+/** Shu testdan oldin qolgan qatorlar vaqtni yemasin. */
+const parkOthers = (shopId: string) =>
+  exec(`update outbox set next_attempt_at = now() + interval '1 hour' where status = 'pending' and workspace_id <> '${shopId}'`);
+/** Qulf muddati o'tdi: haqiqatda 60 soniyadan keyin bo'ladi. */
+const expireLocks = (shopId: string) =>
+  exec(`update outbox set locked_until = now() - interval '1 second' where status = 'processing' and workspace_id = '${shopId}';
+    update outbox set next_attempt_at = now() where status = 'pending' and workspace_id = '${shopId}'`);
+
+test("Telegram osilgan, baza sekin, 20 ta karta: cron 55 soniyada tugaydi, hech biri yo'qolmaydi va takrorlanmaydi", async ({ browser, request }) => {
+  test.setTimeout(240_000);
   await resetExternal(request);
   const shop = createShop({ chatId: -6903 });
   const orders: string[] = [];
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 20; i += 1) {
     const { orderId } = await createLead(await newBuyer(browser), shop);
     await expect.poll(() => cardId(orderId)).not.toBeNull();
     orders.push(orderId);
   }
   const slow = await holdTelegram(request, "-6903");
-  // Boshqa testlardan qolgan qatorlar vaqtni yemasin
-  exec(`update outbox set next_attempt_at = now() + interval '1 hour' where status = 'pending' and workspace_id <> '${shop.id}'`);
+  parkOthers(shop.id);
   for (const id of orders) advance(shop, id, "confirm");
+  // Navbatga har bir qaytarish va yakunlash 400 ms oladi
+  exec(`create function it_slow_outbox() returns trigger language plpgsql as $$ begin perform pg_sleep(0.4); return new; end $$;
+    create trigger it_slow_outbox before update on outbox for each row
+      when (old.status = 'processing' and new.status <> 'processing') execute function it_slow_outbox()`);
 
-  const startedAt = Date.now();
-  await runCron(request, "outbox");
-  const seconds = (Date.now() - startedAt) / 1000;
+  let seconds = 0;
+  try {
+    const startedAt = Date.now();
+    await runCron(request, "outbox");
+    seconds = (Date.now() - startedAt) / 1000;
+  } finally {
+    exec("drop trigger it_slow_outbox on outbox; drop function it_slow_outbox()");
+  }
+  console.log(`cron: ${seconds.toFixed(1)} s`);
   expect(seconds).toBeGreaterThan(40); // haqiqatan osilgan edi
-  expect(seconds).toBeLessThan(58);
-  // Hammasi navbatda: qulfda qolgan ham, o'lgan ham yo'q
-  expect(rows(shop.id, "status = 'pending'")).toBe(6);
-  expect(rows(shop.id, "status in ('processing', 'dead')")).toBe(0);
+  expect(seconds).toBeLessThan(55);
+  expect(rows(shop.id, "status in ('pending', 'processing')")).toBe(20);
+  // Urinish faqat Telegram'ga haqiqatan ketib, to'liq kutilgan so'rovlarga sanalgan
+  const attempted = rows(shop.id, "attempts > 0");
+  expect(attempted).toBeGreaterThan(0);
+  expect(attempted).toBeLessThanOrEqual(4);
+  expect(rows(shop.id, "attempts > 1")).toBe(0);
 
   await slow.release();
-  makeOutboxDue(shop);
+  expireLocks(shop.id);
   await runCron(request, "outbox");
   for (const id of orders) {
     const { sent, last } = await cards(request, id);
@@ -102,4 +122,41 @@ test("Telegram butunlay osilib qolsa: cron 60 soniyaga yetmay tugaydi, kartalar 
     expect(JSON.stringify(last!.body)).toContain(`ship:${id}:v1`);
   }
   expect(rows(shop.id, "status <> 'done'")).toBe(0);
+  expect(rows(shop.id, "attempts > 0")).toBe(attempted);
+});
+
+test("25 soatlik xabar, attempts=7, 15 soniyadan kam vaqt qolgan: o'lmaydi, urinish oshmaydi, keyin bir marta ketadi", async ({ browser, request }) => {
+  test.setTimeout(150_000);
+  await resetExternal(request);
+  const shop = createShop({ chatId: -6904 });
+  const orders: string[] = [];
+  for (let i = 0; i < 4; i += 1) {
+    const { orderId } = await createLead(await newBuyer(browser), shop);
+    await expect.poll(() => cardId(orderId)).not.toBeNull();
+    orders.push(orderId);
+  }
+  const old = orders.pop()!;
+  parkOthers(shop.id);
+  const slow = await holdTelegram(request, "-6904");
+  for (const id of orders) advance(shop, id, "confirm");
+  // Eski xabar navbatda oxirgi: guruhga hali chiqmagan, 7 marta urinilgan
+  exec(`update orders set telegram_message_id = null where id = '${old}';
+    delete from outbox where order_id = '${old}' and topic like 'telegram.%';
+    insert into outbox(workspace_id, topic, order_id, payload, dedupe_key, attempts, created_at)
+      values ('${shop.id}', 'telegram.send', '${old}', '{"order_id":"${old}"}', 'it-old:${old}', 7, now() - interval '25 hours')`);
+  const sentBefore = (await cards(request, old)).sent.length;
+  const state = () => sql(`select status, attempts from outbox where order_id = '${old}' and topic = 'telegram.send'`);
+
+  // Ikki tahrir 15 soniyadan kutadi, uchinchisi 41-soniyada javob oladi: eski xabarga ~9 soniya qoladi
+  const cron = runCron(request, "outbox");
+  await new Promise((resolve) => setTimeout(resolve, 41_000));
+  await slow.release();
+  await cron;
+  expect((await cards(request, old)).sent).toHaveLength(sentBefore);
+  expect(state()).toEqual([{ status: "processing", attempts: 7 }]);
+
+  expireLocks(shop.id);
+  await runCron(request, "outbox");
+  expect((await cards(request, old)).sent).toHaveLength(sentBefore + 1);
+  expect(state()).toEqual([{ status: "done", attempts: 7 }]);
 });
