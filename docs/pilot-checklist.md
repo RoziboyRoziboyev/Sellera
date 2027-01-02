@@ -10,10 +10,12 @@ Hisob qoidalari: `docs/M58-pilot.md`, 6-bo'lim. Nosozlikda nima qilish: RUNBOOK 
 |---|---|
 | Mahsulot nomi va 2–3 afzalligi | ☐ |
 | 3–5 rasm (asl nusxasi kompyuterda ham tursin) | ☐ |
-| Dona narxi, paket narxlari | ☐ |
-| Yetkazish narxi va muddati | ☐ |
+| Dona va paketlar tarkibi, narxlari, mavjud zaxira (dona) | ☐ |
+| Yetkazish hududi, narxi, muddati, topshirish usuli (filial yoki uy) | ☐ |
 | Sotuvchi nomi (YaTT yoki MChJ), telefon, email, manzil | ☐ |
 | Qaytarish shartlari | ☐ |
+| Operator, ish vaqti, kuzatuvchi, sinov telefonlari kimda | ☐ |
+| Reklama boshlanishi, kunlik va jami sarf chegarasi | ☐ |
 
 Yo'q narsa o'ylab topilmaydi. JSHSHIR va pasport raqami yozilmaydi.
 
@@ -54,6 +56,11 @@ Har lid kabinetda va manbasi bilan solishtiriladi.
 | 9 | | ☐ | | ☐ | ☐ | ☐ | | | |
 | 10 | | ☐ | | ☐ | ☐ | ☐ | | | |
 
+Vaqtlar qayerdan olinadi:
+- **Kelgan vaqt, birinchi aloqa:** kabinet → buyurtma → "Buyurtma tarixi". Birinchi aloqa = birinchi "Qo'ng'iroq qildim", "Tasdiqlash" yoki "Bekor" yozuvi.
+- **Operator ko'rdi:** tizim buni **yozmaydi**. Operator aytgan vaqt yoziladi, aytilmasa "o'lchanmagan". 0 yozilmaydi.
+- **Median:** faqat o'lchangan qatorlar bo'yicha, yonida nechta qator o'lchangani.
+
 "Takror emas": bitta telefonning ikki alohida buyurtmasi ikkita lid. Takror deb faqat bir urinishning qayta yuborilishi sanaladi.
 
 Xulosa: davom etamiz ☐ · avval tuzatamiz ☐ · sabab ____
@@ -72,6 +79,7 @@ Hisob olingan vaqt: ____
 |---|---|
 | | |
 
+- "Bekor" ustunida tasdiqdan keyin bekor bo'lganlar ham bor. Yo'lda va kutayotganlar = Tasdiq − Yetkazilgan − Qaytgan.
 - **Yo'ldagi jo'natma qaytgan hisoblanmaydi.**
 - Yorlig'i yo'q lid taxmin bilan kampaniyaga yozilmaydi.
 - "Tasdiq" hozirgi holat: ichida jo'natilgan, yetkazilgan va qaytganlar ham bor, tasdiqlanib keyin bekor bo'lgani yo'q. Ustunlar qo'shilmaydi.
@@ -98,6 +106,17 @@ Xulosa va bitta o'zgarish: ____
 | ROAS (sof foyda emas) | | |
 
 Guruh qotadi: 51-lid unga qo'shilmaydi. Qayta hisobda **shu buyurtmalar** sanaladi. Boshlanish vaqti va sinov raqamlarini o'zgartirsangiz guruh ham o'zgaradi, shuning uchun ularni birinchi hisobdayoq yozib qo'ying: ____
+
+**Pul farqi** (yopiq nusxada, har farqqa izoh yoki mas'ul):
+
+| Ko'rsatkich | Qayerdan | Summa |
+|---|---|---|
+| Kutilgan undiruv | Yetkazilgan buyurtmalar jami − oldindan to'langan | |
+| Qayd etilgan naqd | Kabinet → buyurtma → "To'lovlar" | |
+| Amalda olingan | Operator yoki pochta hisob-kitobi | |
+| Qaytarish qoldig'i | Kabinetdagi "pulni qaytaring" ogohlantirishi | |
+
+Buyurtmalarning CSV eksporti **yo'q**. Yuklab olinadigan CSV faqat operatorlar faoliyati. 50 ta raqam `/admin/pilot` dagi ro'yxatdan ko'chiriladi.
 
 ## 5. Kunlik qaydnoma
 
