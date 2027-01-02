@@ -6,7 +6,7 @@ import {
 // Sekin yoki xato beruvchi Telegram: ishchi vaqtida tugaydi, karta takrorlanmaydi, xabar yo'qolmaydi (M69 audit).
 
 const rows = (shopId: string, where: string) =>
-  sql<{ n: number }>(`select count(*)::int n from outbox where workspace_id = '${shopId}' and topic like 'telegram.%' and ${where}`)[0].n;
+  sql<{ n: number }>(`select count(*)::int n from outbox where workspace_id = '${shopId}' and topic like 'telegram.%' and (${where})`)[0].n;
 const cardId = (orderId: string) =>
   sql<{ id: number | null }>(`select telegram_message_id id from orders where id = '${orderId}'`)[0].id;
 
