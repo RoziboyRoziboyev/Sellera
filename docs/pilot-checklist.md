@@ -1,0 +1,127 @@
+# Pilot varag'i: birinchi lidgacha va 50 lidgacha (bo'sh shakl)
+
+Bu fayl **bo'sh shakl**. Nusxasini yopiq joyda to'ldiring. Ommaviy repoga do'kon nomi, buyurtma raqami, telefon, skrinshot va haqiqiy raqamlar yozilmaydi.
+
+Hisob qoidalari: `docs/M58-pilot.md`, 6-bo'lim. Nosozlikda nima qilish: RUNBOOK 35-bo'lim (M65).
+
+## 0. Asoschidan kerak ma'lumot
+
+| Ma'lumot | Tayyormi |
+|---|---|
+| Mahsulot nomi va 2–3 afzalligi | ☐ |
+| 3–5 rasm (asl nusxasi kompyuterda ham tursin) | ☐ |
+| Dona narxi, paket narxlari | ☐ |
+| Yetkazish narxi va muddati | ☐ |
+| Sotuvchi nomi (YaTT yoki MChJ), telefon, email, manzil | ☐ |
+| Qaytarish shartlari | ☐ |
+
+Yo'q narsa o'ylab topilmaydi. JSHSHIR va pasport raqami yozilmaydi.
+
+## 1. Reklamadan oldin
+
+| Tekshiruv | Mas'ul | Qanday | Natija | Sana |
+|---|---|---|---|---|
+| Mahsulot va narx to'g'ri | Asoschi | Jonli sahifani telefonda o'qiydi | ☐ | |
+| Mobil COD sinovi: Android Instagram | Asoschi | `docs/M60-qurilma-sinovi.md` (M60) | ☐ | |
+| Mobil COD sinovi: iPhone Safari | Asoschi | shu varaq | ☐ | |
+| Sinov buyurtmasi yakuniy summasi = sahifadagi narx + yetkazish | Asoschi | Kabinet → buyurtma | ☐ | |
+| "Pilotga tayyorlik" kartasida qizil yo'q | Asoschi | `/admin/sellers/<do'kon>` | ☐ | |
+| Kim qo'ng'iroq qiladi, soat nechadan nechagacha | Asoschi | Ism yopiq varaqda | ☐ | |
+| Yangi lidni kim ko'rib turadi (Telegram yoki kabinet) | Operator | Telegram'siz do'konda bildirishnoma kelmaydi | ☐ | |
+| Kuzatuv: "Sellera ops" guruhi ulangan **yoki** kuniga 3 marta `/admin/health` va `/admin/pilot` | Asoschi | RUNBOOK 14, 35 | ☐ | |
+| Manba: reklama havolasi kabinetdan olingan, sinov lidida kampaniya ko'rinadi | Asoschi | Kabinet → Ulanishlar, Reklama | ☐ | |
+| Meta Pixel va CAPI ulangan (yoki ongli ravishda ulanmagan) | Asoschi | Tokenni faqat o'zi kabinetga kiritadi | ☐ | |
+| Kunlik va umumiy sarf chegarasi | Asoschi | Ads Manager | kunlik ____ / jami ____ | |
+| #79 oferta va maxfiylik | Yurist | Ochiq. Yurist ko'rmaguncha qo'shilmaydi | ☐ | |
+| Sinov buyurtmalari yakunlangan, raqamlari yozilgan | Operator | Hisobdan chiqariladi | ☐ | |
+
+**Ruxsat:** asoschi ____ · pilot boshlangan vaqt (Toshkent) ____ · sahifa ____
+
+## 2. Birinchi 10 lid
+
+Har lid kabinetda va manbasi bilan solishtiriladi.
+
+| # | Kelgan vaqt | Kabinetda bor | Manba / kampaniya | Telefon to'g'ri | Takror emas | Operator ko'rdi | Birinchi aloqa vaqti | Kechikish, daqiqa | Ochiq vazifa |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | | ☐ | | ☐ | ☐ | ☐ | | | |
+| 2 | | ☐ | | ☐ | ☐ | ☐ | | | |
+| 3 | | ☐ | | ☐ | ☐ | ☐ | | | |
+| 4 | | ☐ | | ☐ | ☐ | ☐ | | | |
+| 5 | | ☐ | | ☐ | ☐ | ☐ | | | |
+| 6 | | ☐ | | ☐ | ☐ | ☐ | | | |
+| 7 | | ☐ | | ☐ | ☐ | ☐ | | | |
+| 8 | | ☐ | | ☐ | ☐ | ☐ | | | |
+| 9 | | ☐ | | ☐ | ☐ | ☐ | | | |
+| 10 | | ☐ | | ☐ | ☐ | ☐ | | | |
+
+"Takror emas": bitta telefonning ikki alohida buyurtmasi ikkita lid. Takror deb faqat bir urinishning qayta yuborilishi sanaladi.
+
+Xulosa: davom etamiz ☐ · avval tuzatamiz ☐ · sabab ____
+
+## 3. 25 lid
+
+Hisob olingan vaqt: ____
+
+| Kesim (manba / kampaniya / e'lon) | Lid | Tasdiq | Bekor | Yo'lda | Yetkazilgan | Qaytgan | Yakunlanmagan | Sarf |
+|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | |
+| Yorliqsiz | | | | | | | | |
+| **Jami** | | | | | | | | |
+
+| Bekor sababi | Soni |
+|---|---|
+| | |
+
+- **Yo'ldagi jo'natma qaytgan hisoblanmaydi.**
+- Yorlig'i yo'q lid taxmin bilan kampaniyaga yozilmaydi.
+- "Tasdiq" ichida jo'natilgan, yetkazilgan va qaytganlar ham bor. Ustunlar qo'shilmaydi.
+
+Xulosa va bitta o'zgarish: ____
+
+## 4. 50 lid
+
+`/admin/pilot` → "Pilot guruhi: dastlabki 50 lid" (M64) hisoblaydi. Sahifa, boshlanish vaqti va sinov raqamlarini kiriting.
+
+| Ko'rsatkich | Birinchi hisob | Qayta hisob (ochiqlar yopilgach) |
+|---|---|---|
+| Hisob olingan vaqt | | |
+| Lid (sayt / forma) | | |
+| Yakunlanmagan | | |
+| Sayt konversiyasi | | |
+| Tasdiq ulushi | | |
+| Yetkazish ulushi | | |
+| Yakunlangan jo'natmalar natijasi | | |
+| Sarf | | |
+| Bitta lid / bitta yetkazish narxi | | |
+| Yetkazilgan summa | | |
+| ROAS (sof foyda emas) | | |
+
+Guruh qotadi: 51-lid unga qo'shilmaydi. Qayta hisobda **shu buyurtmalar** sanaladi. Boshlanish vaqti va sinov raqamlarini o'zgartirsangiz guruh ham o'zgaradi, shuning uchun ularni birinchi hisobdayoq yozib qo'ying: ____
+
+## 5. Kunlik qaydnoma
+
+Har kuni bitta qator. Sarf saytda saqlanmaydi, faqat shu yerda qoladi.
+
+| Sana va vaqt | Manba | Tashrif | Lid | Tasdiq | Jo'natilgan | Yetkazilgan | Qaytgan | Bekor | Ochiq | Sarf | Yetkazilgan summa | Qaytarish qoldig'i | Muammo | Mas'ul | Keyingi amal |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | | | | | | | | |
+
+"Tashrif" sahifa ochilishi, noyob odam soni emas.
+
+## 6. To'xtatish signallari
+
+| Signal | Qayerda ko'rinadi |
+|---|---|
+| Tasdiqlangan lid yo'qolgan | Xaridor "buyurtma berdim" deydi, kabinetda yo'q; `/admin/health` → Lid to'siqlari |
+| Boshqa do'kon ma'lumoti ko'rindi | Kabinet, Telegram guruhi, CRM |
+| Takroriy to'lov yoki noto'g'ri summa | Kabinetdagi undiruv ≠ sahifadagi summa, buyurtmada ikkita to'lov |
+
+Bittasi bo'lsa ham:
+1. Darhol asoschiga xabar beriladi, trafikni to'xtatish tavsiya qilinadi. Reklamani **asoschi o'zi** to'xtatadi.
+2. Dalil saqlanadi: vaqt, buyurtma raqami, skrinshot (yopiq joyda). Buyurtma o'chirilmaydi.
+3. Sabab topiladi, tuzatiladi, xato qayta chiqmasligi sinaladi.
+4. Asoschi reklamani qayta yoqadi.
+
+| Vaqt | Signal | Trafik to'xtadimi | Sabab | Tuzatish (PR) | Qayta sinov | Yoqildi |
+|---|---|---|---|---|---|---|
+| | | | | | | |
