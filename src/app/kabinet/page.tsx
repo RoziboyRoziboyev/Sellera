@@ -1,3 +1,4 @@
+import { OperatorActivity } from "@/components/seller/OperatorActivity";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -256,6 +257,11 @@ async function OverviewContent({
           </Panel>
         </div>
       </div>
+      {session.role === "owner" && (
+        <Suspense fallback={null}>
+          <OperatorActivity workspaceId={session.workspaceId} period={period} />
+        </Suspense>
+      )}
     </SellerShell>
   );
 }

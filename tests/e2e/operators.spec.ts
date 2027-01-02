@@ -26,3 +26,13 @@ test.describe("M37 — operator akkauntlari", () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
+
+test("egasi xodim bo'yicha takrorlanmagan amallarni ko'radi", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "sellera_e2e_seller", value: "1", url: baseURL! }]);
+  await page.goto("/kabinet");
+  await expect(page.getByTestId("activity")).toContainText("operator@example.test");
+  await expect(page.getByTestId("activity").locator("dd").nth(2)).toHaveText("1");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "CSV yuklash" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^sellera-operators-.*\.csv$/);
+});
