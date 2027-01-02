@@ -9,6 +9,7 @@ import {
   type AdReport,
   type AdReportCounts,
 } from "@/lib/analytics/ad-report";
+import { formatTashkentDateTime } from "@/lib/admin/stats";
 import { format as formatMoney } from "@/lib/money";
 import { AdCosts } from "./AdCosts";
 import { getSellerMessages, tSeller, tSellerDynamic } from "@/lib/seller/i18n";
@@ -199,6 +200,8 @@ export function AdReportView({
       </Panel>
       <div className="space-y-1 text-sm text-slate-500">
         <p>{tSeller("seller.ads.hint")}</p>
+        <p>{labels.confirmedHint}</p>
+        <p>{labels.computedAt} {formatTashkentDateTime(range.computedAt)}</p>
         {hasUnmarked ? <p>{tSeller("seller.ads.setup")}</p> : null}
       </div>
     </div>

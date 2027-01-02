@@ -11,6 +11,9 @@ import {
   parsePilotFilter,
   type CriterionStatus,
 } from "@/lib/admin/pilot-shared";
+import { PilotCohortCard } from "@/components/admin/PilotCohortCard";
+import { getPilotCohort, parseCohortParams } from "@/lib/analytics/cohort";
+import { isE2EFixturesEnabled } from "@/lib/funnel/fixtures";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { formatTashkentDateTime } from "@/lib/admin/stats";
 
@@ -48,6 +51,11 @@ async function PilotContent({ searchParams }: AdminPilotPageProps) {
   const raw = await searchParams;
   const filter = parsePilotFilter(raw);
   const report = await getAdminPilotReport(filter);
+  const cohortParams = parseCohortParams(raw);
+  const cohort =
+    report.selectedWorkspace && !isE2EFixturesEnabled()
+      ? await getPilotCohort(report.selectedWorkspace.id, cohortParams)
+      : { funnels: [], report: null };
 
   const unknownTotal = report.metrics
     ? report.metrics.lead_tg_sec.unknown +
@@ -122,6 +130,11 @@ async function PilotContent({ searchParams }: AdminPilotPageProps) {
                 {tAdmin("admin.pilot.applyButton")}
               </button>
             </form>
+            {filter.reset ? (
+              <p role="alert" className="mt-3 text-sm text-red-700">
+                {tAdmin("admin.pilot.rangeReset")}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
 
@@ -154,6 +167,13 @@ async function PilotContent({ searchParams }: AdminPilotPageProps) {
                 </div>
               </CardContent>
             </Card>
+
+            <PilotCohortCard
+              hidden={{ seller: filter.seller, from: filter.from, to: filter.to }}
+              params={cohortParams}
+              funnels={cohort.funnels}
+              report={cohort.report}
+            />
 
             {unknownTotal > 0 && (
               <p className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">

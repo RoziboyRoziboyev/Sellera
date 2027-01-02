@@ -68,6 +68,8 @@ export interface WorkspaceCountRow {
   workspaceSlug: string;
   visits: number;
   leads: number;
+  /** Faqat saytdan kelgani: tashqi forma lidi sahifani ochmaydi, konversiyaga qo'shilmaydi */
+  siteLeads: number;
   checkoutOpened: number;
   cod: number;
   paid: number;
@@ -102,6 +104,7 @@ export function buildOverviewSummary(
 ): AdminOverviewSummary {
   let visits = 0;
   let leads = 0;
+  let siteLeads = 0;
   let checkoutOpened = 0;
   let cod = 0;
   let paid = 0;
@@ -111,6 +114,7 @@ export function buildOverviewSummary(
   const rows: WorkspaceStatRow[] = countRows.map((row) => {
     visits += row.visits;
     leads += row.leads;
+    siteLeads += row.siteLeads;
     checkoutOpened += row.checkoutOpened;
     cod += row.cod;
     paid += row.paid;
@@ -119,7 +123,7 @@ export function buildOverviewSummary(
 
     return {
       ...row,
-      leadToVisitPct: computeConversionPct(row.leads, row.visits),
+      leadToVisitPct: computeConversionPct(row.siteLeads, row.visits),
       codToLeadPct: computeConversionPct(row.cod, row.leads),
     };
   });
@@ -134,7 +138,7 @@ export function buildOverviewSummary(
       paid,
       abandoned,
       cancelled,
-      leadToVisitPct: computeConversionPct(leads, visits),
+      leadToVisitPct: computeConversionPct(siteLeads, visits),
       codToLeadPct: computeConversionPct(cod, leads),
     },
   };

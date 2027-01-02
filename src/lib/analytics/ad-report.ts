@@ -43,7 +43,8 @@ export interface AdReport {
   total: AdReportCounts;
 }
 
-const CONFIRMED = new Set(["confirmed", "shipped", "delivered", "returned"]);
+/** HOZIRGI holat: tasdiqlangan yoki undan keyingi bosqichda. Tasdiqlanib, keyin bekor bo'lgani kirmaydi. */
+export const CONFIRMED = new Set(["confirmed", "shipped", "delivered", "returned"]);
 const UNMARKED_KEY = "unmarked";
 
 function emptyCounts(): AdReportCounts {
