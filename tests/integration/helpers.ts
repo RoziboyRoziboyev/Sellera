@@ -54,6 +54,8 @@ export function createShop(options: { deliverySoum?: number; status?: "draft" | 
   const members = [[owner, "owner"], ...operators.map((email) => [email, "operator"])];
   const content = JSON.stringify(CONTENT).replace(/'/g, "''");
   exec(`begin;
+    -- Ishlab turgan bazada qayta yurgizilsa guruh raqami band bo'lmasin
+    update workspaces set telegram_chat_id = null where telegram_chat_id = ${options.chatId ?? "null"};
     insert into workspaces(id, name, slug, telegram_chat_id)
       values ('${id}', 'Do''kon ${slug}', '${slug}', ${options.chatId ?? "null"});
     insert into products(id, workspace_id, name) values ('${productId}', '${id}', 'Mahsulot ${slug}');
