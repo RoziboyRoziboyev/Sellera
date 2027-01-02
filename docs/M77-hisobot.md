@@ -11,7 +11,7 @@ Holat: 2027-01-02, 15:30 Toshkent. Merge qilinmagan, production sozlamalari va b
 
 ## 2. Tekshirish uchun PR'lar
 
-Hammasi `main` `c147640` dan, bir-biriga bog'liq emas, migratsiyasiz. Birga qo'shilganda ziddiyat yo'q.
+Hammasi `main` `c147640` dan, migratsiyasiz, birga qo'shilganda ziddiyat yo'q. **Tartib: #115 birinchi** (pastdagi CI jadvaliga qarang), keyin #118, #116, #117, oxirida shu hisobot (#119).
 
 | PR | Head | Nima | Nimaga diqqat |
 |---|---|---|---|
@@ -19,6 +19,17 @@ Hammasi `main` `c147640` dan, bir-biriga bog'liq emas, migratsiyasiz. Birga qo's
 | [#118](https://github.com/RoziboyRoziboyev/Sellera/pull/118) M68 | `fd3baa2` | Tiklash mashqi ommaviy logga buyurtma sonini yozmaydi | Tekshiruvlar zaiflashmaganmi |
 | [#116](https://github.com/RoziboyRoziboyev/Sellera/pull/116) M70–M76 | `0c83ae4` | Pilot repetitsiyasi, faqat test | Kutilgan qiymatlar ilovadan emas, testning o'zidan hisoblanganmi |
 | [#117](https://github.com/RoziboyRoziboyev/Sellera/pull/117) M75 | `933c6ae` | Telefonda reklama hisobotida "Bekor" soni | Tor ekranda sig'ishi |
+
+GitHub CI, birinchi urinish, qayta yurgizilmagan:
+
+| PR | `check` | `migrations` | `integration` |
+|---|---|---|---|
+| #115 | ✅ | ✅ | ✅ |
+| #116 | ✅ | ✅ | ✅ |
+| #117 | ✅ | ✅ | ❌ [37 o'tdi, 1 yiqildi](https://github.com/RoziboyRoziboyev/Sellera/actions/runs/53280628783) |
+| #118 | ✅, tiklash mashqi ✅ | ✅ | ❌ [37 o'tdi, 1 yiqildi](https://github.com/RoziboyRoziboyev/Sellera/actions/runs/53280650182) |
+
+Ikki yiqilish ham `operators.spec.ts` 213-satr, M69 dagi o'sha matn: bu branch'larda #115 tuzatishi yo'q. Tasodifan yashil chiqarish uchun qayta yurgizilmadi. #115 qo'shilgach ikkala branch `main` bilan yangilanadi va CI **yangidan** yashil bo'lishi shart.
 
 To'rttasi birlashgan holatda, mahalliy:
 
