@@ -155,6 +155,7 @@ async function OrderDetailContent({
           orderNumber={order.number}
           stage={order.stage}
           fulfillmentStatus={order.fulfillmentStatus}
+          statusVersion={order.statusVersion}
           phone={
             order.customerPhone && !isErasedPhone(order.customerPhone)
               ? order.customerPhone
@@ -199,6 +200,7 @@ async function OrderDetailContent({
             notePlaceholder: tSeller("seller.operator.notePlaceholder"),
             callbackLabel: tSeller("seller.operator.callbackLabel"),
             saveNote: tSeller("seller.operator.saveNote"),
+            savedByOther: tSeller("seller.operator.savedByOther"),
             networkError: tSeller("seller.operator.networkError"),
             pochtaButton: pochta
               ? `${tSellerDynamic(`seller.operator.pochta.${pochta.action}`)}${

@@ -109,6 +109,7 @@ export interface SellerOrderDetail {
   number: number;
   createdAt: string;
   updatedAt: string;
+  statusVersion: number;
   shippedAt: string | null;
   deliveredAt: string | null;
   returnedAt: string | null;
@@ -230,6 +231,7 @@ function getE2ESellerFixtureOrders(): SellerOrderDetail[] {
       number: 1001,
       createdAt: "2026-12-13T08:00:00.000Z",
       updatedAt: "2026-12-13T08:00:00.000Z",
+      statusVersion: 0,
       shippedAt: null,
       deliveredAt: null,
       returnedAt: null,
@@ -813,7 +815,7 @@ export async function getSellerOrderDetail(
   const { data: order, error } = await db
     .from("orders")
     .select(
-      "id, number, customer_phone, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, manual_refund_tiyin, manual_refund_revision, region, district, address, customer_comment, operator_note, callback_at, utm_source, utm_campaign, utm_content, customer_id, product_id, offer_id",
+      "id, number, customer_phone, created_at, updated_at, shipped_at, delivered_at, returned_at, cancel_reason, stage, payment_status, fulfillment_status, status_version, payment_method, quantity, subtotal_tiyin, discount_tiyin, delivery_fee_tiyin, total_tiyin, prepay_tiyin, paid_tiyin, manual_refund_tiyin, manual_refund_revision, region, district, address, customer_comment, operator_note, callback_at, utm_source, utm_campaign, utm_content, customer_id, product_id, offer_id",
     )
     .eq("workspace_id", workspaceId)
     .eq("number", orderNumber)
@@ -906,6 +908,7 @@ export async function getSellerOrderDetail(
     number: order.number,
     createdAt: order.created_at,
     updatedAt: String(order.updated_at),
+    statusVersion: Number(order.status_version),
     shippedAt: order.shipped_at ?? null,
     deliveredAt: order.delivered_at ?? null,
     returnedAt: order.returned_at ?? null,

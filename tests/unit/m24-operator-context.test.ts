@@ -36,6 +36,7 @@ function baseOrder(
     stage: "lead_captured",
     paymentStatus: "unpaid",
     fulfillmentStatus: "new",
+    statusVersion: 0,
     paymentMethod: null,
     customerName: "Alisher",
     customerPhone: "998901234567",
@@ -73,10 +74,10 @@ describe("M24 — cancel reasons TS <-> SQL & callback size", () => {
 
   it("keeps all cxr: and back: callback_data within Telegram 64-byte limit", () => {
     for (const r of CANCEL_REASONS) {
-      const data = `cxr:${ORDER_ID}:${r.code}`;
+      const data = `cxr:${ORDER_ID}:${r.code}:v0`;
       expect(Buffer.byteLength(data, "utf8")).toBeLessThanOrEqual(64);
     }
-    expect(Buffer.byteLength(`back:${ORDER_ID}`, "utf8")).toBeLessThanOrEqual(64);
+    expect(Buffer.byteLength(`back:${ORDER_ID}:v0`, "utf8")).toBeLessThanOrEqual(64);
   });
 });
 
@@ -247,7 +248,7 @@ describe("M24 — Telegram render: history, cancel reason keyboard, audit line",
       data: { action: "cancel_ask" },
     };
 
-    const activeKb = buildOrderKeyboard(ORDER_ID, "new", {
+    const activeKb = buildOrderKeyboard(ORDER_ID, "new", 0, {
       auditEvents: [askEvent],
       nowMs: askMs + 119_000,
     });
@@ -255,22 +256,22 @@ describe("M24 — Telegram render: history, cancel reason keyboard, audit line",
     expect(activeKb.inline_keyboard[0]).toHaveLength(3);
     expect(activeKb.inline_keyboard[1]).toHaveLength(2);
     expect(activeKb.inline_keyboard[2]).toEqual([
-      { text: "↩️ Orqaga", callback_data: `back:${ORDER_ID}` },
+      { text: "↩️ Orqaga", callback_data: `back:${ORDER_ID}:v0` },
     ]);
 
-    const confirmedAskKb = buildOrderKeyboard(ORDER_ID, "confirmed", {
+    const confirmedAskKb = buildOrderKeyboard(ORDER_ID, "confirmed", 0, {
       auditEvents: [askEvent],
       nowMs: askMs + 30_000,
     });
     expect(confirmedAskKb.inline_keyboard).toHaveLength(3);
 
-    const expiredKb = buildOrderKeyboard(ORDER_ID, "new", {
+    const expiredKb = buildOrderKeyboard(ORDER_ID, "new", 0, {
       auditEvents: [askEvent],
       nowMs: askMs + 121_000,
     });
-    expect(expiredKb.inline_keyboard[0]?.[0]?.callback_data).toBe(`call:${ORDER_ID}`);
+    expect(expiredKb.inline_keyboard[0]?.[0]?.callback_data).toBe(`call:${ORDER_ID}:v0`);
 
-    const afterConfirmKb = buildOrderKeyboard(ORDER_ID, "confirmed", {
+    const afterConfirmKb = buildOrderKeyboard(ORDER_ID, "confirmed", 0, {
       auditEvents: [
         askEvent,
         {
@@ -284,10 +285,10 @@ describe("M24 — Telegram render: history, cancel reason keyboard, audit line",
       nowMs: askMs + 20_000,
     });
     expect(afterConfirmKb.inline_keyboard[0]?.[0]?.callback_data).toBe(
-      `ship:${ORDER_ID}`,
+      `ship:${ORDER_ID}:v0`,
     );
 
-    const afterBackKb = buildOrderKeyboard(ORDER_ID, "new", {
+    const afterBackKb = buildOrderKeyboard(ORDER_ID, "new", 0, {
       auditEvents: [
         askEvent,
         {
@@ -300,14 +301,14 @@ describe("M24 — Telegram render: history, cancel reason keyboard, audit line",
       ],
       nowMs: askMs + 20_000,
     });
-    expect(afterBackKb.inline_keyboard[0]?.[0]?.callback_data).toBe(`call:${ORDER_ID}`);
+    expect(afterBackKb.inline_keyboard[0]?.[0]?.callback_data).toBe(`call:${ORDER_ID}:v0`);
 
-    const shippedKb = buildOrderKeyboard(ORDER_ID, "shipped", {
+    const shippedKb = buildOrderKeyboard(ORDER_ID, "shipped", 0, {
       auditEvents: [askEvent],
       nowMs: askMs + 10_000,
     });
     expect(shippedKb.inline_keyboard[0]?.[0]?.callback_data).toBe(
-      `deliver:${ORDER_ID}`,
+      `deliver:${ORDER_ID}:v0`,
     );
   });
 

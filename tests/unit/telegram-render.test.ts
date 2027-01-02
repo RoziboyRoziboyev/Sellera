@@ -17,6 +17,7 @@ function baseOrder(
     stage: "lead_captured",
     paymentStatus: "unpaid",
     fulfillmentStatus: "new",
+    statusVersion: 0,
     paymentMethod: null,
     customerName: "Alisher Karimov",
     customerPhone: "998901234567",
@@ -103,17 +104,17 @@ describe("telegram render & HTML escaping", () => {
       [
         {
           text: "📞 Qo'ng'iroq qildim",
-          callback_data: "call:11111111-1111-4111-8111-111111111111",
+          callback_data: "call:11111111-1111-4111-8111-111111111111:v0",
         },
         {
           text: "✅ Tasdiqlash",
-          callback_data: "confirm:11111111-1111-4111-8111-111111111111",
+          callback_data: "confirm:11111111-1111-4111-8111-111111111111:v0",
         },
       ],
       [
         {
           text: "❌ Bekor",
-          callback_data: "cancel:11111111-1111-4111-8111-111111111111",
+          callback_data: "cancel:11111111-1111-4111-8111-111111111111:v0",
         },
       ],
     ]);
@@ -141,11 +142,11 @@ describe("telegram render & HTML escaping", () => {
       [
         {
           text: "🚚 Jo'natildi",
-          callback_data: "ship:11111111-1111-4111-8111-111111111111",
+          callback_data: "ship:11111111-1111-4111-8111-111111111111:v0",
         },
         {
           text: "❌ Bekor",
-          callback_data: "cancel:11111111-1111-4111-8111-111111111111",
+          callback_data: "cancel:11111111-1111-4111-8111-111111111111:v0",
         },
       ],
     ]);

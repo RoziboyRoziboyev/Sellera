@@ -69,6 +69,7 @@ vi.mock("@/lib/db/admin", () => ({
                     id: "11111111-1111-4111-8111-111111111111",
                     stage: mockOrderStage,
                     fulfillment_status: mockFulfillmentStatus,
+                    status_version: 0,
                   },
                   error: null,
                 }),
@@ -81,7 +82,7 @@ vi.mock("@/lib/db/admin", () => ({
     },
     rpc: async (fn: string, params: Record<string, unknown>) => {
       rpcCalls.push({ fn, params });
-      if (fn === "apply_telegram_action") {
+      if (fn === "apply_operator_action") {
         return applyActionImpl();
       }
       if (fn === "enqueue_ops_alert") {
@@ -144,7 +145,7 @@ describe("M25 — Operator COD tasdig'i", () => {
           id: `cq-${updateId}`,
           from: { id: 777, first_name: "Op1" },
           message: { message_id: 25, chat: { id: -10025000 } },
-          data: "confirm:11111111-1111-4111-8111-111111111111",
+          data: "confirm:11111111-1111-4111-8111-111111111111:v0",
         },
       }),
     });
@@ -173,7 +174,7 @@ describe("M25 — Operator COD tasdig'i", () => {
     const body = await res.json();
     expect(body.show_alert).toBe(true);
     expect(body.text).toContain("15 daqiqa kuting");
-    expect(rpcCalls.map((c) => c.fn)).toEqual(["apply_telegram_action"]);
+    expect(rpcCalls.map((c) => c.fn)).toEqual(["apply_operator_action"]);
   });
 
   it("RPC ALREADY_PAID_PARTIAL qaytarsa 200 + umumiy xato va ops alert chaqirilmaydi", async () => {
@@ -186,7 +187,7 @@ describe("M25 — Operator COD tasdig'i", () => {
     const body = await res.json();
     expect(body.show_alert).toBe(true);
     expect(body.text).toContain("to'lov holatini tekshiring");
-    expect(rpcCalls.map((c) => c.fn)).toEqual(["apply_telegram_action"]);
+    expect(rpcCalls.map((c) => c.fn)).toEqual(["apply_operator_action"]);
     expect(updatedLogs[0]?.patch.error).toBe("ALREADY_PAID_PARTIAL");
   });
 
@@ -201,7 +202,7 @@ describe("M25 — Operator COD tasdig'i", () => {
     expect(body.show_alert).toBe(true);
     expect(body.text).toContain("Buyurtma summasida nomuvofiqlik");
     expect(rpcCalls.map((c) => c.fn)).toEqual([
-      "apply_telegram_action",
+      "apply_operator_action",
       "enqueue_ops_alert",
     ]);
     expect(rpcCalls[1]?.params).toEqual({
@@ -219,7 +220,7 @@ describe("M25 — Operator COD tasdig'i", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.text).toBe("✅ Buyurtma tasdiqlandi");
-    expect(rpcCalls[0]?.fn).toBe("apply_telegram_action");
+    expect(rpcCalls[0]?.fn).toBe("apply_operator_action");
     expect(fastPathCalls).toEqual(["11111111-1111-4111-8111-111111111111"]);
   });
 
@@ -231,6 +232,7 @@ describe("M25 — Operator COD tasdig'i", () => {
       paymentMethod: "cod",
       paymentStatus: "unpaid",
       fulfillmentStatus: "confirmed",
+      statusVersion: 0,
       customerName: "Ali",
       customerPhone: "998901234567",
       productTitle: "Aqlli soat",

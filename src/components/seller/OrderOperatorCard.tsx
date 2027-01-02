@@ -38,6 +38,7 @@ export interface OrderOperatorLabels {
   notePlaceholder: string;
   callbackLabel: string;
   saveNote: string;
+  savedByOther: string;
   networkError: string;
   pochtaButton: string;
   askPochta: string;
@@ -51,6 +52,7 @@ export function OrderOperatorCard({
   orderNumber,
   stage,
   fulfillmentStatus,
+  statusVersion,
   phone,
   note,
   callbackLocal,
@@ -62,6 +64,8 @@ export function OrderOperatorCard({
   orderNumber: number;
   stage: string;
   fulfillmentStatus: string;
+  /** Shu ekrandagi buyurtma versiyasi: amal faqat shunga qo'llanadi */
+  statusVersion: number;
   /** Mijoz ma'lumoti o'chirilgan bo'lsa null */
   phone: string | null;
   note: string;
@@ -75,19 +79,30 @@ export function OrderOperatorCard({
   const [asking, setAsking] = useState<Asking | null>(null);
   const [noteText, setNoteText] = useState(note);
   const [callback, setCallback] = useState(callbackLocal);
+  const [shown, setShown] = useState({ note, callbackLocal });
+  // Sahifa yangilandi: operator tegmagan maydon yangi qiymatni oladi, yozib turgani saqlanadi.
+  // Aks holda keyingi saqlash boshqa xodim qo'ygan vaqt ustidan eskisini yozadi.
+  if (shown.note !== note || shown.callbackLocal !== callbackLocal) {
+    setShown({ note, callbackLocal });
+    if (noteText === shown.note) setNoteText(note);
+    if (callback === shown.callbackLocal) setCallback(callbackLocal);
+  }
   const [submitting, setSubmitting] = useState(false);
   // Yangi holat ekranga chiqquncha band turadi: aks holda "Saqlandi" yonida eski tugmalar qoladi
   const [refreshing, startRefresh] = useTransition();
   const pending = submitting || refreshing;
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [staleNote, setStaleNote] = useState<{ note: string; callbackLocal: string } | null>(null);
 
   const isNew = fulfillmentStatus === "new";
   const paying = isNew && stage === "payment_started";
   const isOpen = isNew || fulfillmentStatus === "confirmed" || fulfillmentStatus === "shipped";
 
   async function run(
-    task: () => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>,
+    task: () => Promise<
+      { ok: true; changed: boolean } | { ok: false; error: string; code: string }
+    >,
   ) {
     setSubmitting(true);
     setError(null);
@@ -96,6 +111,8 @@ export function OrderOperatorCard({
       const res = await task();
       if (!res.ok) {
         setError(res.error);
+        // Boshqa xodim o'zgartirgan: eski tugmalar o'rniga yangi holat chiqsin
+        if (res.code === "CONFLICT") startRefresh(() => router.refresh());
       } else {
         setMessage(res.changed ? labels.done : labels.unchanged);
         startRefresh(() => router.refresh());
@@ -112,7 +129,15 @@ export function OrderOperatorCard({
     run(() => sellerPochtaAction({ orderId, orderNumber, action: pochta ?? "send" }));
 
   const act = (action: OperatorAction, cancelReason?: CancelReasonCode) =>
-    run(() => applySellerOrderAction({ orderId, orderNumber, action, cancelReason }));
+    run(() =>
+      applySellerOrderAction({
+        orderId,
+        orderNumber,
+        action,
+        cancelReason,
+        expectedVersion: statusVersion,
+      }),
+    );
 
   const ask = (action: Asking) => {
     setError(null);
@@ -254,14 +279,18 @@ export function OrderOperatorCard({
             className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 lg:p-5"
             onSubmit={(e) => {
               e.preventDefault();
-              void run(() =>
-                saveSellerOrderFollowupAction({
+              setStaleNote(null);
+              void run(async () => {
+                const res = await saveSellerOrderFollowupAction({
                   orderId,
                   orderNumber,
                   note: noteText,
                   callbackLocal: callback,
-                }),
-              );
+                  previous: { note, callbackLocal },
+                });
+                if (!res.ok && res.code === "CONFLICT") setStaleNote({ note, callbackLocal });
+                return res;
+              });
             }}
           >
             <label className="block text-sm text-slate-700">
@@ -275,6 +304,11 @@ export function OrderOperatorCard({
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
               />
             </label>
+            {staleNote && (staleNote.note !== note || staleNote.callbackLocal !== callbackLocal) ? (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm break-words text-amber-950">
+                {labels.savedByOther}: {[note, callbackLocal.replace("T", " ")].filter(Boolean).join(" · ") || "—"}
+              </p>
+            ) : null}
             {isNew ? (
               <label className="block text-sm text-slate-700">
                 {labels.callbackLabel}

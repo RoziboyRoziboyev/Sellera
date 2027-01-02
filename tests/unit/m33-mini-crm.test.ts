@@ -27,7 +27,7 @@ import { getSellerOrderTab, parseSellerOrdersSearchParams } from "@/lib/seller/q
 
 const ORDER = "11111111-1111-4111-8111-111111111111";
 const WS = "22222222-2222-4222-8222-222222222222";
-const base = { orderId: ORDER, orderNumber: 7 };
+const base = { orderId: ORDER, orderNumber: 7, expectedVersion: 3, previous: { note: "", callbackLocal: "" } };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -39,33 +39,38 @@ beforeEach(() => {
 });
 
 describe("M33 operator amallari", () => {
-  it("do'kon faqat sessiyadan olinadi, tasdiqlash Telegram RPC'si orqali", async () => {
+  it("do'kon faqat sessiyadan olinadi, sahifadagi versiya bazaga beriladi", async () => {
     const res = await applySellerOrderAction({
       ...base,
       action: "confirm",
       workspaceId: "begona",
     } as never);
     expect(res).toEqual({ ok: true, changed: true });
-    expect(rpc).toHaveBeenCalledWith("apply_telegram_action", {
+    expect(rpc).toHaveBeenCalledWith("apply_operator_action", {
       p_workspace_id: WS,
       p_order_id: ORDER,
       p_action: "confirm",
       p_actor: "seller:a@b.uz",
-      p_update_id: null,
+      p_expected_version: 3,
       p_cancel_reason: null,
     });
     expect(runFastPath).toHaveBeenCalledWith(ORDER);
     expect(audit).toHaveBeenCalledTimes(1);
   });
 
-  it("jo'natildi, yetkazildi, qaytdi — apply_fulfillment_action", async () => {
+  it("jo'natildi, yetkazildi, qaytdi ham o'sha RPC orqali; versiyasiz so'rov bazaga bormaydi", async () => {
     for (const action of ["ship", "deliver", "return"] as const) {
       await applySellerOrderAction({ ...base, action });
       expect(rpc).toHaveBeenLastCalledWith(
-        "apply_fulfillment_action",
-        expect.objectContaining({ p_workspace_id: WS, p_action: action, p_actor_tg_id: null }),
+        "apply_operator_action",
+        expect.objectContaining({ p_workspace_id: WS, p_action: action }),
       );
     }
+    rpc.mockClear();
+    expect(
+      await applySellerOrderAction({ ...base, action: "ship", expectedVersion: undefined as never }),
+    ).toMatchObject({ ok: false, code: "VALIDATION" });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("sababsiz bekor qilish va notanish amal bazaga bormaydi", async () => {
@@ -112,11 +117,13 @@ describe("M33 izoh va qayta aloqa", () => {
       note: "kechki payt",
       callbackLocal: "2026-12-25T18:00",
     });
-    expect(rpc).toHaveBeenCalledWith("set_order_followup", {
+    expect(rpc).toHaveBeenCalledWith("save_order_followup", {
       p_workspace_id: WS,
       p_order_id: ORDER,
       p_note: "kechki payt",
       p_callback_at: "2026-12-25T13:00:00.000Z",
+      p_prev_note: "",
+      p_prev_callback_at: null,
       p_actor: "seller:a@b.uz",
     });
     expect(toTashkentLocal("2026-12-25T13:00:00.000Z")).toBe("2026-12-25T18:00");

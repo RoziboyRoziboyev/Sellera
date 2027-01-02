@@ -24,6 +24,7 @@ const actionInputSchema = z
     cancelReason: z
       .enum(CANCEL_REASON_CODES as [CancelReasonCode, ...CancelReasonCode[]])
       .nullish(),
+    expectedVersion: z.number().int().min(0),
   })
   .refine((v) => v.action !== "cancel" || Boolean(v.cancelReason));
 
@@ -37,6 +38,7 @@ const RPC_ERRORS: RpcErrorRule[] = [
   ["INVALID_TRANSITION", "CONFLICT", "Bu holatda amalni bajarib bo'lmaydi. Sahifani yangilang."],
   ["ORDER_NOT_FOUND", "NOT_FOUND", "Buyurtma topilmadi"],
   ["CUSTOMER_ERASED", "CONFLICT", "Mijoz ma'lumoti o'chirilgan"],
+  ["FOLLOWUP_CONFLICT", "CONFLICT", "Boshqa xodim izoh yoki vaqtni o'zgartirgan. Yangisini ko'rib, qayta saqlang."],
   ["CALLBACK_CLOSED", "CONFLICT", "Qayta aloqa vaqti faqat yangi buyurtmaga qo'yiladi"],
   ["INVALID_CALLBACK", "VALIDATION", "Kelajakdagi vaqtni tanlang (ko'pi bilan 60 kun)"],
   ["INVALID_NOTE", "VALIDATION", "Izoh 500 belgidan oshmasin"],
@@ -59,6 +61,8 @@ export async function applyOperatorAction(
     orderId: string;
     action: OperatorAction;
     cancelReason?: CancelReasonCode | null;
+    /** Sahifadagi `status_version`. Buyurtma undan keyin o'zgargan bo'lsa baza amalni bajarmaydi. */
+    expectedVersion: number;
     actor: string;
   },
 ): Promise<{ ok: true; changed: boolean } | MutationFailure> {
@@ -66,26 +70,15 @@ export async function applyOperatorAction(
   if (!parsed.success) {
     return { ok: false, code: "VALIDATION", error: "Amal parametrlari noto'g'ri" };
   }
-  const { orderId, action, cancelReason } = parsed.data;
-  const isFulfillment = action === "ship" || action === "deliver" || action === "return";
-
-  const { data, error } = isFulfillment
-    ? await db.rpc("apply_fulfillment_action", {
-        p_workspace_id: input.workspaceId,
-        p_order_id: orderId,
-        p_action: action,
-        p_actor: input.actor,
-        p_actor_tg_id: null,
-        p_update_id: null,
-      })
-    : await db.rpc("apply_telegram_action", {
-        p_workspace_id: input.workspaceId,
-        p_order_id: orderId,
-        p_action: action,
-        p_actor: input.actor,
-        p_update_id: null,
-        p_cancel_reason: action === "cancel" ? cancelReason : null,
-      });
+  const { orderId, action, cancelReason, expectedVersion } = parsed.data;
+  const { data, error } = await db.rpc("apply_operator_action", {
+    p_workspace_id: input.workspaceId,
+    p_order_id: orderId,
+    p_action: action,
+    p_actor: input.actor,
+    p_expected_version: expectedVersion,
+    p_cancel_reason: action === "cancel" ? cancelReason : null,
+  });
 
   if (error) {
     if (
@@ -139,6 +132,8 @@ export async function saveOrderFollowup(
     orderId: string;
     note: string;
     callbackLocal: string;
+    /** Sahifa ochilgandagi qiymatlar: boshqa xodimning yangi yozuvi ustidan yozilmasin. */
+    previous: { note: string; callbackLocal: string };
     actor: string;
   },
 ): Promise<{ ok: true; changed: boolean } | MutationFailure> {
@@ -147,19 +142,25 @@ export async function saveOrderFollowup(
       orderId: z.uuid(),
       note: z.string().max(2000),
       callbackLocal: z.string().max(40),
+      previous: z.object({ note: z.string().max(2000), callbackLocal: z.string().max(40) }),
     })
     .safeParse(input);
   const callbackAt = parsed.success
     ? parseTashkentLocal(parsed.data.callbackLocal)
     : undefined;
-  if (!parsed.success || callbackAt === undefined) {
+  const prevCallbackAt = parsed.success
+    ? parseTashkentLocal(parsed.data.previous.callbackLocal)
+    : undefined;
+  if (!parsed.success || callbackAt === undefined || prevCallbackAt === undefined) {
     return { ok: false, code: "VALIDATION", error: "Izoh yoki vaqt noto'g'ri" };
   }
-  const { data, error } = await db.rpc("set_order_followup", {
+  const { data, error } = await db.rpc("save_order_followup", {
     p_workspace_id: input.workspaceId,
     p_order_id: parsed.data.orderId,
     p_note: parsed.data.note,
     p_callback_at: callbackAt,
+    p_prev_note: parsed.data.previous.note,
+    p_prev_callback_at: prevCallbackAt,
     p_actor: input.actor,
   });
   if (error) return mapRpcError(error.message);

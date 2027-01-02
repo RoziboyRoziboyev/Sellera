@@ -30,6 +30,7 @@ function makeBundle(
       stage: "lead_captured",
       paymentStatus: "unpaid",
       fulfillmentStatus: "new",
+      statusVersion: 0,
       paymentMethod: null,
       totalTiyin: "19900000",
       paidTiyin: "0",

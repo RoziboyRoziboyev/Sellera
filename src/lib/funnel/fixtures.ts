@@ -513,6 +513,7 @@ export function processE2EFixtureTelegramFastPath(
     stage: record.stage,
     paymentStatus: record.paymentStatus,
     fulfillmentStatus: record.fulfillmentStatus,
+    statusVersion: 0,
     paymentMethod: record.paymentMethod,
     customerName: record.customerName,
     customerPhone: record.customerPhone,

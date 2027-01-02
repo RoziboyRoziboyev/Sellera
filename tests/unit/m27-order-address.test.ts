@@ -58,6 +58,7 @@ function baseOrder(
     stage: "placed",
     paymentStatus: "unpaid",
     fulfillmentStatus: "new",
+    statusVersion: 0,
     paymentMethod: "cod",
     customerName: "Alisher",
     customerPhone: "998901234567",

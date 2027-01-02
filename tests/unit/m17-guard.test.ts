@@ -54,6 +54,7 @@ vi.mock("@/lib/db/admin", () => ({
                     id: "11111111-1111-4111-8111-111111111111",
                     stage: "placed",
                     fulfillment_status: "shipped",
+                    status_version: 0,
                   },
                   error: null,
                 }),
@@ -66,7 +67,7 @@ vi.mock("@/lib/db/admin", () => ({
     },
     rpc: async (fn: string, params: Record<string, unknown>) => {
       rpcCalls.push({ fn, params });
-      if (fn === "apply_fulfillment_action") {
+      if (fn === "apply_operator_action") {
         return { data: null, error: { message: "PRICE_MISMATCH" } };
       }
       if (fn === "enqueue_ops_alert") {
@@ -115,7 +116,7 @@ describe("M17 — PRICE_MISMATCH alert, renderOpsAlertMessage va _arm filtri", (
           id: `cq-${updateId}`,
           from: { id: 888, first_name: "Op1" },
           message: { message_id: 20, chat: { id: -10017000 } },
-          data: "deliver:11111111-1111-4111-8111-111111111111",
+          data: "deliver:11111111-1111-4111-8111-111111111111:v0",
         },
       }),
     });
@@ -131,7 +132,7 @@ describe("M17 — PRICE_MISMATCH alert, renderOpsAlertMessage va _arm filtri", (
     expect(body.text).toContain("Buyurtma summasida nomuvofiqlik");
 
     expect(rpcCalls.map((c) => c.fn)).toEqual([
-      "apply_fulfillment_action",
+      "apply_operator_action",
       "enqueue_ops_alert",
     ]);
     expect(rpcCalls[1]?.params).toEqual({
