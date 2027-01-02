@@ -204,6 +204,35 @@ test("checkout'da qolgan lid: 3 daqiqadan keyin bitta uzatish, erta emas, xarido
   expect(edits()).toBe(1);
 });
 
+type Expected = { orderId: string; total: number; delivered: boolean };
+
+/**
+ * Har buyurtmani alohida solishtiradi va farqlarni qaytaradi (bo'sh ro'yxat = hammasi to'g'ri). Jami va sonlar
+ * yetarli emas: ikki to'lov summasi almashsa yoki to'lov boshqa buyurtmaga yozilsa ular o'zgarmaydi.
+ * Kutilgan summa test bergan narx va yetkazishdan hisoblanadi, buyurtmadagi yozuvdan olinmaydi.
+ */
+function cashProblems(expected: Expected[]): string[] {
+  const ids = expected.map((e) => `'${e.orderId}'`).join(",");
+  const orders = new Map(sql<{ id: string; total_tiyin: number; cod_tiyin: number; paid_tiyin: number; fulfillment_status: string }>(
+    `select id, total_tiyin, cod_tiyin, paid_tiyin, fulfillment_status from orders where id in (${ids})`).map((o) => [o.id, o]));
+  const payments = sql<{ order_id: string; provider: string; state: string; amount_tiyin: number }>(
+    `select order_id, provider, state, amount_tiyin from payments where order_id in (${ids})`);
+  return expected.flatMap(({ orderId, total, delivered }) => {
+    const order = orders.get(orderId)!;
+    const mine = payments.filter((p) => p.order_id === orderId).map((p) => `${p.provider}:${p.state}:${p.amount_tiyin}`);
+    const check = (what: string, actual: unknown, want: unknown) =>
+      String(actual) === String(want) ? [] : [`${orderId} ${what}: ${actual} (kutilgan ${want})`];
+    return [
+      ...check("jami", order.total_tiyin, total),
+      // COD = hali undirilmagan qismi (MVP.md, 143): yetkazilgach 0, o'rniga shu summada naqd yozuv
+      ...check("COD", order.cod_tiyin, delivered ? 0 : total),
+      ...check("yetkazilgan", order.fulfillment_status === "delivered", delivered),
+      ...check("to'langan", order.paid_tiyin, delivered ? total : 0),
+      ...check("to'lovlar", mine, delivered ? [`cash:paid:${total}`] : []),
+    ];
+  });
+}
+
 test("50 lid: guruh, reklama kesimi, naqd yozuvlar va qayta hisob bir-biriga to'liq mos", async ({ browser }) => {
   test.setTimeout(180_000);
   const shop = createShop({ deliverySoum: 25_000 });
@@ -216,7 +245,7 @@ test("50 lid: guruh, reklama kesimi, naqd yozuvlar va qayta hisob bir-biriga to'
   const paths: Path[] = [
     ["confirm", "ship", "deliver"], ["confirm", "ship", "return"], ["confirm", "cancel"], ["cancel"], ["confirm", "ship"], ["confirm"], [],
   ];
-  const leads: { orderId: string; orderNumber: number; ad: number; path: Path }[] = [];
+  const leads: { orderId: string; orderNumber: number; ad: number; path: Path; total: number }[] = [];
   for (let i = 0; i < 50; i += 1) {
     // Sinovda Turnstile yo'q: bitta sahifada soatiga 30 ta tekshiruvsiz lid chegarasi bor, 50 tasi esa bir necha kunlik
     if (i % 25 === 0) exec("delete from rate_limits");
@@ -224,9 +253,12 @@ test("50 lid: guruh, reklama kesimi, naqd yozuvlar va qayta hisob bir-biriga to'
     const ad = i % 3;
     const lead = await createLead(buyer, shop, undefined, { ...ads[ad], offerId: shop.offers[i % 2].id });
     const path = paths[i % paths.length];
+    const total = (shop.offers[i % 2].soum + 25_000) * 100;
     if (path.length > 0) await placeCod(buyer, lead.orderToken);
+    // Kuryer undiradigan summa yetkazishdan oldin
+    expect(sql(`select cod_tiyin from orders where id = '${lead.orderId}'`), `${i + 1}-lid`).toEqual([{ cod_tiyin: total }]);
     advance(shop, lead.orderId, ...path);
-    leads.push({ ...lead, ad, path });
+    leads.push({ ...lead, ad, path, total });
     await buyer.close();
   }
   // 51-lid, darhol yetkazilgan: guruhga ham, uning puliga ham kirmasin
@@ -237,6 +269,10 @@ test("50 lid: guruh, reklama kesimi, naqd yozuvlar va qayta hisob bir-biriga to'
   const last = (lead: (typeof leads)[number]) => lead.path.at(-1);
   const n = (test: (lead: (typeof leads)[number]) => boolean) => leads.filter(test).length;
   const ids = leads.map((l) => `'${l.orderId}'`).join(",");
+  const expected = (): Expected[] => [
+    ...leads.map((l) => ({ orderId: l.orderId, total: l.total, delivered: last(l) === "deliver" })),
+    { orderId: late.orderId, total: (shop.offers[0].soum + 25_000) * 100, delivered: true },
+  ];
   const cash = () => sql<{ orders: number; rows: number; sum: number }>(
     `select count(distinct order_id)::int orders, count(*)::int rows, coalesce(sum(amount_tiyin), 0)::bigint sum from payments where order_id in (${ids}) and provider = 'cash'`)[0];
 
@@ -245,15 +281,16 @@ test("50 lid: guruh, reklama kesimi, naqd yozuvlar va qayta hisob bir-biriga to'
   const card = admin.getByTestId("pilot-cohort");
   const metric = (key: string) => card.locator(`[data-metric="${key}"] dd`);
   const numbers = async () => (await card.getByRole("link", { name: /^#\d+$/ }).allInnerTexts()).map((t) => Number(t.slice(1))).sort((a, b) => a - b);
-  const check = async (expected: Record<string, number>) => {
+  const check = async (metrics: Record<string, number>) => {
     await admin.goto(`/admin/pilot?seller=${shop.slug}&funnel=${shop.slug}&start=${start}&spend=1000000`);
     await expect(card.getByText("50/50 lid, guruh to'ldi.")).toBeVisible();
-    for (const [key, value] of Object.entries(expected)) await expect(metric(key), key).toHaveText(String(value));
+    for (const [key, value] of Object.entries(metrics)) await expect(metric(key), key).toHaveText(String(value));
     await card.locator("summary").click();
     expect(await numbers()).toEqual(leads.map((l) => l.orderNumber).sort((a, b) => a - b));
-    // Har yetkazilgan buyurtmaga aynan bitta naqd yozuv, jami = hisobotdagi yetkazilgan summa
+    // Har buyurtma alohida, keyin jami = hisobotdagi yetkazilgan summa
+    expect(cashProblems(expected())).toEqual([]);
     const paid = cash();
-    expect(paid).toMatchObject({ orders: expected.delivered, rows: expected.delivered });
+    expect(paid).toMatchObject({ orders: metrics.delivered, rows: metrics.delivered });
     await expect(metric("deliveredAmount")).toHaveText(soum(Number(paid.sum) / 100));
   };
 
@@ -268,6 +305,33 @@ test("50 lid: guruh, reklama kesimi, naqd yozuvlar va qayta hisob bir-biriga to'
     confirmed: n((l) => l.path.includes("confirm") && last(l) !== "cancel"),
     open: 50 - delivered - returned - cancelled,
   });
+
+  // Tekshiruvning o'zi ishlaydimi: bazada ataylab buzilgan to'lovni jami va sonlar ko'rmaydi, buyurtma kesimi ko'radi
+  const done = leads.filter((l) => last(l) === "deliver");
+  const a = done[0];
+  const b = done.find((l) => l.total !== a.total)!;
+  const open = leads.find((l) => last(l) === "ship")!;
+  const payment = (orderId: string) => sql<{ id: string }>(`select id from payments where order_id = '${orderId}'`)[0].id;
+  const [payA, payB] = [payment(a.orderId), payment(b.orderId)];
+  const clean = cash();
+  const broken = (statement: string, undo: string, affected: string[], sameTotals: boolean) => {
+    exec(statement);
+    try {
+      const problems = cashProblems(expected());
+      expect(new Set(problems.map((line) => line.split(" ")[0]))).toEqual(new Set(affected));
+      if (sameTotals) expect(cash()).toEqual(clean);
+    } finally {
+      exec(undo);
+    }
+    expect(cashProblems(expected())).toEqual([]);
+  };
+  const amounts = (x: number, y: number) =>
+    `update payments set amount_tiyin = case id when '${payA}' then ${x} else ${y} end where id in ('${payA}', '${payB}')`;
+  broken(amounts(b.total, a.total), amounts(a.total, b.total), [a.orderId, b.orderId], true);
+  const move = (to: string) => `update payments set order_id = '${to}' where id = '${payA}'`;
+  broken(move(open.orderId), move(a.orderId), [a.orderId, open.orderId], true);
+  // Ikkita to'lov bitta buyurtmada, ikkinchisida hech narsa
+  broken(move(b.orderId), move(a.orderId), [a.orderId, b.orderId], false);
 
   // Reklama kesimi: har qator haqiqatga, yig'indisi jamiga teng (51-lid belgisiz qatorda)
   const owner = await (await login(browser, shop.owner)).newPage();
@@ -290,15 +354,14 @@ test("50 lid: guruh, reklama kesimi, naqd yozuvlar va qayta hisob bir-biriga to'
 
   // Ochiqlar yopildi: o'sha 50 ta buyurtma qayta hisoblanadi
   for (const lead of leads) {
-    if (last(lead) === "ship") advance(shop, lead.orderId, "deliver");
-    else if (last(lead) === "confirm") advance(shop, lead.orderId, "ship", "return");
-    else if (!last(lead)) advance(shop, lead.orderId, "cancel");
+    const rest: Path = last(lead) === "ship" ? ["deliver"] : last(lead) === "confirm" ? ["ship", "return"] : !last(lead) ? ["cancel"] : [];
+    advance(shop, lead.orderId, ...rest);
+    lead.path = [...lead.path, ...rest];
   }
-  const shippedBefore = n((l) => last(l) === "ship");
   await check({
     open: 0,
-    delivered: delivered + shippedBefore,
-    returned: returned + n((l) => last(l) === "confirm"),
-    cancelled: cancelled + n((l) => l.path.length === 0),
+    delivered: n((l) => last(l) === "deliver"),
+    returned: n((l) => last(l) === "return"),
+    cancelled: n((l) => last(l) === "cancel"),
   });
 });
