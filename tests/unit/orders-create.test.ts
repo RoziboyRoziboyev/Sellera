@@ -253,8 +253,11 @@ describe("POST /api/v1/orders (createLeadOrder)", () => {
 
   it("telefon chegarasi: tugallanmagan buyurtmasi bor xaridor o'tadi, faqat o'z do'konida va cheklangan marta", async () => {
     let returnAllowed = true;
+    let orderStillOpen = true;
     rpcMock.mockImplementation(async (fn: string, args: { p_key?: string }) => {
-      if (fn === "create_lead_order") {
+      if (fn === "create_lead_order") throw new Error("limitdan oshganda yangi lid ochuvchi RPC chaqirilmaydi");
+      if (fn === "return_lead_order") {
+        if (!orderStillOpen) return { data: null, error: { message: "PHONE_LIMIT" } };
         return {
           data: [{ order_id: ORDER_ID, public_token: "tok", number: 1001, is_new: false }],
           error: null,
@@ -275,6 +278,16 @@ describe("POST /api/v1/orders (createLeadOrder)", () => {
         ["stage", "placed"],
       ]),
     );
+
+    // Tekshiruvdan keyin buyurtma yopilgan: baza rad etadi, xaridorga oddiy limit xabari
+    orderStillOpen = false;
+    const closed = await POST(makeOrderRequest(validPayload()));
+    expect(closed.status).toBe(429);
+    expect((await closed.json()).error.code).toBe("RATE_LIMITED");
+    expect(guardInsertMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ error: "rejected:phone_limit" }),
+    );
+    orderStillOpen = true;
 
     returnAllowed = false;
     expect((await POST(makeOrderRequest(validPayload()))).status).toBe(429);

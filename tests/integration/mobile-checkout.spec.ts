@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createLead, createShop, exec, leadBody, newBuyer, newPhone, placeCod, sql, type Shop } from "./helpers";
+import { createLead, createShop, exec, holdTransaction, leadBody, newBuyer, newPhone, placeCod, sql, type Shop } from "./helpers";
 
 const ordersOf = (shop: Shop) =>
   sql<{ id: string; number: number; stage: string; quantity: number; total_tiyin: number; customer_phone: string; customer_name: string }>(
@@ -141,6 +141,26 @@ test("paketni ko'p almashtirgan xaridor to'silmaydi, yangi lid ham ochilmaydi", 
   expect(blocked.status()).toBe(429);
   expect((await blocked.json()).error.message).toContain("Bu raqamdan");
   expect(ordersOf(shop)).toHaveLength(1);
+});
+
+test("limitdan oshgan so'rov kutib turganda buyurtma yakunlansa yoki muddati tugasa, yangi lid ochilmaydi", async ({ browser }) => {
+  for (const change of ["stage = 'placed'", "created_at = now() - interval '31 minutes'"]) {
+    const shop = createShop();
+    const buyer = await newBuyer(browser);
+    const phone = newPhone();
+    const send = (ip: string) =>
+      buyer.request.post("/api/v1/orders", { data: leadBody(shop, phone), headers: { "x-forwarded-for": ip } });
+    for (let i = 0; i < 3; i += 1) expect((await send(`10.78.0.${i + 1}`)).status()).toBe(201);
+    const [order] = ordersOf(shop);
+
+    // Dastlabki tekshiruv ochiq buyurtmani ko'radi, baza esa yakunlanganini: o'zgarish hali yozilmagan
+    const other = await holdTransaction(`update orders set ${change} where id = '${order.id}'`);
+    const results = await Promise.all([1, 2, 3, 4].map((i) => send(`10.78.1.${i}`)));
+    await other.done;
+    expect(results.map((r) => r.status()), change).toEqual([429, 429, 429, 429]);
+    expect(ordersOf(shop)).toHaveLength(1);
+    expect(sql(`select count(*)::int n from outbox where workspace_id = '${shop.id}' and topic = 'telegram.send'`)).toEqual([{ n: 1 }]);
+  }
 });
 
 test("orqaga qaytish: boshqa raqam alohida buyurtma, avvalgi xaridor ma'lumoti chiqmaydi", async ({ browser }) => {

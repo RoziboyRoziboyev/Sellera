@@ -116,7 +116,10 @@ function emptyToNull(value: string | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
-/** `create_lead_order` shu shart bilan yangi buyurtma ochmay, borini qaytaradi (0033, 3-band). */
+/**
+ * Arzon oldindan tekshiruv: ochiq buyurtmasi yo'q raqam bazadagi raqamlash va qaytish limitini sarflamaydi.
+ * Yakuniy qaror emas: orada holat o'zgarishi mumkin, yangi lid ochilmasligini `return_lead_order` kafolatlaydi.
+ */
 async function hasOpenOrder(funnelId: string, phone: string): Promise<boolean> {
   const db = adminDb();
   const { data: funnel } = await db
@@ -320,8 +323,9 @@ export async function createLeadOrder(
   const publicToken = randomBytes(32).toString("base64url");
 
   // 8. create_lead_order RPC (narx va product_id bazadan olinadi)
+  //    Limitdan oshgan xaridorga return_lead_order: faqat bor buyurtma, yangisi ochilsa bekor bo'ladi
   const { data: rpcData, error: rpcError } = await db.rpc(
-    "create_lead_order",
+    returning ? "return_lead_order" : "create_lead_order",
     {
       p_workspace_id: funnel.workspace_id,
       p_funnel_id: funnel.id,
@@ -347,6 +351,13 @@ export async function createLeadOrder(
     },
   );
 
+  if (rpcError?.message.includes("PHONE_LIMIT")) {
+    await recordLeadGuard("rejected:phone_limit", {
+      funnelId: funnel.id,
+      workspaceId: funnel.workspace_id,
+    });
+    throw new RateLimitError(t("errors.phoneLimited"), ORDER_PHONE_WINDOW_SEC);
+  }
   if (rpcError) {
     await recordLeadGuard(
       rpcError.message.includes("FUNNEL_INACTIVE")
