@@ -8,7 +8,7 @@ Tekshirilgan versiya: `b144183` (#104), 2027-01-02, 10:15–10:30 Toshkent.
 |---|---|---|
 | Unit (`npm test`) | 646 / 646, 93 fayl | Hisob, holat, handler mantig'i. Baza soxta |
 | Brauzer (`npm run test:e2e`) | 82 ta, `main` CI'da yashil | Sahifalar. Ma'lumot fixture'dan, baza yo'q |
-| SQL (`supabase/tests/smoke_*.sql`) | 30 fayl, PostgreSQL 15 va 17, `main` CI'da yashil | Funksiya va triggerlar |
+| SQL (`supabase/tests/smoke_*.sql`) | 29 fayl, PostgreSQL 15 va 17, `main` CI'da yashil | Funksiya va triggerlar |
 | **Yangi:** `npm run test:integration` | 3 / 3 | Brauzer → production build → haqiqiy Postgres → navbat |
 
 Yangi to'plam `tests/integration/` da: toza bazaga hamma migratsiya, PostgREST (Supabase'dagi REST qatlami), oddiy kirish serveri. Telegram va Meta so'rovlari mahalliy soxta serverga ketadi. Supabase Auth, Storage, Vault shifrlashi va pg_cron sinalmaydi. Mahalliy ishga tushirish: Postgres'ni yoqing, `bash tests/integration/postgrest.sh`, `npm run test:integration`. Standart manzil `postgres:postgres@localhost:5432`, boshqasi `INTEGRATION_PG_URL` bilan.
