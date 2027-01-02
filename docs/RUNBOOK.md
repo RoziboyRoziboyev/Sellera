@@ -748,3 +748,27 @@ GitHub repo → **Settings → Secrets and variables → Actions → New reposit
 - Sotuvchi "kod kelmadi" desa: do'kon bot orqali ro'yxatdan o'tganmi (`workspaces.owner_telegram_id` bo'sh emasmi) tekshiring. Bo'sh bo'lsa parolni `/admin/sellers/[slug]` dan yangilang.
 - Boshqa Telegram akkauntidan kirsa bot kod bermaydi: bu to'g'ri ishlash. Egasi ekanini boshqa yo'l bilan aniqlamasdan parol bermang.
 - Kodni hech kim, Sellera xodimi ham so'ramaydi.
+
+## 35. Pilot paytida nosozlik: signal, amal, natija (M65)
+
+Mas'ul: **asoschi** kuzatadi va reklamani to'xtatadi, **Claude yoki ChatGPT** sababni topib tuzatadi, **sotuvchi** mijozga qo'ng'iroq qiladi.
+
+| Signal | Nima bo'lyapti | Amal | Tiklangani belgisi |
+|---|---|---|---|
+| `/api/health` `ok: false` yoki ochilmaydi | Sayt yoki baza ishlamayapti | Reklamani to'xtating. 2-bandga qarang | `ok: true`, sxema mos |
+| `/admin/health` → Lid to'siqlari → "Rad etilgan" > 0 | Xaridor lid qoldirolmayapti | 27-bo'lim kodlari. `rejected:internal` bo'lsa reklamani to'xtating | Yangi sinov lidi kabinetda |
+| `/admin/pilot` → yo'qolgan lid > 0 | Telegram'ga yetmadi, **kabinetda bor** | Kabinetdan qo'ng'iroq qiling, keyin 2-3-bo'lim | Yo'qolgan lid 0 |
+| Ulanishlar'da CRM xatosi | CRM javob bermayapti | CRM'ni tekshiring, xabarlar o'zi qayta ketadi (8 urinish) | Holat "Ulangan" |
+| `/admin/health` navbatida `pending` o'sib bormoqda | Telegram/Meta sekin yoki cron to'xtagan | 4-bo'limdagi cron tekshiruvi | `pending` kamayadi |
+| Zaxira nazorati ❌ | Zaxira yoki mashq yurmagan | 18-bo'lim | ✅ |
+
+**Telegram ulanmagan va Telegram xatosi boshqa-boshqa.** Ulanmagan do'konda xabar `done` va `no_chat` bilan yopiladi, yo'qolgan lid sanalmaydi: sotuvchi kabinetni ochib turadi. Xatoda `pending` (qayta urinadi) yoki `dead` (to'xtagan) bo'ladi.
+
+**Ogohlantirishlar qayerga boradi.** "Sellera ops" guruhi ulangan bo'lsa o'sha yerga, 5 daqiqada bir. Ulanmagan bo'lsa **hech qayerga bormaydi va navbatga ham tushmaydi**: asoschi reklama yoqilgan har kuni ertalab, kunduzi va kechqurun `/admin/health` va `/admin/pilot` ni ochadi. CRM xatosi ops guruhiga umuman yuborilmaydi, u faqat Ulanishlar sahifasida.
+
+**To'xtatish va qaytish tartibi:**
+1. **Reklamani to'xtatish.** Ads Manager'da kampaniyani asoschi o'chiradi. Sahifani o'chirish shart emas: kelayotgan xaridor lid qoldira oladi.
+2. **Avvalgi versiyaga qaytish.** Vercel → Deployments → oxirgi sog'lom versiya → Promote. Baza o'zgarmaydi: yangi migratsiyalar eski kod bilan ishlaydigan qilib yozilgan. Ma'lumotni o'chiradigan yoki sxemani orqaga qaytaradigan SQL ishlatilmaydi.
+3. **Navbatni tekshirish.** `/admin/health` matritsasi. `dead` lar sabab tuzatilgach 3-bo'limdagi buyruq bilan qayta qo'yiladi. Takror yuborilmaydi: har xabarning `dedupe_key` i bitta, Meta hodisasi `capi_events` bilan himoyalangan.
+4. **Qayta sinash.** `/api/health`, bitta sinov lidi → kabinet → Telegram → bekor qilish. Raqamini pilot hisobidan chiqaring.
+5. **Reklamani yoqish.** Faqat asoschi, 4-band o'tgach. Uzilish vaqti va ta'siri qaydnomaga yoziladi.
