@@ -5,7 +5,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { createServer, request as httpRequest, type IncomingMessage } from "node:http";
-import { DB_NAME, DB_URL, JWT_SECRET, PASSWORD, PG_URL, REST_PORT, signJwt, STACK_PORT } from "./env";
+import { DB_NAME, DB_URL, HOST, isolatedEnv, JWT_SECRET, PASSWORD, PG_URL, REST_PORT, signJwt, STACK_PORT } from "./env";
 
 const psql = (url: string, args: string[]) =>
   execFileSync("psql", [url, "-v", "ON_ERROR_STOP=1", "-q", "-At", ...args], { encoding: "utf8" });
@@ -21,17 +21,16 @@ const bin = process.env.POSTGREST_BIN ?? ".integration/postgrest";
 if (!existsSync(bin)) throw new Error(`PostgREST topilmadi (${bin}). Avval: bash tests/integration/postgrest.sh`);
 const rest = spawn(bin, [], {
   stdio: ["ignore", "ignore", "inherit"],
-  env: {
-    ...process.env,
+  env: isolatedEnv({
     PGRST_DB_URI: DB_URL,
     PGRST_DB_SCHEMAS: "public",
     PGRST_DB_ANON_ROLE: "anon",
     PGRST_JWT_SECRET: JWT_SECRET,
-    PGRST_SERVER_HOST: "127.0.0.1",
+    PGRST_SERVER_HOST: HOST,
     PGRST_SERVER_PORT: String(REST_PORT),
     PGRST_DB_MAX_ROWS: "1000",
     PGRST_LOG_LEVEL: "error",
-  },
+  }, process.env, []) as NodeJS.ProcessEnv,
 });
 const stop = () => {
   rest.kill();
@@ -139,7 +138,7 @@ createServer(async (req, res) => {
     console.error("[stack]", err);
     json(500, { message: "stack error" });
   }
-}).listen(STACK_PORT);
+}).listen(STACK_PORT, HOST);
 
 function findUser(email: string): string {
   const safe = email.replace(/'/g, "''");
