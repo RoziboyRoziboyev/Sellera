@@ -24,7 +24,7 @@ import { RefundRecord } from "@/components/seller/RefundRecord";
 import { getSellerMessages, tSeller, tSellerDynamic } from "@/lib/seller/i18n";
 import { getOrderPochtaContext, getSellerOrderDetail } from "@/lib/seller/queries";
 import { formatWhen, getOrderStep } from "@/lib/orders/next-step";
-import { getRefundDueTiyin } from "@/lib/orders/refund-due";
+import { getCashDueTiyin, getRefundDueTiyin } from "@/lib/orders/refund-due";
 import { isOperator } from "@/lib/seller/auth";
 import { requireSeller } from "@/lib/seller/require-seller";
 
@@ -63,7 +63,7 @@ async function OrderDetailContent({
   const { step, tone } = getOrderStep(order);
   const paid = parseDbTiyin(order.paidTiyin);
   const recorded = parseDbTiyin(order.manualRefundTiyin);
-  const cashDue = parseDbTiyin(order.totalTiyin) - paid;
+  const cashDue = getCashDueTiyin(order);
   const refundDue = getRefundDueTiyin(order);
 
   return (

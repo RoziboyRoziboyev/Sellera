@@ -121,7 +121,9 @@
       "total": "Jami",
       "prepay": "Oldindan to'lov rejasi",
       "paid": "To'langan",
-      "cod": "Kuryerga (COD)",
+      "cod": "Yetkazganda olinadi (COD)",
+      "refunded": "Qaytarilgan (qo'lda qayd)",
+      "refundDue": "Qaytarish kerak",
       "customerTitle": "Xaridor va reklama",
       "customerName": "Ism",
       "customerPhone": "Telefon",
@@ -180,7 +182,7 @@
         "doneMessage": "Buyurtma holati yangilandi"
       },
       "eventTypes": {
-        "manualRefund": "Jami qaytarilgan pul (tiyin)",
+        "manualRefund": "Jami qaytarilgan pul",
         "address": "Manzil yangilandi",
         "agentCall": "AI agent qo'ng'irog'i",
         "offer": "Boshqa paket tanlandi (dona)"
