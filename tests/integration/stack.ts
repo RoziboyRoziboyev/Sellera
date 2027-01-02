@@ -5,7 +5,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { createServer, request as httpRequest, type IncomingMessage } from "node:http";
-import { DB_NAME, DB_URL, HOST, isolatedEnv, JWT_SECRET, PASSWORD, PG_URL, REST_PORT, signJwt, STACK_PORT } from "./env";
+import { DB_NAME, DB_URL, HOST, isolatedEnv, JWT_SECRET, PASSWORD, PG_URL, REST_PORT, SERVICE_KEY, signJwt, STACK_PORT } from "./env";
 
 const psql = (url: string, args: string[]) =>
   execFileSync("psql", [url, "-v", "ON_ERROR_STOP=1", "-q", "-At", ...args], { encoding: "utf8" });
@@ -49,6 +49,8 @@ let calls: ExternalCall[] = [];
 /** Xizmat → HTTP kodi: shu xizmat "ishlamayapti" holatini sinash uchun. */
 let failures: Partial<Record<ExternalCall["service"], number>> = {};
 let messageId = 100;
+/** Sinov davomida yaratilgan yoki almashtirilgan parollar. Qolgan hamma akkaunt umumiy `PASSWORD` bilan kiradi. */
+const passwords = new Map<string, string>();
 const files = new Map<string, { type: string; data: Buffer }>();
 
 async function readBody(req: IncomingMessage): Promise<string> {
@@ -90,7 +92,7 @@ createServer(async (req, res) => {
     if (url.pathname === "/auth/v1/token") {
       const { email, password } = JSON.parse(await readBody(req)) as { email: string; password: string };
       const id = findUser(email);
-      if (!id || password !== PASSWORD) return json(400, { error_code: "invalid_credentials", msg: "invalid" });
+      if (!id || password !== (passwords.get(id) ?? PASSWORD)) return json(400, { error_code: "invalid_credentials", msg: "invalid" });
       return json(200, {
         access_token: signJwt({ sub: id, email, role: "authenticated", aud: "authenticated" }),
         token_type: "bearer", expires_in: 360000, expires_at: 4102444800, refresh_token: "integration",
@@ -106,6 +108,25 @@ createServer(async (req, res) => {
         return json(401, { msg: "invalid token" });
       }
       return json(200, authUser(claims.sub, claims.email ?? ""));
+    }
+    // Akkaunt ochish va parol almashtirish: faqat service kalit bilan, haqiqiy Auth'dagi kabi
+    const account = /^\/auth\/v1\/admin\/users(?:\/([0-9a-f-]{36}))?$/.exec(url.pathname);
+    if (account) {
+      if (req.headers.authorization !== `Bearer ${SERVICE_KEY}`) return json(403, { msg: "not_admin" });
+      const body = JSON.parse((await readBody(req)) || "{}") as { email?: string; password?: string };
+      if (req.method === "GET") {
+        const rows = psql(DB_URL, ["-c", "select id || ' ' || coalesce(email, '') from auth.users"]).trim().split("\n").filter(Boolean);
+        return json(200, { users: rows.map((row) => authUser(row.split(" ")[0], row.split(" ")[1])) });
+      }
+      let id = account[1];
+      if (req.method === "POST" && body.email) {
+        if (findUser(body.email)) return json(422, { error_code: "email_exists", msg: "A user with this email address has already been registered" });
+        psql(DB_URL, ["-c", `insert into auth.users(email) values ('${body.email.replace(/'/g, "''")}')`]);
+        id = findUser(body.email);
+      }
+      if (!id) return json(404, { msg: "user not found" });
+      if (body.password) passwords.set(id, body.password);
+      return json(200, authUser(id, body.email ?? ""));
     }
     // Storage: fayl xotirada turadi, sinov tugashi bilan yo'qoladi
     if (url.pathname.startsWith("/storage/v1/")) {
