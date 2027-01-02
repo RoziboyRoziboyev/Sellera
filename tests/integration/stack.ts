@@ -1,0 +1,147 @@
+/**
+ * Mahalliy "Supabase": toza baza + hamma migratsiya, PostgREST, oddiy kirish (auth) va
+ * Telegram/Meta o'rniga yozib boruvchi soxta server. Haqiqiy xizmatga so'rov ketmaydi.
+ */
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { createServer, request as httpRequest, type IncomingMessage } from "node:http";
+import { DB_NAME, DB_URL, JWT_SECRET, PASSWORD, PG_URL, REST_PORT, signJwt, STACK_PORT } from "./env";
+
+const psql = (url: string, args: string[]) =>
+  execFileSync("psql", [url, "-v", "ON_ERROR_STOP=1", "-q", "-At", ...args], { encoding: "utf8" });
+
+psql(PG_URL, ["-c", `drop database if exists ${DB_NAME} with (force)`, "-c", `create database ${DB_NAME}`]);
+const migrations = readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql")).sort();
+for (const file of ["supabase/tests/ci-prelude.sql", ...migrations.map((f) => `supabase/migrations/${f}`)]) {
+  psql(DB_URL, ["-1", "-f", file]);
+}
+psql(DB_URL, ["-c", "alter table auth.users add column email text unique"]);
+
+const bin = process.env.POSTGREST_BIN ?? ".integration/postgrest";
+if (!existsSync(bin)) throw new Error(`PostgREST topilmadi (${bin}). Avval: bash tests/integration/postgrest.sh`);
+const rest = spawn(bin, [], {
+  stdio: ["ignore", "ignore", "inherit"],
+  env: {
+    ...process.env,
+    PGRST_DB_URI: DB_URL,
+    PGRST_DB_SCHEMAS: "public",
+    PGRST_DB_ANON_ROLE: "anon",
+    PGRST_JWT_SECRET: JWT_SECRET,
+    PGRST_SERVER_HOST: "127.0.0.1",
+    PGRST_SERVER_PORT: String(REST_PORT),
+    PGRST_DB_MAX_ROWS: "1000",
+    PGRST_LOG_LEVEL: "error",
+  },
+});
+const stop = () => {
+  rest.kill();
+  process.exit(0);
+};
+process.on("SIGTERM", stop);
+process.on("SIGINT", stop);
+rest.on("exit", (code) => process.exit(code ?? 1));
+
+interface ExternalCall {
+  service: "telegram" | "meta";
+  path: string;
+  body: Record<string, unknown>;
+}
+let calls: ExternalCall[] = [];
+/** Xizmat → HTTP kodi: shu xizmat "ishlamayapti" holatini sinash uchun. */
+let failures: Partial<Record<ExternalCall["service"], number>> = {};
+let messageId = 100;
+
+async function readBody(req: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+const authUser = (id: string, email: string) => ({
+  id, email, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {},
+  created_at: "2027-01-01T00:00:00Z",
+});
+
+createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", "http://stack");
+  const json = (status: number, body: unknown) => {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
+  };
+  try {
+    if (url.pathname.startsWith("/rest/v1/")) {
+      const proxied = httpRequest(
+        {
+          host: "127.0.0.1",
+          port: REST_PORT,
+          method: req.method,
+          path: req.url!.slice("/rest/v1".length),
+          headers: req.headers,
+        },
+        (upstream) => {
+          res.writeHead(upstream.statusCode ?? 502, upstream.headers);
+          upstream.pipe(res);
+        },
+      );
+      proxied.on("error", () => json(503, { message: "postgrest" }));
+      req.pipe(proxied);
+      return;
+    }
+    if (url.pathname === "/auth/v1/token") {
+      const { email, password } = JSON.parse(await readBody(req)) as { email: string; password: string };
+      const id = findUser(email);
+      if (!id || password !== PASSWORD) return json(400, { error_code: "invalid_credentials", msg: "invalid" });
+      return json(200, {
+        access_token: signJwt({ sub: id, email, role: "authenticated", aud: "authenticated" }),
+        token_type: "bearer", expires_in: 360000, expires_at: 4102444800, refresh_token: "integration",
+        user: authUser(id, email),
+      });
+    }
+    if (url.pathname === "/auth/v1/user") {
+      const token = req.headers.authorization?.replace("Bearer ", "") ?? "";
+      const claims = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString() || "{}") as {
+        sub?: string; email?: string;
+      };
+      if (!claims.sub || signJwt({ sub: claims.sub, email: claims.email, role: "authenticated", aud: "authenticated" }) !== token) {
+        return json(401, { msg: "invalid token" });
+      }
+      return json(200, authUser(claims.sub, claims.email ?? ""));
+    }
+    if (url.pathname === "/auth/v1/logout") return json(204, {});
+    const external = /^\/external\/(telegram|meta)(\/.*)$/.exec(url.pathname);
+    if (external) {
+      const service = external[1] as ExternalCall["service"];
+      const body = JSON.parse((await readBody(req)) || "{}") as Record<string, unknown>;
+      delete body.access_token;
+      const failure = failures[service];
+      if (failure) return json(failure, { ok: false, error_code: failure, description: "integration failure" });
+      calls.push({ service, path: external[2].replace(/^\/bot[^/]+/, ""), body });
+      return json(200, service === "telegram"
+        ? { ok: true, result: { message_id: (messageId += 1) } }
+        : { events_received: 1, fbtrace_id: "integration" });
+    }
+    if (url.pathname === "/control/calls") return json(200, calls);
+    if (url.pathname === "/control/reset") {
+      calls = [];
+      failures = {};
+      return json(200, {});
+    }
+    if (url.pathname === "/control/fail") {
+      failures = JSON.parse(await readBody(req)) as typeof failures;
+      return json(200, {});
+    }
+    if (url.pathname === "/ready") {
+      const probe = await fetch(`http://127.0.0.1:${REST_PORT}/`).catch(() => null);
+      return json(probe?.ok ? 200 : 503, {});
+    }
+    return json(404, { message: `stack: ${url.pathname}` });
+  } catch (err) {
+    console.error("[stack]", err);
+    json(500, { message: "stack error" });
+  }
+}).listen(STACK_PORT);
+
+function findUser(email: string): string {
+  const safe = email.replace(/'/g, "''");
+  return psql(DB_URL, ["-c", `select id from auth.users where email = '${safe}'`]).trim();
+}

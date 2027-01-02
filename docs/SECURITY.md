@@ -60,7 +60,7 @@ Bu hujjat pilotdan oldingi xavfsizlik tekshiruvida qayerga birinchi qarash kerak
 | Supabase Vault (`public.integrations.secret_id`, `src/lib/secrets/vault.ts`) | Meta CAPI token, Atmos (`consumer_key`, `consumer_secret`, `api_key`), CRM webhook imzo siri (`webhook_secret`), Oson Pochta (`api_key`, `webhook_secret` JSON); pg_cron uchun `sellera_site_url`, `sellera_cron_secret` |
 | Vercel Production env (**Secret**) | `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `OPS_HEARTBEAT_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TURNSTILE_SECRET_KEY`, `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `ADMIN_EMAILS` |
 | Vercel Public env (`NEXT_PUBLIC_*`) | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_LEGAL_DRAFT` |
-| GitHub Actions Secrets | `SUPABASE_DB_URL`, `BACKUP_GPG_PASSPHRASE`, `OPS_HEARTBEAT_SECRET` (repo public — logga sir yoki PII chiqarish taqiqlangan) |
+| GitHub Actions Secrets | `SUPABASE_DB_URL`, `BACKUP_PASSPHRASE`, `OPS_HEARTBEAT_SECRET` (repo public — logga sir yoki PII chiqarish taqiqlangan) |
 
 ## 4. Ma'lum cheklovlar
 
