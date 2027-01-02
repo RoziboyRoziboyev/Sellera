@@ -11,7 +11,7 @@ Tekshirilgan versiya: `b144183` (#104), 2027-01-02, 10:15–10:30 Toshkent.
 | SQL (`supabase/tests/smoke_*.sql`) | 29 fayl, PostgreSQL 15 va 17, `main` CI'da yashil | Funksiya va triggerlar |
 | **Yangi:** `npm run test:integration` | 3 / 3 | Brauzer → production build → haqiqiy Postgres → navbat |
 
-Yangi to'plam `tests/integration/` da: toza bazaga hamma migratsiya, PostgREST (Supabase'dagi REST qatlami), oddiy kirish serveri. Telegram va Meta so'rovlari mahalliy soxta serverga ketadi. Supabase Auth, Storage, Vault shifrlashi va pg_cron sinalmaydi. Mahalliy ishga tushirish: Postgres'ni yoqing, `bash tests/integration/postgrest.sh`, `npm run test:integration`. Standart manzil `postgres:postgres@localhost:5432`, boshqasi `INTEGRATION_PG_URL` bilan.
+Yangi to'plam `tests/integration/` da: toza bazaga hamma migratsiya, PostgREST (Supabase'dagi REST qatlami), oddiy kirish serveri. Telegram va Meta so'rovlari mahalliy soxta serverga ketadi. Supabase Auth, Storage, Vault shifrlashi va pg_cron sinalmaydi. Mahalliy ishga tushirish: Postgres'ni yoqing, `bash tests/integration/postgrest.sh`, `npm run test:integration`. Standart manzil `postgres:postgres@localhost:5432`, boshqasi `INTEGRATION_PG_URL` bilan. Hamma server faqat `127.0.0.1` da. Terminal va `.env*` dagi begona kalitlar sinovga o'tmaydi, tashqi so'rovlar bloklanadi. Port band bo'lsa yoki u yerdagi server sinov bazasiga ulanmagan bo'lsa testlar boshlanmaydi.
 
 ## 2. Ishchi muhit
 
