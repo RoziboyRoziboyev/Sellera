@@ -514,6 +514,12 @@
       }
     },
     "ads": {
+      "from": "Boshlanish sanasi",
+      "to": "Tugash sanasi",
+      "compare": "Davrlarni solishtirish",
+      "prior": "Oldingi davr",
+      "partial": "Bugungi natijalar hali to’liq emas. Oldingi davr to’liq kunlarni qamrab oladi.",
+      "invalidRange": "2000-yildan bugungacha bo’lgan sanalarni ketma-ket tanlang. Oraliq 92 kundan oshmasin.",
       "costs": {
         "title": "Reklama xarajatlarini hisoblash",
         "hint": "Tanlangan davr va qator uchun jami summalarni so'mda kiriting. Xarajat bo'lmasa 0 yozing. Hisob faqat shu sahifada, qiymatlar saqlanmaydi. ROAS yetkazilgan summaga asoslanadi.",

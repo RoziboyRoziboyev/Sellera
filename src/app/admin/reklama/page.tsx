@@ -5,7 +5,7 @@ import { AdReportView, ShopTabs } from "@/components/panel/AdReportView";
 import { parseAdminPeriod } from "@/lib/admin/filters";
 import { getAdminSellers } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import { getTashkentPeriodStartIso } from "@/lib/admin/stats";
+import { adRange } from "@/lib/analytics/ad-range";
 import { getAdReport, parseAdLevel } from "@/lib/analytics/ad-report";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -20,13 +20,12 @@ async function AdsContent({ searchParams }: { searchParams: SearchParams }) {
   );
   const shops = await getAdminSellers();
   const shop = shops.find((item) => item.slug === query.seller) ?? shops[0];
-  const report = shop
-    ? await getAdReport({
-        workspaceId: shop.id,
-        sinceIso: getTashkentPeriodStartIso(period),
-        level,
-      })
-    : { lines: [], total: { leads: 0, confirmed: 0, delivered: 0, returned: 0, cancelled: 0, deliveredTiyin: 0n } };
+  const range = adRange(period, query.from, query.to);
+  const workspaceId = shop?.id;
+  const [report, previous] = await Promise.all([
+    workspaceId && !range.invalid ? getAdReport({ workspaceId, level, ...range.current }) : null,
+    workspaceId && range.previous ? getAdReport({ workspaceId, level, ...range.previous }) : null,
+  ]);
   const href = (slug: string, l: string, p: string) =>
     `/admin/reklama?seller=${encodeURIComponent(slug)}&level=${l}&period=${p}`;
 
@@ -34,6 +33,9 @@ async function AdsContent({ searchParams }: { searchParams: SearchParams }) {
     <AdminShell activeNav="ads" adminEmail={admin.email}>
       <AdReportView
         report={report}
+        range={range}
+        previous={previous}
+        seller={shop?.slug}
         level={level}
         period={period}
         buildHref={(l, p) => href(shop?.slug ?? "", l, p)}
@@ -41,7 +43,7 @@ async function AdsContent({ searchParams }: { searchParams: SearchParams }) {
         <ShopTabs
           shops={shops}
           active={shop?.slug ?? ""}
-          buildHref={(slug) => href(slug, level, period)}
+          buildHref={(slug) => href(slug, level, period) + range.suffix}
         />
       </AdReportView>
     </AdminShell>

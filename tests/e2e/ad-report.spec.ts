@@ -53,3 +53,19 @@ test("reklama sarfi qatorlar orasida aralashmaydi", async ({ page, context, base
   await page.getByLabel("Reklama sarfi").fill("100000");
   await expect(page.getByText("11,94×")).toBeVisible();
 });
+
+test("davr solishtiruvi kesim almashganda saqlanadi", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "sellera_e2e_seller", value: "1", url: baseURL! }]);
+  await page.goto("/kabinet/reklama");
+  await page.locator('input[name="from"]').fill("2024-03-01");
+  await page.locator('input[name="to"]').fill("2024-03-02");
+  await page.getByRole("button", { name: "Davrlarni solishtirish" }).click();
+  const summary = page.getByTestId("comparison");
+  await expect(summary).toContainText("2024-02-28 – 2024-02-29");
+  await page.getByRole("link", { name: "E'lonlar" }).click();
+  await expect(page).toHaveURL(/level=ad&.*from=2024-03-01&to=2024-03-02/);
+  await expect(summary).toBeVisible();
+  await page.goto("/kabinet/reklama?from=2024-01-01&to=2024-05-01");
+  await expect(page.getByText(/92 kundan oshmasin/)).toBeVisible();
+  await expect(summary).toHaveCount(0);
+});

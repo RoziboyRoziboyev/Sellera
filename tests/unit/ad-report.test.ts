@@ -95,7 +95,7 @@ describe("getAdReport", () => {
     const eq = vi.fn();
     let page = 0;
     const builder: Record<string, unknown> = {};
-    for (const name of ["select", "gte", "lte", "order"]) builder[name] = () => builder;
+    for (const name of ["select", "gte", "lt", "order"]) builder[name] = () => builder;
     builder.eq = (...args: unknown[]) => {
       eq(...args);
       return builder;

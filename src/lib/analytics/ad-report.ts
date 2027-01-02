@@ -157,7 +157,7 @@ function fixtureRows(): AdOrderRow[] {
 
 /** null — buyurtmalar juda ko'p, chala hisobot ko'rsatilmaydi. */
 export async function getAdReport(
-  params: { workspaceId: string; sinceIso: string; level: AdLevel },
+  params: { workspaceId: string; sinceIso: string; untilIso?: string; level: AdLevel },
   dbOverride?: SupabaseClient,
 ): Promise<AdReport | null> {
   if (
@@ -169,7 +169,7 @@ export async function getAdReport(
     return buildAdReport(fixtureRows(), params.level);
   }
   const db = dbOverride ?? adminDb();
-  const untilIso = new Date().toISOString();
+  const untilIso = params.untilIso ?? new Date(Date.now() + 1).toISOString();
   const rows: AdOrderRow[] = [];
   for (let page = 0; page < MAX_PAGES; page++) {
     const { data, error } = await db
@@ -179,7 +179,7 @@ export async function getAdReport(
       )
       .eq("workspace_id", params.workspaceId)
       .gte("created_at", params.sinceIso)
-      .lte("created_at", untilIso)
+      .lt("created_at", untilIso)
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
       .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
