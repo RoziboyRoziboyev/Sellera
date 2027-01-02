@@ -230,12 +230,12 @@ export const funnelSettingsInputSchema = z
     }
 
     const seenQuantities = new Set<number>();
-    for (const offer of val.offers) {
+    for (const [index, offer] of val.offers.entries()) {
       if (seenQuantities.has(offer.quantity)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ["offers"],
-          message: `Paketlar soni takrorlanmasin (quantity=${offer.quantity})`,
+          path: ["offers", index, "quantity"],
+          message: `${offer.quantity} dona paketi ikki marta yozilgan. Sonini o'zgartiring yoki bittasini o'chiring`,
         });
         break;
       }

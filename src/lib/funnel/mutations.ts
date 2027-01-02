@@ -157,8 +157,8 @@ export async function createFunnelWithProduct(
     return {
       ok: false,
       code: "CONFLICT",
-      error: "Bu voronka manzili (slug) allaqachon band",
-      fieldErrors: { slug: "Bu voronka manzili (slug) allaqachon band" },
+      error: "Bu sahifa manzili band. Boshqasini yozing",
+      fieldErrors: { slug: "Bu sahifa manzili band. Boshqasini yozing" },
     };
   }
 
@@ -229,8 +229,8 @@ export async function createFunnelWithProduct(
       return {
         ok: false,
         code: "CONFLICT",
-        error: "Bu voronka manzili (slug) allaqachon band",
-        fieldErrors: { slug: "Bu voronka manzili (slug) allaqachon band" },
+        error: "Bu sahifa manzili band. Boshqasini yozing",
+        fieldErrors: { slug: "Bu sahifa manzili band. Boshqasini yozing" },
       };
     }
     return {
@@ -394,8 +394,8 @@ export async function updateFunnelSettings(
       return {
         ok: false,
         code: "CONFLICT",
-        error: "Bu voronka manzili (slug) allaqachon band",
-        fieldErrors: { slug: "Bu voronka manzili (slug) allaqachon band" },
+        error: "Bu sahifa manzili band. Boshqasini yozing",
+        fieldErrors: { slug: "Bu sahifa manzili band. Boshqasini yozing" },
       };
     }
   }
@@ -493,7 +493,8 @@ export async function updateFunnelSettings(
       return {
         ok: false,
         code: "CONFLICT",
-        error: "Bu voronka manzili (slug) allaqachon band",
+        error: "Bu sahifa manzili band. Boshqasini yozing",
+        fieldErrors: { slug: "Bu sahifa manzili band. Boshqasini yozing" },
       };
     }
     return {

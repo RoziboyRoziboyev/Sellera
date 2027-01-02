@@ -50,6 +50,7 @@ let calls: ExternalCall[] = [];
 /** Xizmat → HTTP kodi: shu xizmat "ishlamayapti" holatini sinash uchun. */
 let failures: Partial<Record<ExternalCall["service"], number>> = {};
 let messageId = 100;
+const files = new Map<string, { type: string; data: Buffer }>();
 
 async function readBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
@@ -106,6 +107,21 @@ createServer(async (req, res) => {
         return json(401, { msg: "invalid token" });
       }
       return json(200, authUser(claims.sub, claims.email ?? ""));
+    }
+    // Storage: fayl xotirada turadi, sinov tugashi bilan yo'qoladi
+    if (url.pathname.startsWith("/storage/v1/")) {
+      const path = url.pathname.slice("/storage/v1/".length);
+      if (path.startsWith("bucket")) return json(200, { id: "funnel-media", name: "funnel-media", public: true });
+      if (req.method === "GET") {
+        const file = files.get(path.replace("object/public/", "object/"));
+        if (!file) return json(404, {});
+        res.writeHead(200, { "content-type": file.type });
+        return res.end(file.data);
+      }
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      files.set(path, { type: req.headers["content-type"] ?? "application/octet-stream", data: Buffer.concat(chunks) });
+      return json(200, { Key: path, Id: path });
     }
     if (url.pathname === "/auth/v1/logout") return json(204, {});
     const external = /^\/external\/(telegram|meta)(\/.*)$/.exec(url.pathname);

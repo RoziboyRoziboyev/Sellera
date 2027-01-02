@@ -19,11 +19,12 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } } },
   ],
   webServer: [
-    { command: "npx tsx tests/integration/stack.ts", url: `${STACK_URL}/ready`, timeout: 60_000 },
+    { command: "npx tsx tests/integration/stack.ts", url: `${STACK_URL}/ready`, timeout: 60_000, reuseExistingServer: !process.env.CI },
     {
       command: `npx next build && npx next start --port ${APP_PORT}`,
       url: `${APP_URL}/api/health`,
       timeout: 300_000,
+      reuseExistingServer: !process.env.CI,
       env: { ...appEnv, NODE_OPTIONS: "--require ./tests/integration/redirect-external.cjs" },
     },
   ],
