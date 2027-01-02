@@ -24,12 +24,16 @@ Vaqt: har telefon uchun 5 daqiqa. Sinov buyurtmalari raqamini yozib qo'ying: pil
 | 7 | Viloyat va tumanni tanlang, tasdiqlang | "Buyurtma qabul qilindi" sahifasi |
 | 8 | Aviarejimni yoqib, yangi raqam bilan yuboring, so'ng o'chirib qayta bosing | Avval xato matni, keyin bitta buyurtma |
 | 9 | Kabinet → Buyurtmalar | 7-qadam buyurtmasi bitta, summa bir xil |
+| 10 | **Robot tekshiruvi:** sinovdan oldin va keyin asoschi `/admin/health` → "Lid to'siqlari" ni yozib oladi | "Tekshiruvsiz qabul qilingan" va "Rad etilgan" oshmagan |
+| 11 | Operatordan so'rang: lidni soat nechada va qayerda (Telegram yoki kabinet) ko'rdi | Aytilgan vaqt yoziladi, aytilmasa "o'lchanmagan" |
+
+**10-qadam nega muhim:** robot tekshiruvi Instagram ichida ochilmasa, lid baribir qabul qilinadi, lekin bitta sahifada soatiga 30 tagacha. "Tekshiruvsiz" oshgan bo'lsa, reklama yoqilmay turib Claude'ga ayting.
 
 ## Natija
 
 Skrinshotda ism, telefon va manzilda `?t=` dan keyingi qismni yashiring. To'ldirilgan varaq bu ommaviy repoga emas, yopiq qaydnomaga saqlanadi.
 
-| Sana, vaqt | Telefon va tizim | Brauzer | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Izoh |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| | Android | Instagram | | | | | | | | | | |
-| | iPhone | Safari | | | | | | | | | | |
+| Sana, vaqt | Telefon va tizim | Brauzer | Paket va summa | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | Izoh |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | Android | Instagram | | | | | | | | | | | | | |
+| | iPhone | Safari | | | | | | | | | | | | | |

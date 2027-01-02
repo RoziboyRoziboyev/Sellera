@@ -759,7 +759,7 @@ Mas'ul: **asoschi** kuzatadi va reklamani to'xtatadi, **Claude yoki ChatGPT** sa
 | `/admin/health` → Lid to'siqlari → "Rad etilgan" > 0 | Xaridor lid qoldirolmayapti | 27-bo'lim kodlari. `rejected:internal` bo'lsa reklamani to'xtating | Yangi sinov lidi kabinetda |
 | `/admin/pilot` → yo'qolgan lid > 0 | Telegram'ga yetmadi, **kabinetda bor** | Kabinetdan qo'ng'iroq qiling, keyin 2-3-bo'lim | Yo'qolgan lid 0 |
 | Ulanishlar'da CRM xatosi | CRM javob bermayapti | CRM'ni tekshiring, xabarlar o'zi qayta ketadi (8 urinish) | Holat "Ulangan" |
-| `/admin/health` navbatida `pending` o'sib bormoqda | Telegram/Meta sekin yoki cron to'xtagan | 4-bo'limdagi cron tekshiruvi | `pending` kamayadi |
+| `/admin/health`: "Eng eski kutayotgan xabar yoshi" o'sib bormoqda | Telegram/Meta sekin yoki cron to'xtagan. Vaqt yetmagan xabar `Jarayonda` bo'lib 1–2 daqiqa kutadi, bu o'zi xato emas | 4-bo'limdagi cron tekshiruvi. Yosh 10 daqiqadan oshsa lidlarni kabinetdan ko'ring | Yosh kamayadi |
 | Zaxira nazorati ❌ | Zaxira yoki mashq yurmagan | 18-bo'lim | ✅ |
 
 **Telegram ulanmagan va Telegram xatosi boshqa-boshqa.** Ulanmagan do'konda xabar `done` va `no_chat` bilan yopiladi, yo'qolgan lid sanalmaydi: sotuvchi kabinetni ochib turadi. Xatoda `pending` (qayta urinadi) yoki `dead` (to'xtagan) bo'ladi.
