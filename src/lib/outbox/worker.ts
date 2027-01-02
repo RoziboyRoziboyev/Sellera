@@ -44,7 +44,6 @@ import {
 } from "@/lib/outbox/handlers/pochta";
 import {
   handleTelegramOutbox,
-  isOverDeferLimit,
   SUPPORTED_OUTBOX_TOPICS,
   type OutboxHandlerResult,
   type OutboxRow,
@@ -579,6 +578,8 @@ async function processSingleRow(
     return "done";
   }
 
+  if (res.leaveLocked) return "retried";
+
   // Item 8: pochta.create va pochta.cancel max 5 urinish (~15 daq), 5-sida forceDead
   const isShortPochtaTopic =
     row.topic === "pochta.create" || row.topic === "pochta.cancel";
@@ -659,24 +660,22 @@ async function processRowSafely(
 
 const CRON_HARD_BUDGET_MS = 55_000;
 /** Qator qulfi 60 s: undan oldin tugatamiz, aks holda boshqa ishchi shu xabarni parallel oladi. */
-const FAST_PATH_BUDGET_MS = 45_000;
+const FAST_PATH_HARD_BUDGET_MS = 45_000;
+/** Oxirgi so'rovdan keyin natijani bazaga yozishga qoldiriladi: so'rovlar chegaradan shuncha oldin tugaydi. */
+const DB_RESERVE_MS = 5_000;
 /** Javobini kutishga shuncha vaqt yetmasa xabar boshlanmaydi. Telegram'da yangi xabarga yetishini handler tekshiradi. */
 const MIN_ROW_BUDGET_MS = 5_000;
 const CAPI_MIN_ROW_BUDGET_MS = META_CAPI_TIMEOUT_MS + 500;
-const RELEASE_RETRY_AFTER_SEC = 10;
 
+/**
+ * Vaqt yetmagan qator boshlanmaydi va bazaga ham yozilmaydi: 20 ta yozuv sekin bazada chegaradan chiqarardi.
+ * Uni qulfning tugashi qaytaradi (`outbox_claim`): urinish sanalmaydi, 24 soatdan eskisi ham "dead" bo'lmaydi.
+ */
 function hasTimeFor(row: OutboxRow, leftMs: number): boolean {
   return leftMs >= (row.topic === "capi.send" ? CAPI_MIN_ROW_BUDGET_MS : MIN_ROW_BUDGET_MS);
 }
 
-/** Boshlanmagan xabarni qulf tugashini kutmay qaytaradi. 24 soatdan eskisini baza "dead" qilardi: uni qulf qaytaradi. */
-async function releaseRow(row: OutboxRow, store: OutboxWorkerStore, nowMs: number): Promise<void> {
-  if (isOverDeferLimit(row, nowMs)) return;
-  await store.fail(row.id, "Ishchining vaqti tugadi, xabar keyingi navbatga qoldi", {
-    countAttempt: false,
-    retryAfterSec: RELEASE_RETRY_AFTER_SEC,
-  });
-}
+
 const POCHTA_MAX_SLICE_MS = 12_000;
 const POCHTA_MIN_CLAIM_BUDGET_MS = 7_000;
 const POCHTA_MIN_REQUEST_BUDGET_MS = 6_500;
@@ -727,6 +726,11 @@ async function runIsolatedOutboxSlice(params: {
   const failedWorkspaces = new Set<string>();
 
   for (const row of rows) {
+    if (params.now() - params.startedAt >= CRON_HARD_BUDGET_MS) {
+      // Keyinga surishni yozishga ham vaqt yo'q: qulf tugagach o'zi qaytadi
+      retried += 1;
+      continue;
+    }
     const remainingForReq = Math.min(
       deadlineMs - params.now(),
       CRON_HARD_BUDGET_MS - (params.now() - params.startedAt),
@@ -806,7 +810,7 @@ export async function runOutboxWorker(options?: {
   const store = options?.store ?? createSupabaseOutboxStore();
 
   const startedAt = now();
-  const deadlineMs = startedAt + CRON_HARD_BUDGET_MS;
+  const deadlineMs = startedAt + CRON_HARD_BUDGET_MS - DB_RESERVE_MS;
   let claimed = 0;
   let done = 0;
   let retried = 0;
@@ -850,7 +854,8 @@ export async function runOutboxWorker(options?: {
   // xabarlar atrofida vaqt tugaguncha aylanib qolardik
   let listUseful = true;
 
-  while (now() - startedAt < maxDurationMs) {
+  // Birortasini boshlashga vaqt yetmasa yangi qatorlar qulflanmaydi
+  while (now() - startedAt < maxDurationMs && deadlineMs - now() >= MIN_ROW_BUDGET_MS) {
     if (listUseful && (rounds.length === 0 || batches >= DUE_REFRESH_BATCHES)) {
       rounds = await listDue();
       batches = 0;
@@ -880,7 +885,6 @@ export async function runOutboxWorker(options?: {
 
     for (const row of rows) {
       if (now() - startedAt >= maxDurationMs || !hasTimeFor(row, deadlineMs - now())) {
-        await releaseRow(row, store, now());
         retried += 1;
         continue;
       }
@@ -1050,10 +1054,9 @@ export async function runOrderOutboxFastPath(
   let retried = 0;
   let dead = 0;
 
-  const deadlineMs = startedAt + FAST_PATH_BUDGET_MS;
+  const deadlineMs = startedAt + FAST_PATH_HARD_BUDGET_MS - DB_RESERVE_MS;
   for (const row of rows) {
     if (!hasTimeFor(row, deadlineMs - now())) {
-      await releaseRow(row, store, now());
       retried += 1;
       continue;
     }
