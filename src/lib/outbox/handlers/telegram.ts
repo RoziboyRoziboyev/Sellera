@@ -137,6 +137,8 @@ export type OutboxHandlerResult =
 
 const MAX_DEFER_MS = 24 * 60 * 60 * 1000;
 const DEFER_RETRY_AFTER_SEC = 5;
+/** Karta yuborilayotganda buyurtma yana o'zgarsa shuncha marta qayta tahrirlanadi, qolgani navbatga. */
+const CARD_SYNC_ROUNDS = 3;
 
 function toRenderInput(bundle: TelegramOrderBundle, nowMs: number) {
   return {
@@ -427,6 +429,55 @@ async function handleAccessReminder(
 /** 0027 dagi outbox_complete va qayta navbatga qo'yish triggeri shu belgiga qaraydi. */
 export const TELEGRAM_NO_CHAT_NOTE = "no_chat";
 
+/**
+ * Kartani yuboradi yoki tahrirlaydi, keyin buyurtmani qayta o'qiydi. Bitta karta uchun ikki worker parallel
+ * ishlashi mumkin va sekin tarmoqdagi eski tahrir yangisidan keyin yetib kelib, uni bosib qo'yadi. Har kim o'z
+ * yozuvidan keyin solishtirsa, eng oxirgi yetib kelgan ham kartani joriy holatga keltiradi.
+ */
+async function syncOrderCard(
+  first: TelegramOrderBundle,
+  chatId: number,
+  telegram: TelegramClient,
+  store: TelegramHandlerStore,
+  nowMs: number,
+): Promise<OutboxHandlerResult> {
+  const render = (bundle: TelegramOrderBundle) => renderOrderMessage(toRenderInput(bundle, nowMs));
+  let card = render(first);
+  let messageId = first.order.telegramMessageId;
+
+  for (let round = 0; round < CARD_SYNC_ROUNDS; round += 1) {
+    let edited = false;
+    if (messageId != null) {
+      // Idempotentlik: karta allaqachon yuborilgan bo'lsa, qayta yubormay tahrirlaymiz.
+      try {
+        await telegram.editMessageText({ chatId, messageId, ...card });
+        edited = true;
+      } catch (err) {
+        if (!isMessageGone(err)) throw err;
+      }
+    }
+    if (!edited) {
+      const sent = await telegram.sendMessage({ chatId, ...card });
+      messageId = sent.messageId;
+      await store.setTelegramMessageId(first.workspace.id, first.order.id, sent.messageId);
+    }
+
+    const fresh = await store.getOrderBundle(first.workspace.id, first.order.id);
+    // Guruh almashgan yoki uzilgan: bu kartani yangilashning hojati yo'q
+    if (!fresh || fresh.workspace.telegramChatId !== chatId) return { outcome: "done" };
+    const next = render(fresh);
+    if (JSON.stringify(next) === JSON.stringify(card)) return { outcome: "done" };
+    card = next;
+    messageId = fresh.order.telegramMessageId ?? messageId;
+  }
+  return {
+    outcome: "retry",
+    error: "Karta yuborilayotganda buyurtma yana o'zgardi",
+    retryAfterSec: DEFER_RETRY_AFTER_SEC,
+    countAttempt: false,
+  };
+}
+
 export async function handleTelegramOutbox(
   row: OutboxRow,
   deps: TelegramHandlerDeps,
@@ -559,30 +610,14 @@ export async function handleTelegramOutbox(
 
   try {
     if (row.topic === "telegram.send" || row.topic === "telegram.edit") {
-      const { text, parseMode, replyMarkup } = renderOrderMessage(toRenderInput(bundle, nowMs));
-      const messageId = bundle.order.telegramMessageId;
-      if (messageId != null) {
-        // Idempotentlik: karta allaqachon yuborilgan bo'lsa, qayta yubormay tahrirlaymiz.
-        try {
-          await telegram.editMessageText({ chatId, messageId, text, parseMode, replyMarkup });
-          return { outcome: "done" };
-        } catch (err) {
-          if (!isMessageGone(err)) throw err;
-        }
-      } else if (
+      if (
         row.topic === "telegram.edit" &&
+        bundle.order.telegramMessageId == null &&
         !isSendTerminalOrMissing(bundle.sendOutboxStatus)
       ) {
         return deferOrExpire(row, nowMs);
       }
-
-      const sent = await telegram.sendMessage({ chatId, text, parseMode, replyMarkup });
-      await deps.store.setTelegramMessageId(
-        bundle.workspace.id,
-        bundle.order.id,
-        sent.messageId,
-      );
-      return { outcome: "done" };
+      return await syncOrderCard(bundle, chatId, telegram, deps.store, nowMs);
     }
 
     if (row.topic === "telegram.reply") {

@@ -48,6 +48,14 @@ interface ExternalCall {
 let calls: ExternalCall[] = [];
 /** Xizmat → HTTP kodi: shu xizmat "ishlamayapti" holatini sinash uchun. */
 let failures: Partial<Record<ExternalCall["service"], number>> = {};
+/** Matni shu parchani o'z ichiga olgan Telegram so'rovi "yo'lda qoladi": `release` gacha qabul qilinmaydi. */
+let holdMatch: string | null = null;
+let held: (() => void)[] = [];
+const releaseHeld = () => {
+  holdMatch = null;
+  held.forEach((resume) => resume());
+  held = [];
+};
 let messageId = 100;
 const files = new Map<string, { type: string; data: Buffer }>();
 
@@ -128,6 +136,7 @@ createServer(async (req, res) => {
       const service = external[1] as ExternalCall["service"];
       const body = JSON.parse((await readBody(req)) || "{}") as Record<string, unknown>;
       delete body.access_token;
+      if (holdMatch && JSON.stringify(body).includes(holdMatch)) await new Promise<void>((resume) => held.push(resume));
       const failure = failures[service];
       if (failure) return json(failure, { ok: false, error_code: failure, description: "integration failure" });
       calls.push({ service, path: external[2].replace(/^\/bot[^/]+/, ""), body });
@@ -139,6 +148,16 @@ createServer(async (req, res) => {
     if (url.pathname === "/control/reset") {
       calls = [];
       failures = {};
+      releaseHeld();
+      return json(200, {});
+    }
+    if (url.pathname === "/control/hold") {
+      holdMatch = (JSON.parse(await readBody(req)) as { match: string }).match;
+      return json(200, {});
+    }
+    if (url.pathname === "/control/held") return json(200, held.length);
+    if (url.pathname === "/control/release") {
+      releaseHeld();
       return json(200, {});
     }
     if (url.pathname === "/control/fail") {

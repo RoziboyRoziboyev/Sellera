@@ -108,6 +108,50 @@ function makeMockTelegram(): TelegramClient & {
 }
 
 describe("handleTelegramOutbox", () => {
+  describe("karta yuborilayotganda buyurtma o'zgarsa (M69)", () => {
+    const at = (version: number, over: Parameters<typeof makeBundle>[0] = { telegramMessageId: 5 }) => {
+      const bundle = makeBundle(over);
+      bundle.order.statusVersion = version;
+      return bundle;
+    };
+    const run = (bundles: TelegramOrderBundle[], topic = "telegram.edit") => {
+      const { store, setTelegramMessageId } = makeStore(null);
+      const read = vi.mocked(store.getOrderBundle);
+      bundles.forEach((b, i) => (i < bundles.length - 1 ? read.mockResolvedValueOnce(b) : read.mockResolvedValue(b)));
+      const telegram = makeMockTelegram();
+      const versions = (fn: ReturnType<typeof vi.fn>) =>
+        fn.mock.calls.map(([arg]) => Number(/:v(\d+)"/.exec(JSON.stringify(arg.replyMarkup))![1]));
+      return handleTelegramOutbox(makeRow({ topic }), { store, telegram }).then((res) => ({ res, telegram, versions, setTelegramMessageId }));
+    };
+
+    it("yangi holat bilan darhol qayta tahrirlaydi, o'zgarmagan bo'lsa bitta so'rov", async () => {
+      const changed = await run([at(1), at(2), at(2)]);
+      expect(changed.res).toEqual({ outcome: "done" });
+      expect(changed.versions(changed.telegram.editMessageText)).toEqual([1, 2]);
+      const same = await run([at(1), at(1)]);
+      expect(same.telegram.editMessageText).toHaveBeenCalledTimes(1);
+    });
+
+    it("birinchi xabar paytida o'zgarsa yangi xabar emas, o'sha karta tahrirlanadi", async () => {
+      const none = { telegramMessageId: null };
+      const { res, telegram, versions, setTelegramMessageId } = await run([at(0, none), at(1, none), at(1, none)], "telegram.send");
+      expect(res).toEqual({ outcome: "done" });
+      expect(telegram.sendMessage).toHaveBeenCalledTimes(1);
+      expect(setTelegramMessageId).toHaveBeenCalledTimes(1);
+      expect(telegram.editMessageText).toHaveBeenCalledWith(expect.objectContaining({ messageId: 777 }));
+      expect(versions(telegram.editMessageText)).toEqual([1]);
+    });
+
+    it("to'xtovsiz o'zgarsa navbatga qaytadi, guruh almashsa to'xtaydi", async () => {
+      const busy = await run([at(1), at(2), at(3), at(4)]);
+      expect(busy.res).toMatchObject({ outcome: "retry", countAttempt: false });
+      expect(busy.telegram.editMessageText).toHaveBeenCalledTimes(3);
+      const moved = await run([at(1), at(2, { telegramMessageId: 5, chatId: -999 })]);
+      expect(moved.res).toEqual({ outcome: "done" });
+      expect(moved.telegram.editMessageText).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("closes the row without HTTP when workspace has no telegram_chat_id (M33)", async () => {
     for (const topic of ["telegram.send", "telegram.edit", "telegram.reply"] as const) {
       const { store } = makeStore(makeBundle({ chatId: null }));
