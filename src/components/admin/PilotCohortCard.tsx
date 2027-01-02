@@ -35,6 +35,8 @@ export function PilotCohortCard({
         ["visits", s.visits],
         ["site", s.site],
         ["form", s.form],
+        ["everConfirmed", s.everConfirmed],
+        ["cancelledAfterConfirm", s.cancelledAfterConfirm],
         ["confirmed", s.confirmed],
         ["shipped", s.shipped],
         ["delivered", s.delivered],

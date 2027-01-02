@@ -43,7 +43,7 @@ export interface AdReport {
   total: AdReportCounts;
 }
 
-/** Bir marta tasdiqlangan: keyingi bosqichlar ham shu songa kiradi */
+/** HOZIRGI holat: tasdiqlangan yoki undan keyingi bosqichda. Tasdiqlanib, keyin bekor bo'lgani kirmaydi. */
 export const CONFIRMED = new Set(["confirmed", "shipped", "delivered", "returned"]);
 const UNMARKED_KEY = "unmarked";
 

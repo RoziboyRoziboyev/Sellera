@@ -16,6 +16,8 @@ export interface CohortRow {
   source: string;
   fulfillment_status: string;
   total_tiyin: string | number;
+  /** Birinchi tasdiq vaqti, keyin bekor qilinsa ham qoladi */
+  confirmed_at: string | null;
 }
 
 export interface CohortParams {
@@ -58,6 +60,8 @@ export function summarizeCohort(rows: readonly CohortRow[], visits: number, spen
   const leads = rows.length;
   const site = count((row) => row.source === "site");
   const confirmed = count((row) => CONFIRMED.has(row.fulfillment_status));
+  const everConfirmed = count((row) => row.confirmed_at !== null || CONFIRMED.has(row.fulfillment_status));
+  const cancelledAfterConfirm = count((row) => row.confirmed_at !== null && row.fulfillment_status === "cancelled");
   const delivered = status("delivered");
   const returned = status("returned");
   const cancelled = status("cancelled");
@@ -71,6 +75,8 @@ export function summarizeCohort(rows: readonly CohortRow[], visits: number, spen
     site,
     form: leads - site,
     visits,
+    everConfirmed,
+    cancelledAfterConfirm,
     confirmed,
     shipped: status("shipped"),
     delivered,
@@ -124,7 +130,7 @@ export async function getPilotCohort(
   const computedAt = now.toISOString();
   let orders = db
     .from("orders")
-    .select("number, created_at, source, fulfillment_status, total_tiyin")
+    .select("number, created_at, source, fulfillment_status, total_tiyin, confirmed_at")
     .eq("workspace_id", workspaceId)
     .eq("funnel_id", funnel.id)
     .gte("created_at", params.startIso)

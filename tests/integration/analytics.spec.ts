@@ -60,9 +60,18 @@ test("50 lid guruhi: sinov chiqadi, ikki haqiqiy buyurtma qoladi, guruh qotadi",
   await admin.goto(query());
   await expect(card.getByText("50/50 lid, guruh to'ldi.")).toBeVisible();
   await expect(metric(admin, "confirmed")).toHaveText("2");
+  await expect(metric(admin, "everConfirmed")).toHaveText("2");
   await expect(metric(admin, "costPerLead")).toHaveText("—");
   await expect(metric(admin, "roas")).toHaveText("—");
   expect(await admin.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // Tasdiqlangani keyin bekor bo'ldi: hozirgi holatdan chiqadi, "bir marta tasdiqlangan" da qoladi
+  advance(shop, second.orderId, "cancel");
+  await admin.goto(query());
+  await expect(metric(admin, "confirmed")).toHaveText("1");
+  await expect(metric(admin, "everConfirmed")).toHaveText("2");
+  await expect(metric(admin, "cancelledAfterConfirm")).toHaveText("1");
+  await expect(metric(admin, "cancelled")).toHaveText("11");
 
   // Begona voronka va kelajakdagi vaqt: hisobot yo'q
   const other = createShop();
@@ -88,7 +97,7 @@ test("reklama hisoboti: Toshkent kuni chegarasi, belgisiz lid, bo'sh davr", asyn
   await expect(list).toHaveCount(3);
   await expect(list.filter({ hasText: "Yanvar" })).toContainText(/Lid\w*\s*1/);
   await expect(list.last()).toContainText(/Lid\w*\s*2/);
-  await expect(owner.getByText(/ustunlarni bir-biriga qo'shmang/)).toBeVisible();
+  await expect(owner.getByText(/ustunlarni bir-biriga qo'shmang/i)).toBeVisible();
   await owner.goto("/kabinet/reklama?from=2026-11-01&to=2026-11-02");
   await expect(owner.getByTestId("ad-report-list")).toHaveCount(0);
 });

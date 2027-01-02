@@ -15,6 +15,7 @@ const rows = (...groups: [number, string, string?][]): CohortRow[] =>
       source,
       fulfillment_status: status,
       total_tiyin: "20000000",
+      confirmed_at: ["new", "cancelled"].includes(status) ? null : "2027-01-11T00:00:00Z",
     }));
 
 describe("M64: 50 lid guruhi", () => {
@@ -25,6 +26,15 @@ describe("M64: 50 lid guruhi", () => {
       leads: 50, full: true, confirmed: 30, delivered: 18, returned: 2, open: 18,
       confirmedPct: 60, deliveredPct: 36, finishedPct: 90, siteConversionPct: 5,
       deliveredTiyin: fromSoum(3_600_000), costPerLead: fromSoum(18_000), costPerDelivery: fromSoum(50_000), roasHundredths: 400n,
+    });
+  });
+
+  it("bir marta tasdiqlangan va hozirgi holat alohida", () => {
+    const cohort = rows([3, "delivered"], [2, "confirmed"], [4, "cancelled"], [1, "new"]);
+    // Ikkitasi tasdiqlanib, keyin bekor bo'lgan; bittasi bekordan keyin qayta ochilgan
+    for (const i of [5, 6, 9]) cohort[i] = { ...cohort[i], confirmed_at: "2027-01-11T00:00:00Z" };
+    expect(summarizeCohort(cohort, 0, null)).toMatchObject({
+      leads: 10, confirmed: 5, confirmedPct: 50, everConfirmed: 8, cancelledAfterConfirm: 2, cancelled: 4, open: 3,
     });
   });
 
