@@ -74,6 +74,7 @@ export function LeadForm({
   const [name, setName] = useState("");
   const [phoneValue, setPhoneValue] = useState("+998 ");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<"name" | "phone" | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isWaitingTurnstile, setIsWaitingTurnstile] = useState(false);
   const submittingRef = useRef(false);
@@ -93,6 +94,12 @@ export function LeadForm({
     if (typedName) setName((current) => current || typedName);
     if (typedPhone) setPhoneValue((current) => formatInput(typedPhone, current));
   }, []);
+
+  const failField = (field: "name" | "phone", text: string) => {
+    setErrorMessage(text);
+    setErrorField(field);
+    (field === "name" ? nameInputRef : phoneInputRef).current?.focus();
+  };
 
   const displayPrice = formatMoney(
     parseDbTiyin(selectedOffer?.priceTiyin ?? fallbackPriceTiyin),
@@ -143,10 +150,11 @@ export function LeadForm({
     event.preventDefault();
     if (submittingRef.current) return;
     setErrorMessage(null);
+    setErrorField(null);
 
     const trimmedName = name.trim();
     if (trimmedName.length < 2) {
-      setErrorMessage(t("landing.nameError"));
+      failField("name", t("landing.nameError"));
       return;
     }
 
@@ -158,7 +166,7 @@ export function LeadForm({
           : phoneResult.error === "prefix"
             ? "errors.phone.prefix"
             : "errors.phone.format";
-      setErrorMessage(t(errorKey));
+      failField("phone", t(errorKey));
       return;
     }
 
@@ -218,7 +226,7 @@ export function LeadForm({
             ok: true;
             data: { orderToken: string; orderNumber: number; eventId: string };
           }
-        | { ok: false; error?: { message?: string } }
+        | { ok: false; error?: { code?: string; message?: string } }
         | null;
 
       if (!response.ok || !body || !body.ok) {
@@ -227,6 +235,7 @@ export function LeadForm({
             ? body.error.message
             : t("landing.orderError"),
         );
+        if (body && !body.ok && body.error?.code === "INVALID_PHONE") setErrorField("phone");
         // Turnstile tokeni bir martalik: xatoda vidjetni yangilaymiz, idempotencyKey saqlanadi.
         turnstileTokenRef.current = null;
         setTurnstileToken(null);
@@ -327,9 +336,16 @@ export function LeadForm({
                   if (errorMessage) setErrorMessage(null);
                 }}
                 placeholder={t("landing.namePlaceholder")}
+                aria-invalid={errorField === "name" && Boolean(errorMessage)}
+                aria-describedby={errorField === "name" && errorMessage ? "customer-name-error" : undefined}
                 className="h-12 rounded-xl pl-9 text-base"
               />
             </div>
+            {errorMessage && errorField === "name" && (
+              <p id="customer-name-error" role="alert" className="text-sm font-medium text-rose-700">
+                {errorMessage}
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -355,9 +371,16 @@ export function LeadForm({
                 value={phoneValue}
                 onChange={(e) => handlePhoneChange(e.target.value)}
                 placeholder={t("landing.phonePlaceholder")}
+                aria-invalid={errorField === "phone" && Boolean(errorMessage)}
+                aria-describedby={errorField === "phone" && errorMessage ? "customer-phone-error" : undefined}
                 className="h-12 rounded-xl pl-9 text-base tabular-nums"
               />
             </div>
+            {errorMessage && errorField === "phone" && (
+              <p id="customer-phone-error" role="alert" className="text-sm font-medium text-rose-700">
+                {errorMessage}
+              </p>
+            )}
           </div>
 
           <TurnstileWidget
@@ -368,7 +391,7 @@ export function LeadForm({
             siteKey={turnstileSiteKey}
           />
 
-          {errorMessage && (
+          {errorMessage && errorField === null && (
             <p
               role="alert"
               className="rounded-lg bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700"

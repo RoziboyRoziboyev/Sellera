@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
 import { expect, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { ADMIN_EMAIL, APP_URL, CRON_SECRET, DB_URL, PASSWORD, STACK_URL } from "./env";
@@ -15,6 +15,26 @@ export function sql<T = Record<string, unknown>>(query: string): T[] {
 
 export function exec(statement: string): void {
   execFileSync("psql", [DB_URL, "-v", "ON_ERROR_STOP=1", "-q", "-c", statement], { encoding: "utf8" });
+}
+
+/**
+ * Boshqa odamning amali: tranzaksiya ochiladi, `statement` bajariladi va `holdMs` qulfda turadi.
+ * Qaytgan `locked` bajarilgach sinovdagi so'rov shu qulfga uriladi: poyga har safar bir xil takrorlanadi.
+ */
+export async function holdTransaction(statement: string, holdMs = 2500): Promise<{ done: Promise<void> }> {
+  const tag = `hold_${randomUUID().slice(0, 8)}`;
+  const done = new Promise<void>((resolve, reject) => {
+    execFile(
+      "psql",
+      [DB_URL, "-v", "ON_ERROR_STOP=1", "-q", "-c", `set application_name = '${tag}'`, "-c", `begin; ${statement}; select pg_sleep(${holdMs / 1000}); commit;`],
+      (error) => (error ? reject(error) : resolve()),
+    );
+  });
+  done.catch(() => {});
+  await expect
+    .poll(() => sql(`select 1 from pg_stat_activity where application_name = '${tag}' and wait_event = 'PgSleep'`).length)
+    .toBe(1);
+  return { done };
 }
 
 export interface Shop {
